@@ -34,10 +34,20 @@ extends SceneTree
 ##   --parts N         keep only the first N mesh parts visible on each spawned unit. The hero
 ##                     GLB is seven mesh parts on one material, so this is the draw call
 ##                     ceiling a merged bake would reach; triangles are not comparable.
+##   --scene PATH      measure this scene instead of the M0 spike. `scenes/world.tscn` is the
+##                     E5 world: a real run is played to --wave with the bench autopilot and
+##                     --enemies more are put on a ring inside the view, so the sampled frame
+##                     is the 90 character frame T5.4 and T5.6 are about
+##   --wave N          the wave to play to in the world scene (default 3)
+##   --enemies N       extra enemies on the ring, inside the view
+##   --cull 0|1        the enemy on-screen cull, on by default, so its cost can be attributed
+##   --spread N        widen the enemy ring N times, so part of the wave is off screen
+##   --seed N          the world run's seed
 ##
 ## Exit: 0 ran, 2 could not run.
 
 const MAIN_SCENE := "res://scenes/main.tscn"
+const Bench := preload("res://tools/world_bench.gd")
 const CHARACTER := "res://scenes/units/character.tscn"
 ## How many times a per frame function is called to get a per call number. 2000 keeps the
 ## whole CPU pass under a second and puts the measurement well above timer noise.
@@ -57,6 +67,14 @@ var _shadow_size := 0
 var _ground_shadows := false
 var _shot := ""
 var _walk := false
+## --scene PATH measures a scene other than the M0 spike. `scenes/world.tscn` is the E5 world,
+## and it is prepared through tools/world_bench.gd so the frame is a real run.
+var _scene := MAIN_SCENE
+var _wave := 3
+var _enemies := 0
+var _cull := true
+var _spread := 1.0
+var _seed: int = Bench.SEED
 var _frame := 0
 var _sample_start_usec := 0
 var _main: Node = null
@@ -99,6 +117,18 @@ func _initialize() -> void:
 				_shot = value
 			"--walk":
 				_walk = true
+			"--scene":
+				_scene = value
+			"--wave":
+				_wave = int(value)
+			"--enemies":
+				_enemies = int(value)
+			"--cull":
+				_cull = value != "0"
+			"--spread":
+				_spread = float(value)
+			"--seed":
+				_seed = int(value)
 		i += 1
 
 
@@ -263,6 +293,9 @@ func _measure(label: String, body: Callable) -> void:
 
 
 func _start_scene() -> void:
+	if _scene != MAIN_SCENE:
+		_start_world()
+		return
 	_main = load(MAIN_SCENE).instantiate()
 	if not _readout:
 		_main.set("show_debug", false)
@@ -294,6 +327,27 @@ func _start_scene() -> void:
 		Engine.max_fps, _parts])
 
 
+## The E5 world. A run played to `--wave`, `--enemies` more on a ring inside the view, then the
+## scene attached to it, so the sampled frame is a frame of a real run rather than a posed one.
+func _start_world() -> void:
+	var st: SimState = Bench.play_to_wave(_seed, _wave)
+	if _enemies > 0:
+		Bench.spawn_ring(st, _enemies, _spread)
+	_main = load(_scene).instantiate()
+	_main.set("autostart", false)
+	_main.set("autopilot", false)
+	_main.set("show_debug", _readout)
+	get_root().add_child(_main)
+	_main.call("attach", st)
+	if not _cull:
+		var off = _main.get("enemies")
+		if off != null:
+			off.cull = false
+	print("scene: %s, viewport %s, wave %d, %d enemies, cull %s, readout %s" % [
+		_scene, str(get_root().get_visible_rect().size), st.wave, st.enemies.size(),
+		str(_cull), str(_readout)])
+
+
 func _report_loop() -> void:
 	var elapsed := float(Time.get_ticks_usec() - _sample_start_usec) / 1000000.0
 	print("== headless frame loop, %d extra units" % _units)
@@ -306,6 +360,18 @@ func _report_loop() -> void:
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 		int(Performance.get_monitor(Performance.OBJECT_COUNT))])
+
+
+## The per frame cost of `EnemyPool.sync`, which is the number T5.4's claim is about: the cull
+## is only worth its test if the views it hides cost nothing. Timed through the pool's own
+## entry point with the scene's live enemies, so it is the real call and not a copy of it.
+func _sync_cost(pool, enemies: Array, cam: Camera3D) -> float:
+	for i in 5:
+		pool.sync(enemies, cam, 0.0)
+	var t := Time.get_ticks_usec()
+	for i in 200:
+		pool.sync(enemies, cam, 0.0)
+	return float(Time.get_ticks_usec() - t) / 200.0
 
 
 func _report_render() -> void:
@@ -325,6 +391,25 @@ func _report_render() -> void:
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 	])
+	var pool = _main.get("enemies") if _main != null else null
+	if pool != null:
+		print("enemies %d on screen, %d off screen, %d animated, %d bars, %d views, cull %s" % [
+			pool.on_screen, pool.off_screen, pool.animated, pool.bars_shown,
+			pool.created_count(), str(pool.cull)])
+	if pool != null and _main.get("state") != null:
+		var cam: Camera3D = _main.get_node("CameraRig").camera
+		var was: bool = pool.cull
+		var on_us := _sync_cost(pool, _main.get("state").enemies, cam)
+		pool.cull = false
+		var off_us := _sync_cost(pool, _main.get("state").enemies, cam)
+		pool.cull = was
+		print("enemy sync per call: %.1f us with the cull, %.1f us without (%.1f us saved)" % [
+			on_us, off_us, off_us - on_us])
+	var sc = _main.get("scenery") if _main != null else null
+	if sc != null:
+		print("scenery %d sectors, %d in view, %d MultiMesh nodes" % [
+			sc.sector_count(), sc.visible_sectors(_main.get_node("CameraRig").camera).size(),
+			sc.mesh_node_count()])
 	if _shot != "":
 		var image := get_root().get_texture().get_image()
 		image.save_png(_shot)

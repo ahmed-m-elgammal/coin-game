@@ -12,3 +12,4 @@ error.data.more,and {n} more problems,y {n} problemas más
 boss.skeleton_warlord.name,Skeleton Warlord,Señor de la guerra esqueleto
 threat.tier_00.name,Tutorial,Tutorial
 run.threat.name,Threat Run,Partida de amenaza
+float.damage,-{n},-{n}
