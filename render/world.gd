@@ -26,6 +26,7 @@ extends Node3D
 @export var showcase_on_boot := false
 ## True while the title screen's backdrop run is on the board.
 var showcase := false
+var _courtyard: Courtyard = null
 
 ## Drawing choices for the backdrop: which seed it replays, how many steps it is played ahead
 ## so the board already has towers on it, how tight the camera sits and how fast it orbits.
@@ -119,6 +120,15 @@ func _ready() -> void:
 ## A run started anywhere in the app (the title screen, or the run end screen's play again)
 ## is drawn here. The world listens to the autoload rather than being handed a state by a
 ## screen, which is what keeps `ui/` out of `render/` (agents.md 3).
+## Put the courtyard round the showcase board, and take it away for a real run.
+func _dress_courtyard(run: SimState) -> void:
+	if _courtyard == null:
+		_courtyard = Courtyard.new()
+		_courtyard.name = "Courtyard"
+		add_child(_courtyard)
+	_courtyard.build(Vector3(run.bal.base_x, 0.0, run.bal.base_y), SHOWCASE_SEED)
+
+
 func _on_run_started(run: SimState) -> void:
 	attach(run)
 
@@ -161,11 +171,14 @@ func start_showcase() -> void:
 			break
 	attach(run)
 	showcase = true
+	_dress_courtyard(run)
 	labels.visible = false
 	rig.follow = false
 	rig.zoom = SHOWCASE_ZOOM
 	rig.camera.size = CameraRig.size_for_viewport(get_viewport().get_visible_rect().size) / rig.zoom
-	rig.camera.v_offset = SHOWCASE_LOWER * rig.camera.size
+	var vp := get_viewport().get_visible_rect().size
+	# upright, the castle goes up into the room above the stacked menus instead of down
+	rig.camera.v_offset = (SHOWCASE_LOWER if vp.x >= vp.y else -SHOWCASE_LOWER * 0.5) * rig.camera.size
 	rig.global_position = Vector3(run.bal.base_x, 0.0, run.bal.base_y)
 
 
@@ -176,6 +189,9 @@ func attach(run: SimState) -> void:
 	if showcase:
 		showcase = false
 		labels.visible = true
+		if _courtyard != null:
+			_courtyard.free()
+			_courtyard = null
 		rig.follow = true
 		rig.rotation = Vector3.ZERO
 		# the showcase lowers the camera under the logo; a real run frames itself below the HUD
