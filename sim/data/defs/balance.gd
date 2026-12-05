@@ -41,6 +41,9 @@ extends Resource
 @export var player_magnet_range: float = 1.8
 @export var player_pickup_range: float = 0.35
 @export var player_pad_delay: float = 0.4
+## How close a tap-to-build walk stops to the middle of the plot it is walking to. Inside the
+## plot's own stand radius, so the standing rule takes over as the hero arrives (T6.5).
+@export var pad_tap_stop_radius: float = 0.3
 @export var base_hp: float = 60
 @export var wave_first_delay: float = 5
 @export var wave_interval: float = 40
@@ -209,6 +212,9 @@ extends Resource
 @export var hand_size: int = 3
 @export var reroll_base: int = 5
 @export var reroll_mult: float = 1.5
+## How long the card sheet waits before it takes the left card for the player (T6.2). The
+## fight is paused behind the sheet, so this is a safety valve and not a rules change.
+@export var offer_auto_pick_seconds: float = 12.0
 
 # --- schema fields (docs/ARCHITECTURE.md 5.1) ------------------------------------------
 ## A run always starts at wave 1; these are the waves the run structure cares about.
@@ -260,6 +266,10 @@ extends Resource
 ## (ARCHITECTURE 5.9, checked by V13 and asserted by the bench).
 @export var tool_price_share_min: float = 0.035
 @export var tool_price_share_max: float = 0.07
+## Device feel: the two haptic lengths, in milliseconds (T6.5). Light for a tap, heavy for
+## the castle taking damage or a boss going down.
+@export var haptic_ms_tap: int = 30
+@export var haptic_ms_heavy: int = 60
 
 # --- typed tables (docs/ARCHITECTURE.md 5.1, 5.2, 5.11) --------------------------------
 ## The multiplicative pile's ceilings.

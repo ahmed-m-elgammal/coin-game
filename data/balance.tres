@@ -238,6 +238,7 @@ player_power_mult = 1.4
 player_magnet_range = 1.8
 player_pickup_range = 0.35
 player_pad_delay = 0.4
+pad_tap_stop_radius = 0.3
 base_hp = 60
 wave_first_delay = 5
 wave_interval = 40
@@ -406,6 +407,7 @@ tower_upgrade_pad_base_margin = 0.75
 hand_size = 3
 reroll_base = 5
 reroll_mult = 1.5
+offer_auto_pick_seconds = 12.0
 
 mini_boss_waves = Array[int]([5, 10, 15])
 boss_wave = 20
@@ -438,6 +440,8 @@ loss_gold_bonus = 1.5
 max_stacks_by_rarity = Array[int]([3, 2, 1])
 tool_price_share_min = 0.035
 tool_price_share_max = 0.07
+haptic_ms_tap = 30
+haptic_ms_heavy = 60
 
 caps = SubResource("Caps_1")
 perf = SubResource("Perf_1")

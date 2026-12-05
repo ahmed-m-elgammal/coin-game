@@ -13,3 +13,40 @@ boss.skeleton_warlord.name,Skeleton Warlord,Señor de la guerra esqueleto
 threat.tier_00.name,Tutorial,Tutorial
 run.threat.name,Threat Run,Partida de amenaza
 float.damage,-{n},-{n}
+hud.wave.count,Wave {n}/{total},Oleada {n}/{total}
+hud.castle.hp,{n}/{max},{n}/{max}
+hud.build,Build,Construir
+hud.music.on,Music on,Música activada
+hud.music.off,Music off,Música desactivada
+hud.sound.on,Sound on,Sonido activado
+hud.sound.off,Sound off,Sonido desactivado
+card.sheet.title,Choose a card,Elige una carta
+card.sheet.auto,Auto pick in {n},Se elige sola en {n}
+card.sheet.reroll,Reroll {n},Cambiar por {n}
+card.sheet.stacks,Held {n}/{max},Tienes {n}/{max}
+card.rarity.common,Common,Común
+card.rarity.rare,Rare,Rara
+card.rarity.epic,Epic,Épica
+title.game.name,Coinkeep,Coinkeep
+title.tagline,One hero. One castle. Twenty waves.,Un héroe. Un castillo. Veinte oleadas.
+title.threat.label,Threat,Amenaza
+title.play,Play,Jugar
+run_end.win.title,The castle holds,El castillo resiste
+run_end.loss.title,The castle fell,El castillo cayó
+run_end.waves,Waves cleared {n} of {total},Oleadas superadas {n} de {total}
+run_end.coins,Coins collected {n},Monedas recogidas {n}
+run_end.cards,Cards taken {n},Cartas elegidas {n}
+run_end.bosses,Bosses felled {n},Jefes derrotados {n}
+run_end.chest,Open the chest,Abrir el cofre
+run_end.chest.gold,{n} gold,{n} de oro
+run_end.chest.copies,{n} card copies,{n} copias de cartas
+run_end.again,Play again,Jugar otra vez
+run_end.title,Title,Título
+card.sharp_arrows.name,Sharp Arrows,Flechas afiladas
+card.sharp_arrows.desc,Archer towers deal 20% more damage.,Las torres de arqueros hacen un 20% más de daño.
+card.taut_string.name,Taut String,Cuerda tensa
+card.taut_string.desc,Archer towers fire 20% faster.,Las torres de arqueros disparan un 20% más rápido.
+card.black_powder.name,Black Powder,Pólvora negra
+card.black_powder.desc,Cannon splash radius +50%.,Radio de explosión del cañón +50%.
+card.tempered_blade.name,Tempered Blade,Hoja templada
+card.tempered_blade.desc,Sword damage +30%.,Daño de espada +30%.
