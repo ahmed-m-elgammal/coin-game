@@ -35,10 +35,12 @@ from fontTools.ttLib import TTFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Only the display face. The four UI faces draw every label, number and translated string in
-# the game, and they are left whole on purpose: they are the ones a missing glyph would hurt.
 FONTS = [
     "assets/fonts/font_display.ttf",
+    "assets/fonts/font_ui_bold.ttf",
+    "assets/fonts/font_ui_medium.ttf",
+    "assets/fonts/font_ui_regular.ttf",
+    "assets/fonts/font_ui_semibold.ttf",
 ]
 
 # symbols the UI draws or may draw that are not in any string literal
