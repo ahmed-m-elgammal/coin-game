@@ -355,12 +355,50 @@ func _fill_bestiary(profile: Profile, reg: DataRegistry) -> void:
 		if def.flying:
 			parts.append(Loc.key("meta.bestiary.flies"))
 		text.add_child(UiKit.label("  ·  ".join(parts), UiKit.SIZE_SMALL, UiKit.GOLD if open else UiKit.DIM))
+		var does := _enemy_does(def)
+		if does != "":
+			text.add_child(UiKit.label(does, UiKit.SIZE_SMALL, UiKit.PAPER if open else UiKit.DIM))
 		if not open:
 			text.add_child(UiKit.key_label("meta.locked", UiKit.SIZE_SMALL, UiKit.DIM, {"n": Loadout.tier_to_clear(def.tier)}))
 		row.add_child(text)
 		if not open:
 			row.modulate = Color(1.0, 1.0, 1.0, 0.6)
 		_list.add_child(row)
+
+
+## What an enemy does that the numbers do not say, read from its behaviours and flags (never its
+## id): one short clause per mechanic, joined with a comma.
+func _enemy_does(def: EnemyDef) -> String:
+	var bits: Array[String] = []
+	var hunts := def.target == EnemyDef.Target.TOWER
+	if def.casts_heal:
+		bits.append(_does("meta.bestiary.heals"))
+	for b in def.behaviours:
+		if b == null:
+			continue
+		match b.kind:
+			Behaviour.Kind.HEAL_AURA:
+				bits.append(_does("meta.bestiary.heals"))
+			Behaviour.Kind.RAISE_DEAD:
+				bits.append(_does("meta.bestiary.raises"))
+			Behaviour.Kind.SUBMERGE:
+				bits.append(_does("meta.bestiary.burrows", {"d": Loc.num(b.duration), "i": Loc.num(b.interval)}))
+			Behaviour.Kind.DISABLE_TOWER:
+				bits.append(_does("meta.bestiary.hexes", {"d": Loc.num(b.duration)}))
+			Behaviour.Kind.LEECH:
+				bits.append(_does("meta.bestiary.leeches"))
+			Behaviour.Kind.DIVE_TOWER:
+				hunts = true
+			Behaviour.Kind.SLOW_IMMUNE:
+				bits.append(_does("meta.bestiary.slowproof"))
+	if hunts:
+		bits.append(_does("meta.bestiary.hunts"))
+	return ", ".join(bits)
+
+
+func _does(key: String, params: Dictionary = {}) -> String:
+	UiKit.used_keys.append(key)
+	return Loc.key(key, params)
 
 
 func _fill_quests(profile: Profile, reg: DataRegistry) -> void:

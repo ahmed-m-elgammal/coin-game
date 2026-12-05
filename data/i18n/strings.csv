@@ -297,6 +297,13 @@ meta.bestiary.wave,From wave {n},Desde la oleada {n}
 meta.bestiary.hp,HP x{n},Vida x{n}
 meta.bestiary.armour,Armour {n},Armadura {n}
 meta.bestiary.flies,Flies,Vuela
+meta.bestiary.heals,Heals nearby enemies,Cura a los enemigos cercanos
+meta.bestiary.raises,Raises fallen enemies,Levanta a los caídos
+meta.bestiary.burrows,Burrows for {d} s every {i} s,Se entierra {d} s cada {i} s
+meta.bestiary.hexes,Disables a tower for {d} s,Anula una torre {d} s
+meta.bestiary.leeches,Heals from castle damage,Se cura con el daño al castillo
+meta.bestiary.slowproof,Hard to slow,Cuesta frenarlo
+meta.bestiary.hunts,Attacks towers,Ataca torres
 title.tile.bestiary,Bestiary,Bestiario
 meta.wallet,{n} gold,{n} de oro
 meta.back,Back,Volver
