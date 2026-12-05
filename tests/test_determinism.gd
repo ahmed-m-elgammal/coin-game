@@ -9,7 +9,7 @@ extends SceneTree
 ##
 ##   S0  no res://sim                       -> skip, exit 0
 ##   S1  static rules over every .gd in sim  -> runs as soon as sim/ exists
-##   S2  replay: the same seed twice must produce the same event hash
+##   S2  replay: the same seed twice must produce the same hash, and two seeds must not
 ##                                          -> runs as soon as Sim.replay_hash() exists (T2.3)
 ##
 ## S1 rules:
@@ -25,8 +25,11 @@ extends SceneTree
 ##
 ## S2 contract, and the one thing the simulation must expose for CI to test it:
 ##   sim/sim.gd:  static func replay_hash(seed: int, threat_tier: int, deck: Array[StringName]) -> int
-## It plays the same fixed input timeline and returns a hash of SimState.events. The test calls
-## it twice per seed and fails when the two hashes differ. T2.3 adds it. Once sim/rng.gd
+## It plays the same fixed input timeline and returns a hash of SimState.events and of the
+## world each frame (wave, castle, player, every live enemy's kind, position and health). The
+## test calls it twice per seed and fails when the two hashes differ, and fails when two
+## different seeds hash the same, because a hash that ignores the generator is not evidence
+## that the generator is deterministic. T2.3 adds it. Once sim/rng.gd
 ## exists (T2.3's own deliverable) a missing replay_hash is a failure, not a warning, so this
 ## cannot quietly stay a static-only check after the sim is playable.
 ##
@@ -54,9 +57,11 @@ const BANNED_CLOCK := [
 	"Time.get_time_dict_from_system",
 	"OS.get_ticks_msec", "OS.get_ticks_usec", "OS.get_unix_time",
 ]
-## the replay seeds. Two tiers and three seeds is enough to catch an unseeded draw.
+## the replay seeds. Two tiers and three seeds is enough to catch an unseeded draw. The second
+## tier is the highest one the data set defines: E4 ships tier 0, and the ladder (T13.5) adds
+## the rest, so the test widens on its own as the tiers land instead of asking for a tier that
+## has no ThreatDef.
 const REPLAY_SEEDS := [1, 7, 12345]
-const REPLAY_TIERS := [0, 3]
 
 var problems: Array[String] = []
 var warnings: Array[String] = []
@@ -225,7 +230,10 @@ func _check_replay() -> void:
 		else:
 			_warn("sim/sim.gd", 0, "S2", "no replay_hash() yet; replay not run (T2.3)")
 		return
-	for tier in REPLAY_TIERS:
+	for tier in _replay_tiers():
+		# a hash that is the same for every seed proves nothing: it cannot see the generator
+		# at all. The first seed's hash is the baseline the others must differ from.
+		var seen: Dictionary = {}
 		for seed_value in REPLAY_SEEDS:
 			var deck: Array[StringName] = []
 			var first: Variant = _call_replay(script, seed_value, tier, deck)
@@ -235,6 +243,22 @@ func _check_replay() -> void:
 				continue
 			if str(first) != str(second):
 				_problem("sim/sim.gd", 0, "S2", "seed %d tier %d replayed to two different event hashes (%s, %s)" % [seed_value, tier, str(first), str(second)])
+			var key: String = str(first)
+			if seen.has(key):
+				_problem("sim/sim.gd", 0, "S2", "seeds %d and %d replay to the same hash at tier %d (%s); the replay does not depend on the generator" % [int(seen[key]), seed_value, tier, key])
+			else:
+				seen[key] = seed_value
+
+
+## The tiers the replay check runs at: 0 always, and the highest tier in the data set when it
+## is above 0. Read from the published registry, so the choice is data, not a constant.
+func _replay_tiers() -> Array:
+	var high: int = 0
+	var reg: DataRegistry = Sim.catalog()
+	if reg != null:
+		for tier in reg.threats.keys():
+			high = maxi(high, int(tier))
+	return [0, high] if high > 0 else [0]
 
 
 func _call_replay(script: Script, seed_value: int, tier: int, deck: Array[StringName]) -> Variant:
