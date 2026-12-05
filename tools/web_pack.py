@@ -127,6 +127,9 @@ def main() -> int:
         html = html.replace("\t<body>", "\t<body>\n" + SPLASH_HTML, 1)
         html = html.replace("\t</body>", SPLASH_JS + "\t</body>", 1)
 
+    if "engine-splash-hidden" not in html:
+        html = html.replace("\t\t</style>", HIDE_ENGINE_SPLASH_CSS + "\t\t</style>", 1)
+
     register = """\t\t<script>
 \t\t// The build is content-hashed and precached; see tools/web_pack.py.
 \t\tif ('serviceWorker' in navigator) {
@@ -208,6 +211,17 @@ SPLASH_CSS = """
 
 		@media (prefers-reduced-motion: reduce) {
 			#boot-splash-bar { animation: none; width: 100%; opacity: 0.5; }
+		}
+"""
+
+# The engine's own splash image is the stock Godot logo, since project.godot sets no
+# boot_splash image. The inline splash above covers that whole moment, so the overlay shows the
+# progress bar on its own instead of swapping one logo for another. The image stays in the pack;
+# nothing else refers to it.
+HIDE_ENGINE_SPLASH_CSS = """
+		/* engine-splash-hidden: the inline splash stands in for the engine's logo */
+		#status-splash {
+			display: none;
 		}
 """
 
