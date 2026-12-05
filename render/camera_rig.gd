@@ -20,7 +20,8 @@ const SUN_OFFSET := Vector3(-6.0, 16.0, 4.0)
 const MIN_HALF_HEIGHT := 6.5
 ## In portrait half_h = 5.2 * h / w, which keeps about 10.4 world units of width.
 const PORTRAIT_HALF_WIDTH := 5.2
-## The prototype lerps its camera target at delta * 6 (view.ts updateCamera).
+## The prototype lerps its camera target at delta * 6 (view.ts updateCamera); here the same rate
+## is applied as 1 - exp(-rate * dt), which is within 10% of it at 60 fps and does not drift with the frame rate.
 const FOLLOW_RATE := 6.0
 
 ## What the rig follows. Null keeps the rig where it is, which is what a fixed shot wants.
@@ -50,7 +51,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if follow and is_instance_valid(target):
 		var want := Vector3(target.global_position.x, 0.0, target.global_position.z)
-		global_position = global_position.lerp(want, minf(1.0, delta * FOLLOW_RATE))
+		# exponential, so the follow trails the same distance at 30 and 144 fps (camera-systems skill)
+		global_position = global_position.lerp(want, 1.0 - exp(-FOLLOW_RATE * delta))
 
 
 ## Vertical world extent of the view for a viewport size. This is the prototype's resize().
