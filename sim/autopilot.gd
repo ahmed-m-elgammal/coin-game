@@ -32,7 +32,9 @@ static func steer(st: SimState, out: PackedFloat64Array) -> void:
 	var best: float = INF
 	for e in st.enemies:
 		# the enemy nearest the castle is the one that gets there first
-		var dd: float = e.x * e.x + e.y * e.y
+		var ddx: float = e.x - bal.base_x
+		var ddy: float = e.y - bal.base_y
+		var dd: float = ddx * ddx + ddy * ddy
 		if dd < best:
 			best = dd
 			goal_x = e.x

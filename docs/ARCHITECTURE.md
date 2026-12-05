@@ -880,7 +880,14 @@ is, and the two are not a substitute for each other.
 to the castle and stop at 80% of sword range, collect every coin and table instantly, buy the
 cheapest affordable plot up to five times a tick, buy whatever tool it can afford once a tick,
 leave a repair alone until the castle is under 60%. On a card offer it takes the left card through `Cards.pick`, the same call the
-card sheet makes, and never rerolls. It is bench-only and never called by the game.
+card sheet makes, and never rerolls. It is bench-only and never called by the game: `render/world.gd` exports `autopilot := false`
+marked "Tools only", no shipped scene sets it true, and the game's hero is the touch stick. A bug here is a measurement bug, and
+the fix for one is a bench re-bake, never a gameplay change.
+
+Its chase ranking used squared distance from the world origin until 2026-12-05. The castle sits at (60, 60) and enemies spawn on a
+ring around it, so that ranking scored the enemy at the castle highest of all and sent the hero to the southwest arc; because the
+target is whatever enemy is alive, a stronger turret killed a different subset and moved the hero, which made a card that buffs the
+castle read as a card that loses the run. It now ranks from `base_x` and `base_y`, which is what the comment always claimed.
 
 **E2's recording, kept as history.** Before E4 a run had no last wave, so the bench played
 until the castle fell and the medians could be compared with the prototype's endless runs.
