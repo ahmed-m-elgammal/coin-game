@@ -9,6 +9,19 @@ const TAU := 6.283185307179586
 static func update_player(st: SimState, dt: float, dir_x: float, dir_y: float) -> void:
 	var bal: Balance = st.bal
 	var p: SimState.PlayerState = st.player
+	# A tap on a plot sets a walk goal (T6.5, port plan 3.2). The stick always outranks it: any
+	# input at all drops the goal, so the player is never fighting the hero for the wheel.
+	if dir_x != 0.0 or dir_y != 0.0:
+		p.goal_active = false
+	elif p.goal_active:
+		var gx: float = p.goal_x - p.x
+		var gy: float = p.goal_y - p.y
+		var glen: float = SimCollision.hypot(gx, gy)
+		if glen <= bal.pad_tap_stop_radius or glen < 1e-6:
+			p.goal_active = false
+		else:
+			dir_x = gx / glen
+			dir_y = gy / glen
 	var speed: float = p.speed * st.mods.get_field(&"hero_speed")
 	p.x += dir_x * speed * dt
 	p.y += dir_y * speed * dt
@@ -43,6 +56,17 @@ static func update_player(st: SimState, dt: float, dir_x: float, dir_y: float) -
 	_attack(st, dt)
 	_magnet(st, dt)
 	_pads_and_tables(st, dt)
+
+
+## A tap on a plot: walk there and let the standing rule pay for it. Refused for a plot that
+## is not open, so a tap on a finished tower or a locked plot does nothing.
+static func set_walk_goal(st: SimState, x: float, y: float) -> void:
+	var p: SimState.PlayerState = st.player
+	if p == null:
+		return
+	p.goal_active = true
+	p.goal_x = x
+	p.goal_y = y
 
 
 ## Pushes a body out of one circle. `body` is any record with x and y.

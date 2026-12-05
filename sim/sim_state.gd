@@ -174,6 +174,12 @@ class PlayerState extends RefCounted:
 	var weapon: StringName = &"sword"
 	var attack_t: float = 0.0
 	var target = null
+	## Where a tap sent the hero (T6.5). A tap on a plot sets this, the walk steers to it while
+	## the stick is idle, and arriving clears it. It is plain state, so a run that carries one
+	## still serialises (D4) and the step still allocates nothing.
+	var goal_active: bool = false
+	var goal_x: float = 0.0
+	var goal_y: float = 0.0
 
 
 ## One enemy on the field.

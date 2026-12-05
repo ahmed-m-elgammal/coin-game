@@ -18,6 +18,21 @@ extends RefCounted
 const RARITY_KEYS := ["common", "rare", "epic"]
 
 
+## The deck a run opens with when nobody hands it one: every card the content marks as a
+## starting card, which is what `unlock_tier` below zero means on `CardDef`. Sorted by id, so
+## the deck never depends on the order the registry scanned its files in. The profile replaces
+## this with the player's own deck when T13.1 lands; until then this is what makes an offer
+## exist at all.
+static func starter_deck(defs: Dictionary) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for key in defs:
+		var card := defs[key] as CardDef
+		if card != null and card.unlock_tier < 0:
+			ids.append(StringName(key))
+	ids.sort()
+	return ids
+
+
 ## True when the run owes an offer after `wave`: the next entry of the run's offer_waves.
 static func due(st: SimState, wave: int) -> bool:
 	if wave <= 0 or st.offer_index >= st.offer_waves.size():
