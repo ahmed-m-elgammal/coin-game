@@ -17,6 +17,8 @@ extends Resource
 ## | `elite` | the escort's health multiplier | | the enemy kind | the waves it arrives on |
 ## | `offers` | cards in a hand | the reroll price multiplier | | |
 ## | `boss` | boss health multiplier | | | |
+## | `clear_heal` | multiplier on the castle's heal after a cleared wave (Brittle Wall, x0.5) | | | |
+## | `castle_damage` | multiplier on the damage the castle takes from a hit (Warlord's Wrath, x1.1) | | | |
 
 enum Kind {
 	LOOT,
@@ -29,6 +31,8 @@ enum Kind {
 	ELITE,
 	OFFERS,
 	BOSS,
+	CLEAR_HEAL,
+	CASTLE_DAMAGE,
 }
 
 @export var kind: Kind = Kind.HP

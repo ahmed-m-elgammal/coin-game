@@ -306,7 +306,7 @@ static func update_enemies(st: SimState, dt: float) -> void:
 				e.atk = e.atk_rate
 				e.lunge = bal.enemy_lunge_attack
 				# Barbican: the castle takes less from every hit
-				var taken: float = e.dmg * maxf(0.0, 1.0 - m.get_field(&"castle_armor"))
+				var taken: float = e.dmg * maxf(0.0, 1.0 - m.get_field(&"castle_armor")) * st.threat.castle_damage
 				st.base_hp -= taken
 				st.stats.base_damage += taken
 				st.events.append({"type": &"base_hit"})

@@ -58,6 +58,8 @@ func _run() -> int:
 	_check_elite(reg)
 	_check_offers(reg)
 	_check_boss(reg)
+	_check_clear_heal(reg)
+	_check_castle_damage(reg)
 	_check_bad_tier()
 	print("test_threat_mods: %d checks, %d failures" % [checks, failures])
 	print("test_threat_mods: RESULT: %s" % ("PASS" if failures == 0 else "FAIL"))
@@ -81,6 +83,7 @@ func _check_neutral(reg: DataRegistry) -> void:
 	_expect(t.mage_share == 1.0 and t.mage_target == &"", "tier 0 states a mage modifier")
 	_expect(t.offer_hand == 0, "tier 0 states its own hand of %d" % t.offer_hand)
 	_expect(t.offer_reroll == 1.0, "tier 0 reroll multiplier is %s, expected 1.0" % t.offer_reroll)
+	_expect(t.clear_heal == 1.0 and t.castle_damage == 1.0, "tier 0 changes the clear heal or the castle damage")
 	_expect(t.elite_waves.is_empty(), "tier 0 fields an elite escort")
 	_expect(near(Waves.count_mult(st), st.mods.enemy_count()), "tier 0 count multiplier is not the deck's own")
 	_expect(near(st.base_max, st.bal.base_hp), "tier 0 castle is %s, expected %s" % [st.base_max, st.bal.base_hp])
@@ -237,6 +240,42 @@ func _check_boss(reg: DataRegistry) -> void:
 	var heavy: SimState.EnemyState = Waves.spawn_boss(st, true)
 	var light: SimState.EnemyState = Waves.spawn_boss(plain, true)
 	_expect(near(heavy.hp, light.hp * 1.5), "the boss has %s health, expected %s" % [heavy.hp, light.hp * 1.5])
+
+
+## Brittle Wall: the heal after a cleared wave is halved. The record is set on a tier 0 run, so
+## the one consumer is measured against the same run with the field left neutral.
+func _check_clear_heal(reg: DataRegistry) -> void:
+	var healed: Array[float] = []
+	for scale in [1.0, 0.5]:
+		var st: SimState = _run_at(reg, 0)
+		st.threat.clear_heal = scale
+		st.base_hp = st.base_max * 0.5
+		st.wave = 1
+		st.spawn_left = 0
+		st.enemies.clear()
+		st.wave_timer = 1000.0
+		var before: float = st.base_hp
+		Waves.update_waves(st, 0.0)
+		healed.append(st.base_hp - before)
+	_expect(healed[0] > 0.0, "a cleared wave healed nothing at the neutral field")
+	_expect(absf(healed[1] - BalanceMath.js_round(healed[0] * 0.5)) <= 1.0,
+		"the halved heal is %s, expected about half of %s" % [healed[1], healed[0]])
+
+
+## Warlord's Wrath: the castle takes 10% more from every hit.
+func _check_castle_damage(reg: DataRegistry) -> void:
+	var taken: Array[float] = []
+	for scale in [1.0, 1.1]:
+		var st: SimState = _run_at(reg, 0)
+		st.threat.castle_damage = scale
+		var e: SimState.EnemyState = Waves.spawn_enemy(st)
+		e.x = st.bal.base_x
+		e.y = st.bal.base_y
+		e.atk = 0.0
+		Enemies.update_enemies(st, 0.016)
+		taken.append(st.stats.base_damage)
+	_expect(taken[0] > 0.0, "an enemy at the castle dealt no damage at the neutral field")
+	_expect(near(taken[1], taken[0] * 1.1), "the castle took %s, expected %s" % [taken[1], taken[0] * 1.1])
 
 
 ## The validator refuses a modifier its consumer cannot use, so a bad tier fails at boot.

@@ -100,7 +100,7 @@ static func update_waves(st: SimState, dt: float) -> void:
 		st.wave_timer = st.bal.wave_break_time
 		SimState.add_text(st, st.player.x, st.player.y, &"float.wave_cleared", {}, &"good")
 		var heal: float = minf(
-			BalanceMath.js_round(st.base_max * (BalanceMath.difficulty_row(st.bal, st.difficulty).clear_heal + st.mods.get_field(&"clear_heal"))),
+			BalanceMath.js_round(st.base_max * (BalanceMath.difficulty_row(st.bal, st.difficulty).clear_heal + st.mods.get_field(&"clear_heal")) * st.threat.clear_heal),
 			ceil(st.base_max - st.base_hp))
 		if heal > 0.0:
 			st.base_hp = minf(st.base_max, st.base_hp + heal)

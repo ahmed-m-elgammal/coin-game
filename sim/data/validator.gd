@@ -920,7 +920,7 @@ static func _check_modifier(reg: DataRegistry, problems: Array[String], rel: Str
 	match row.kind:
 		Modifier.Kind.LOOT, Modifier.Kind.HP, Modifier.Kind.COUNT, Modifier.Kind.SPEED:
 			_positive_modifier(problems, rel, kind, row.value)
-		Modifier.Kind.CASTLE, Modifier.Kind.COST, Modifier.Kind.BOSS:
+		Modifier.Kind.CASTLE, Modifier.Kind.COST, Modifier.Kind.BOSS, Modifier.Kind.CLEAR_HEAL, Modifier.Kind.CASTLE_DAMAGE:
 			_positive_modifier(problems, rel, kind, row.value)
 		Modifier.Kind.MAGE:
 			_positive_modifier(problems, rel, kind, row.value)

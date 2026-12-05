@@ -23,6 +23,8 @@ extends RefCounted
 ## | `cost` | `cost` | `Pads.cost_of`: a plot's price |
 ## | `mage` | `mage_share`, `mage_heal`, `mage_target` | `BalanceMath.pick_enemy_kind`, `Enemies.shaman_cast` |
 ## | `offers` | `offer_hand`, `offer_reroll` | `Cards.draw`, `Cards.reroll_price` |
+## | `clear_heal` | `clear_heal` | `Waves.update_waves`: the heal after a cleared wave |
+## | `castle_damage` | `castle_damage` | `Enemies.update_enemies`: what a hit costs the castle |
 ## | `elite` | `elite_hp`, `elite_waves`, `elite_target` | `Waves.spawn_elite` |
 ##
 ## The kinds name no content id: a modifier that needs to point at an enemy kind uses its
@@ -42,6 +44,10 @@ var count: float = 1.0
 var castle: float = 1.0
 ## Every plot's price, applied in the one function that prices a plot (Tax Collector, +15%).
 var cost: float = 1.0
+## The castle's heal after a cleared wave, as a multiplier (Brittle Wall: halved).
+var clear_heal: float = 1.0
+## The damage the castle takes from each hit, as a multiplier (Warlord's Wrath: +10%).
+var castle_damage: float = 1.0
 ## Share of the kind `mage_target` in the spawn roll, and the heal share that kind heals with
 ## (Veteran Mages: share x2, heal 25%). A heal of 0 leaves `Balance.shaman_pct` in charge.
 var mage_share: float = 1.0
@@ -91,6 +97,10 @@ func apply(row: Modifier) -> void:
 			castle *= row.value
 		Modifier.Kind.COST:
 			cost *= row.value
+		Modifier.Kind.CLEAR_HEAL:
+			clear_heal *= row.value
+		Modifier.Kind.CASTLE_DAMAGE:
+			castle_damage *= row.value
 		Modifier.Kind.MAGE:
 			mage_share *= row.value
 			if row.value2 > 0.0:
