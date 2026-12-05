@@ -110,12 +110,12 @@ long pole; see `docs/ASSETS.md` for the count.
 
 | ID | Task | Days | Deps | Done when | Gate | Status |
 |---|---|---|---|---|---|---|
-| T5.1 | Scenery: 12 sectors, 3 species, one `MultiMeshInstance3D` per species per sector | 2 | T1.2 | The forest matches the prototype layout and culls per sector in the debug draw | ART | partial: on feat/e5-world, not on main |
-| T5.2 | Pads, tables, coin stack, castle levels 1 to 3, hut and kennel levels | 2 | T1.2 | Every interactive prop from the pad layout appears at its data position and reacts to state | ART | partial: on feat/e5-world, not on main |
-| T5.3 | Towers by level with the `merge_static.gd` bake, and the bake cache | 2 | T5.2 | A level 7 tower costs one draw call, and the bake is reproducible from the source scene | ART | partial: on feat/e5-world, not on main |
-| T5.4 | Enemy pools, the on screen cull, death animation | 2 | T1.2 | 90 enemies animate at 60 fps on the target device, and off screen enemies cost no animation time | ART | partial: on feat/e5-world, not on main |
-| T5.5 | `Label3D` layer and health bars with the write-on-change guard | 1 | T5.4 | Pad costs, damage numbers and health bars read correctly at every zoom, and the label update count per frame is bounded | - | partial: on feat/e5-world, not on main |
-| T5.6 | Draw call and frame time pass against the `Perf` budget | 1 | T5.3, T5.4 | Draw calls are at or under the prototype's 120 to 600 and the frame holds 16.6 ms on the device floor | D10 | partial: on feat/e5-world; D10 open |
+| T5.1 | Scenery: 12 sectors, 3 species, one `MultiMeshInstance3D` per species per sector | 2 | T1.2 | The forest matches the prototype layout and culls per sector in the debug draw | ART | done |
+| T5.2 | Pads, tables, coin stack, castle levels 1 to 3, hut and kennel levels | 2 | T1.2 | Every interactive prop from the pad layout appears at its data position and reacts to state | ART | done |
+| T5.3 | Towers by level with the `merge_static.gd` bake, and the bake cache | 2 | T5.2 | A level 7 tower costs one draw call, and the bake is reproducible from the source scene | ART | done |
+| T5.4 | Enemy pools, the on screen cull, death animation | 2 | T1.2 | 90 enemies animate at 60 fps on the target device, and off screen enemies cost no animation time | ART | done |
+| T5.5 | `Label3D` layer and health bars with the write-on-change guard | 1 | T5.4 | Pad costs, damage numbers and health bars read correctly at every zoom, and the label update count per frame is bounded | - | done |
+| T5.6 | Draw call and frame time pass against the `Perf` budget | 1 | T5.3, T5.4 | Draw calls are at or under the prototype's 120 to 600 and the frame holds 16.6 ms on the device floor | D10 | partial: draw calls measured and inside the band, the 16.6 ms verdict waits on D10 |
 
 The baseline T5.6 works against is measured and in `docs/PERF.md`: 14 draw calls per character
 (seven mesh parts, colour and shadow pass), 12.3 us of CPU per animated character per frame, and
