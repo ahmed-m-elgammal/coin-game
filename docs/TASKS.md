@@ -127,11 +127,18 @@ whether T5.3's bake moves earlier.
 
 | ID | Task | Days | Deps | Done when | Gate | Status |
 |---|---|---|---|---|---|---|
-| T6.1 | HUD: coins, wave, castle HP, mute and music | 1.5 | T5.5 | Every value is a `tr()` key, and the HUD updates without a layout pass per frame | - | open |
-| T6.2 | Card sheet: three cards, rarity colour, description, reroll, 12 s auto pick | 1.5 | T4.2 | The fight stays visible behind the sheet, and ignoring it picks the left card | - | open |
-| T6.3 | Title, threat select, run end screen with the chest | 2 | T4.1 | A run can be started, lost, scored and restarted without leaving the app | - | open |
-| T6.4 | Safe area, portrait lock, one-handed layout pass | 1 | T6.1 | Nothing sits under a notch on the two reference devices, and every control is reachable by one thumb | - | open |
-| T6.5 | Tap to build, magnet radius 2.6, fixed stick base, haptics | 2 | T6.4 | Building works by tap and by standing, and the pad target problem is gone in a play test | - | open |
+| T6.1 | HUD: coins, wave, castle HP, mute and music | 1.5 | T5.5 | Every value is a `tr()` key, and the HUD updates without a layout pass per frame | - | done |
+| T6.2 | Card sheet: three cards, rarity colour, description, reroll, 12 s auto pick | 1.5 | T4.2 | The fight stays visible behind the sheet, and ignoring it picks the left card | - | done |
+| T6.3 | Title, threat select, run end screen with the chest | 2 | T4.1 | A run can be started, lost, scored and restarted without leaving the app | - | done |
+| T6.4 | Safe area, portrait lock, one-handed layout pass | 1 | T6.1 | Nothing sits under a notch on the two reference devices, and every control is reachable by one thumb | - | done on a stand-in notch and a tablet size, not yet on two devices |
+| T6.5 | Tap to build, magnet radius 2.6, fixed stick base, haptics | 2 | T6.4 | Building works by tap and by standing, and the pad target problem is gone in a play test | D13 | partial: tap to build, the fixed stick base and the haptics are in; the magnet radius waits on D13 and the play test is Ahmed's |
+
+E6 is on `feat/e6-ui`. `tests/test_ui.gd` holds 96 checks against the shipped scene: the title
+starts a run, the HUD writes no label over ten still frames and exactly one on a coin change, the
+safe area holds a 44 px notch and a 34 px gesture bar, every control is at least 44 px, the sheet
+covers under 60% of the screen, ignoring it takes the left card, and a loss reaches the run end
+screen and restarts. `tools/ui_shot.gd` renders the five screens at 375x812 with a stand-in notch
+and at 768x1024.
 
 ## E7. Audio and settings (4 days)
 

@@ -199,6 +199,10 @@ One file, grouped by category. Nothing in here is read by the renderer.
 | `hand_size` | int | 3 | |
 | `reroll_base` | int | 5 | `reroll = reroll_base + wave`, `* reroll_mult` per use |
 | `reroll_mult` | float | 1.5 | |
+| `offer_auto_pick_seconds` | float | 12.0 | the sheet takes the left card after this long |
+| `pad_tap_stop_radius` | float | 0.3 | a tap on a plot stops the hero this close, in tiles |
+| `haptic_ms_tap` | int | 30 | a tap, a build, a card taken |
+| `haptic_ms_heavy` | int | 60 | the castle taking damage, a boss going down |
 | `rarity_weight` | Dictionary | {common 55, rare 35, epic 10} | |
 | `level_max` | int | 7 | |
 | `level_step` | float | 0.10 | `m(l) = 1 + level_step * (l - 1)` |
@@ -225,6 +229,13 @@ One file, grouped by category. Nothing in here is read by the renderer.
 | `loss_gold_bonus` | float | 1.5 | next run's gold after a loss |
 | `caps` | `Caps` (nested) | see 5.2 | |
 | `perf` | `Perf` (nested) | see 5.11 | mobile budget |
+
+**Touch numbers.** `player_magnet_range` (1.8 tiles) and `player_pickup_range` (0.35) stay at
+the prototype's values. `tests/fixtures/timeline_*.json` are the prototype's own frame
+recordings, so a wider magnet is a different run and the parity test in
+`tests/test_sim_timeline.gd` says so at frame 1542 of the first fixture. The port plan 3.5 wants
+2.6 and 0.5 for a thumb; D13 is that question, and until it is answered the aiming is done at the
+input layer instead (`ui/tap_input.gd`).
 
 **Run structure.** `waves_per_run`, `mini_boss_waves`, `boss_wave` and `offer_waves` are the
 defaults a `RunDef` inherits for every field it leaves empty (5.10). `boss_hp_mult` is the
@@ -566,6 +577,7 @@ a diff. `Data.ids()` is sorted at load because dictionary order is not part of t
 | Version | Change | Migration |
 |---|---|---|
 | 1 | Initial: cards, heroes, enemies, bosses, towers, tools, threats, runs, pads | none |
+| 2 | `Balance` gains `offer_auto_pick_seconds`, `pad_tap_stop_radius`, `haptic_ms_tap`, `haptic_ms_heavy` | none, each has a default |
 | | *append new rows here* | |
 
 A saved profile records `schema_version`. A save from a newer version is refused with a
@@ -871,9 +883,28 @@ at local `(12, 14, 12)` looking at the rig, `PROJECTION_ORTHOGONAL`,
 Same 45 degree yaw and 39.5 degree elevation as the prototype, so the framing transfers.
 
 **UI.** A `CanvasLayer` with a `SafeArea` `MarginContainer` reading
-`DisplayServer.get_display_safe_area()` on mobile. The card sheet is a bottom sheet, not a
-modal, with a 12 s auto pick, slid in with `Control.offset_transform_*` (4.7) so the
-container layout does not fight the animation. Every screen sends intents to `Game`.
+`DisplayServer.get_display_safe_area()`, scaled with the viewport, with a 48 unit floor on a
+device and 12 elsewhere, so a notch cannot cover the wave counter and a gesture bar cannot cover
+the build button. Inside it one `Control` holds the five screens: `Hud`, `TouchStick`, `TapInput`,
+`CardSheet`, `Title`, `RunEnd`. `ui/ui_kit.gd` is the only place a colour, a font size or a
+stylebox is written and `ui/loc.gd` the only place a string is looked up; `UiKit.used_keys` records every key a screen asked for at run time, and every label on the five
+screens `tools/ui_shot.gd` renders reads real text, so no screen is asking for a key that is not
+in `data/i18n/strings.csv`.
+
+The screens read `Game.state` and the autoload's signals, never the simulation: `run_started` and
+`run_abandoned` mount and clear the board, `offer_opened` opens the sheet, `run_ended` shows the
+score, and every intent goes back through `Game` (agents.md 3). The HUD writes a label only when
+the number behind it changed and counts the writes, so a test can hold the budget.
+
+The stick's base is fixed at `(150, height - 150)`: a press sets where the drag started, never
+where the ring is drawn, which is the difference between the prototype's stick and one that chases
+a thumb. `TapInput` turns a press that lifted without moving into a build intent through
+`Game.tap_pad`, matching the tap to the nearest plot within 44 px. The card sheet is a bottom
+sheet at 42% of the screen height, not a modal, with a 12 s auto pick of the left card, slid in
+with `Control.offset_transform_*` (4.7) so the container layout does not fight the animation.
+`project.godot` locks the window to portrait (`display/window/handheld/orientation = 1`), which
+supersedes the port plan 3.2's "do not lock landscape": T6.4 is newer, and a one-handed layout has
+no meaning on a landscape phone.
 
 **Services.** `save.gd` writes `user://profile.json` (gold, copies, levels, unlocks, deck,
 schema version) and `user://run.json` (a run in progress, wave boundaries only, with the seed

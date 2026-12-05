@@ -233,3 +233,22 @@ Android and iOS submit independently so one rejection does not hold the others.
 
 **Recommendation:** A, with `docs/ASSETS.md` naming the asset licences. Do not add the file
 until Ahmed confirms, because a licence is hard to walk back once it is in the history.
+
+---
+
+## D13. Does the magnet radius go to 2.6 tiles on touch?
+
+**Blocks:** T6.5 (its last line), and every recorded run made before the change.
+
+**Options**
+
+| | A: keep the prototype's 1.8 tiles and 0.35 pickup | B: take the port plan's 2.6 and 0.5 |
+|---|---|---|
+| Content | Coins behave exactly as the recorded runs behave | Coins are collected from further away, which is what the port plan wants for a thumb |
+| Cost | None | `tests/fixtures/timeline_2026.json` and `timeline_777.json` are the prototype's own frame recordings at 1.8, so they have to be re-recorded from the JS build, which is not in this repository |
+| Risk | Coin collection stays the least pleasant verb on a phone | The parity test stops being a parity test, and the one gate that catches a simulation that drifted is gone |
+
+**Recommendation:** A until the JS build can record a new timeline. The change is one line in
+`data/balance.tres`, but the fixture is worth more than the radius, and the aiming problem T6.5 is
+about is answered at the input layer instead: `ui/tap_input.gd` matches a tap to the nearest plot
+within 44 px. `feat/e6-ui` ships 1.8.
