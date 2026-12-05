@@ -21,5 +21,10 @@
     "whirlwind": 1.25,
     "whirlwind_reach": 0.6
   },
-  "assert": "every enemy in reach takes a share of the sword hit, a quarter more at level 7, and the cleave circle grows by 0.6 tiles without passing the registry ceiling of 2.0"
+  "assert": "every enemy in reach takes a share of the sword hit, a quarter more at level 7, and the cleave circle grows by 0.6 tiles without passing the registry ceiling of 2.0, and the run shows the cleave: swings that land on more than one enemy are at least one a wave with the card, against none without it",
+  "measure": {
+    "field": "cleave_multi",
+    "min_value": 1.0,
+    "reason": "the cleave is invisible in kills, so the run counts the swings that landed on more than one enemy: the card has to land at least one a wave, and a deck without it lands none"
+  }
 }

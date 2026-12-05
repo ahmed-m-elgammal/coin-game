@@ -155,6 +155,8 @@ static func damage_enemy(st: SimState, e: SimState.EnemyState, dmg: float, tower
 	if amount <= 0.0:
 		return
 	amount = apply_hit(st, e, amount, source)
+	if e.boss:
+		st.stats.add_boss_damage(source, amount)
 	e.hp -= amount
 	e.hit = st.bal.enemy_hit_flash
 	if e.hp <= 0.0:

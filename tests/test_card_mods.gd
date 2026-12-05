@@ -232,6 +232,9 @@ const PROBES := {
 const PROBE_BASE := {
 	&"interest_cap": {&"interest": 0.05},
 	&"whirlwind_reach": {&"whirlwind": 1.0},
+	# the volley only fires when a card states how many arrows it is, so the interval is probed
+	# with the count already on the deck and only the interval varying
+	&"arrow_rain_every": {&"arrow_rain_shots": 3.0},
 }
 
 

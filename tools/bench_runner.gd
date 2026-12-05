@@ -27,7 +27,7 @@ const OUT_DIR := "res://bench-out"
 const WHITELIST := [
 	"run", "seed", "threat_tier", "difficulty", "run_id", "deck", "steps", "ticks", "sim_time",
 	"wave", "waves_logged", "over", "outcome", "base_hp", "base_max", "castle_level", "coins",
-	"earned", "spent", "kills", "base_damage", "spawned", "spawned_kind", "bosses",
+	"earned", "spent", "kills", "base_damage", "spawned", "spawned_kind", "bosses", "arrows", "boss_damage", "boss_damage_src", "cleave_multi",
 	"final_boss", "offers", "rerolls", "cards", "buildings", "helpers", "towers",
 	"enemies_live", "drops_live", "replay_hash", "ms", "us_per_step",
 	"hero", "hero_level", "levels", "tools", "pi",
@@ -179,15 +179,20 @@ func _run_case(path_or_id: String) -> int:
 	for s in seeds:
 		reference.append(_run(0, int(s), threat, reference_deck, steps, difficulty, run_id, {}, hero_id, hero_level))
 	var reference_waves: int = _median_waves(reference)
-	# How much castle health a seed may end below its reference and still count as the same run.
-	# A tenth of the castle by default, stated per case by `within_hp` when a card is expected to
-	# trade health for something else.
-	var hp_margin: float = 0.0
-	if not reference.is_empty():
-		hp_margin = float(case.get("within_hp", 0.10)) * float(reference[0].get("base_max", 100.0))
+	# How much of the castle a seed may end below its reference and still count as the same run,
+	# as a share and never as a number of points: a card may change the castle's own maximum, and
+	# 40 of 40 is a full castle while 52.8 of 80 is two thirds of one, so raw health reads the
+	# first as a 13 point regression. A tenth by default, looser per case by `within_hp` when a
+	# card states a cost of its own.
+	var within_hp: float = float(case.get("within_hp", 0.10))
 	# How many waves a seed may end below its reference where both sides lost. Two, the width the
 	# old median tolerance used, so a card that costs a seed two waves is a regression and not a tie.
 	var wave_floor: int = int(case.get("within_waves", 2))
+	# A card whose effect the wave and health numbers cannot see gets a `measure` block: a run
+	# statistic the card moves, read per wave on both sides, with the share it has to move it by.
+	# The reference beside it is the same seeds with no deck, so the reference is what the run looks
+	# like when the effect is absent, and a ratio of 1.00 there is the fixture proving it can tell.
+	var measure: Dictionary = case.get("measure", {})
 
 	var rows: Array = []
 	var checks: Array = []
@@ -214,12 +219,12 @@ func _run_case(path_or_id: String) -> int:
 		for i in range(runs.size()):
 			var mine: Dictionary = runs[i]
 			var theirs: Dictionary = reference[i] if i < reference.size() else {}
-			var judged: Dictionary = _judge_seed(mine, theirs, hp_margin, wave_floor)
+			var judged: Dictionary = _judge_seed(mine, theirs, within_hp, wave_floor)
 			level_rows.append(judged)
 			level_pass = level_pass and bool(judged["pass"])
-			print("bench_runner: case %s level %d seed %d: %d waves castle %.0f | reference %d waves castle %.0f: %s on %s" % [
-				case_name, int(level), int(judged["seed"]), int(judged["case_wave"]), float(judged["case_hp"]),
-				int(judged["reference_wave"]), float(judged["reference_hp"]),
+			print("bench_runner: case %s level %d seed %d: %d waves, castle %.0f of %.0f (%.0f%%) | reference %d waves, castle %.0f of %.0f (%.0f%%): %s on %s" % [
+				case_name, int(level), int(judged["seed"]), int(judged["case_wave"]), float(judged["case_hp"]), float(judged["case_max"]), float(judged["case_share"]) * 100.0,
+				int(judged["reference_wave"]), float(judged["reference_hp"]), float(judged["reference_max"]), float(judged["reference_share"]) * 100.0,
 				"ok" if bool(judged["pass"]) else "OUT", String(judged["judged_on"])])
 		var failed: int = 0
 		for j in level_rows:
@@ -228,12 +233,27 @@ func _run_case(path_or_id: String) -> int:
 		all_pass = all_pass and level_pass
 		rows.append({
 			"level": int(level), "waves_median": waves, "reference_waves_median": reference_waves,
-			"seeds": level_rows, "seeds_failed": failed, "within_hp": hp_margin, "within_waves": wave_floor,
+			"seeds": level_rows, "seeds_failed": failed, "within_hp": within_hp, "within_waves": wave_floor,
 			"runs": runs,
 		})
 		checks.append({"check": "every seed holds its side of the comparison", "level": int(level), "value": failed, "pass": level_pass})
 		print("bench_runner: case %s level %d: median %d waves cleared, reference %d; %d of %d seeds out" % [
 			case_name, int(level), waves, reference_waves, failed, level_rows.size()])
+		if not measure.is_empty():
+			var m_field: String = String(measure.get("field", "kills"))
+			var m_min: float = float(measure.get("min_ratio", 0.0))
+			var m_value: float = float(measure.get("min_value", 0.0))
+			var m_max: float = float(measure.get("max_ratio", 0.0))
+			var case_rate: float = _per_wave(runs, m_field)
+			var ref_rate: float = _per_wave(reference, m_field)
+			var ratio: float = case_rate / ref_rate if ref_rate > 0.0 else 0.0
+			var m_ok: bool = case_rate >= m_value and (m_min <= 0.0 or ratio >= m_min) and (m_max <= 0.0 or ratio <= m_max)
+			all_pass = all_pass and m_ok
+			checks.append({"check": "%s per wave at level %d is %.2f of the reference" % [m_field, int(level), ratio], "value": snappedf(ratio, 0.001), "level": int(level), "pass": m_ok})
+			print("bench_runner: case %s level %d: %s per wave %.3f with the card, %.3f without (%.2fx, needs %s%s%s), %s" % [
+				case_name, int(level), m_field, case_rate, ref_rate, ratio,
+				("%.2fx " % m_min if m_min > 0.0 else ""), ("at least %.3f" % m_value if m_value > 0.0 else ""),
+				(" and at most %.2fx" % m_max if m_max > 0.0 else ""), "ok" if m_ok else "OUT"])
 
 	# A case may also hold a run to a share of its income. The bible caps all tool spend at 8% of
 	# what the run earned, and every tool's own price inside a 3.5%-7% band (ARCHITECTURE 5.9);
@@ -351,22 +371,28 @@ func _check_cases() -> int:
 ## to compare is the castle health they ended on, and on a seed where the waves differ the only
 ## honest comparison is won against lost. A median hides both of those, because half the runs on
 ## either side of the cliff land on a number no single run reached.
-func _judge_seed(mine: Dictionary, theirs: Dictionary, margin: float, floor_waves: int) -> Dictionary:
+func _judge_seed(mine: Dictionary, theirs: Dictionary, within_hp: float, floor_waves: int) -> Dictionary:
 	var my_wave: int = int(mine.get("waves_logged", 0))
 	var ref_wave: int = int(theirs.get("waves_logged", 0))
 	var my_hp: float = float(mine.get("base_hp", 0.0))
 	var ref_hp: float = float(theirs.get("base_hp", 0.0))
+	var my_max: float = maxf(float(mine.get("base_max", 1.0)), 1.0)
+	var ref_max: float = maxf(float(theirs.get("base_max", 1.0)), 1.0)
+	var my_share: float = my_hp / my_max
+	var ref_share: float = ref_hp / ref_max
 	var same: bool = my_wave == ref_wave
 	var ok: bool = false
-	var on: String = "castle health"
+	var on: String = "castle share"
 	if same:
-		ok = my_hp >= ref_hp - margin
+		ok = my_share >= ref_share - within_hp
 	else:
 		on = "won or lost"
 		ok = my_hp > 0.0 or (ref_hp <= 0.0 and my_wave >= ref_wave - floor_waves)
 	return {
-		"seed": int(mine.get("seed", 0)), "case_wave": my_wave, "case_hp": snappedf(my_hp, 0.1),
-		"reference_wave": ref_wave, "reference_hp": snappedf(ref_hp, 0.1),
+		"seed": int(mine.get("seed", 0)), "case_wave": my_wave, "case_hp": snappedf(my_hp, 0.1), "case_max": snappedf(my_max, 0.1),
+		"case_share": snappedf(my_share, 0.001),
+		"reference_wave": ref_wave, "reference_hp": snappedf(ref_hp, 0.1), "reference_max": snappedf(ref_max, 0.1),
+		"reference_share": snappedf(ref_share, 0.001),
 		"judged_on": on, "pass": ok,
 	}
 
@@ -448,7 +474,8 @@ func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, dif
 		"base_hp": st.base_hp, "base_max": st.base_max, "castle_level": st.castle_level,
 		"coins": st.player.coins,
 		"earned": _clean(st.stats.earned), "spent": _clean(st.stats.spent),
-		"kills": _clean(st.stats.kills), "base_damage": st.stats.base_damage,
+		"kills": _clean(st.stats.kills), "base_damage": st.stats.base_damage, "arrows": st.stats.arrows,
+		"boss_damage": snappedf(st.stats.boss_damage, 0.001), "boss_damage_src": _clean(st.stats.boss_damage_src), "cleave_multi": st.stats.cleave_multi,
 		"spawned": st.stats.spawned, "spawned_kind": _clean(st.stats.spawned_kind),
 		"bosses": st.stats.bosses, "final_boss": st.stats.final_boss,
 		"offers": st.stats.offers, "rerolls": st.stats.rerolls, "cards": st.stats.cards_taken,
@@ -486,6 +513,25 @@ func _names(deck: Array) -> Array:
 	for d in deck:
 		out.append(String(d))
 	return out
+
+
+## A run statistic per wave over a list of runs. Per wave and not per run, because the two sides do
+## not have to end on the same wave, and a card that buys waves would otherwise look like a card
+## that bought the statistic.
+func _per_wave(runs: Array, field: String) -> float:
+	var total: float = 0.0
+	var waves: float = 0.0
+	for run in runs:
+		total += _stat(run, field)
+		waves += float(run["waves_logged"])
+	return total / waves if waves > 0.0 else 0.0
+
+
+func _stat(run: Dictionary, field: String) -> float:
+	var v = run.get(field, 0.0)
+	if typeof(v) == TYPE_DICTIONARY:
+		return _sum(v)
+	return float(v)
 
 
 func _sum(d: Dictionary) -> float:

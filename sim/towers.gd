@@ -88,14 +88,17 @@ static func update_buildings(st: SimState, dt: float) -> void:
 		# the arrow-rain card turns every fourth archer shot into a volley; the reworked card
 		# states how many arrows that volley is, and the prototype's three is the fallback
 		b.volley += 1
-		if b.s_arrow_rain and b.volley % maxi(2, rain_every) == 0:
+		# Only a card fires the volley: `rain_shots` is 0 on a deck without Arrow Rain, and the
+		# balance's interval is what the card's own interval falls back to, not a volley of its
+		# own. A run with no card fires one arrow a shot, which is what makes the card visible.
+		if rain_shots > 0 and b.s_arrow_rain and b.volley % maxi(2, rain_every) == 0:
 			var others: Array = st.sort_scratch
 			others.clear()
 			for e in st.enemies:
 				if e != best and not e.submerged and SimCollision.dist(b.x, b.y, e.x, e.y) < b.s_range:
 					others.append(e)
 			_sort_by_distance(st, others, b.x, b.y)
-			var volley: int = rain_shots if rain_shots > 0 else 3
+			var volley: int = rain_shots
 			for i in range(1, volley):
 				var target = others[i - 1] if others.size() >= i else best
 				_fire(st, b, target, scale)
@@ -109,6 +112,7 @@ static func update_buildings(st: SimState, dt: float) -> void:
 ## two-arrow card a damage card rather than a doubling.
 static func _fire(st: SimState, b: SimState.BuildingState, e: SimState.EnemyState, scale: float = 1.0) -> void:
 	_spawn_shot(st, b, e, scale)
+	st.stats.arrows += 1
 	var extra: int = int(round(st.mods.get_field(&"multi_shot")))
 	for i in range(extra):
 		_spawn_shot(st, b, e, scale * st.bal.multi_shot_share)

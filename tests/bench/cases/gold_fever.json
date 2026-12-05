@@ -21,5 +21,10 @@
     "loot": 0.4,
     "enemy_count": 0.4
   },
-  "assert": "coins per kill rise and so does the wave count, both held by caps.loot_mult and caps.enemy_count_mult"
+  "assert": "coins per kill rise and so does the wave count, both held by caps.loot_mult and caps.enemy_count_mult, and the run shows it: coins earned per wave is at least 1.15 times the same seeds with no deck, against 1.00 if the effect were absent",
+  "measure": {
+    "field": "earned",
+    "min_ratio": 1.15,
+    "reason": "the card pays +25% coins and +25% enemies at level 1 and +40% of each at level 7, so coins earned per wave have to sit at least a sixth above the same seeds with no deck; with the effect absent the ratio is 1.00 and the fixture fails"
+  }
 }

@@ -14,6 +14,18 @@ var kills: Dictionary = {}
 var base_damage: float = 0.0
 var spawned: int = 0
 var spawned_kind: Dictionary = {}
+## Damage that landed on a boss, whatever dealt it. A card that multiplies cannon damage against
+## bosses moves this and need not move the boss's death (T8.3).
+var boss_damage: float = 0.0
+## The same damage split by what dealt it, so a card can be read as a share of the whole rather
+## than as a total (T8.3).
+var boss_damage_src: Dictionary = {}
+## Swings of the hero's slash that landed on more than one enemy. Cleave is invisible in kills,
+## because the hero kills what is in front of it either way (T8.3).
+var cleave_multi: int = 0
+## Arrows a tower put in the air, one per shot spawned. A volley is what Arrow Rain adds, so this
+## is the counter a card that fires more arrows moves (T8.3).
+var arrows: int = 0
 ## The run's card sheet: how many offers it opened, how many it rerolled, how many cards it
 ## took, and how many bosses it killed (E4).
 var offers: int = 0
@@ -47,6 +59,10 @@ func snapshot() -> SimStats:
 	s.base_damage = base_damage
 	s.spawned = spawned
 	s.spawned_kind = spawned_kind.duplicate()
+	s.arrows = arrows
+	s.boss_damage = boss_damage
+	s.boss_damage_src = boss_damage_src.duplicate()
+	s.cleave_multi = cleave_multi
 	s.offers = offers
 	s.rerolls = rerolls
 	s.cards_taken = cards_taken
@@ -63,6 +79,11 @@ static func diff(now: Dictionary, before: Dictionary) -> Dictionary:
 		if d != 0.0:
 			out[k] = d
 	return out
+
+
+func add_boss_damage(source: String, amount: float) -> void:
+	boss_damage += amount
+	boss_damage_src[source] = float(boss_damage_src.get(source, 0.0)) + amount
 
 
 func add_earned(source: String, amount: float) -> void:

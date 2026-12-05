@@ -167,9 +167,13 @@ static func _attack(st: SimState, dt: float) -> void:
 		var cleave: float = st.mods.get_field(&"whirlwind")
 		if cleave > 0.0:
 			var reach: float = p.sword_range + bal.whirlwind_reach_pad + st.mods.get_field(&"whirlwind_reach")
+			var hit_more: int = 0
 			for e in st.enemies:
 				if e != best and SimCollision.dist(p.x, p.y, e.x, e.y) - e.r < reach:
 					Enemies.damage_enemy(st, e, sword_dmg * cleave, null, "sword", &"sword_dmg")
+					hit_more += 1
+			if hit_more >= 1:
+				st.stats.cleave_multi += 1
 		p.weapon = &"sword"
 		p.cd = p.sword_cd / rate
 		p.attack_t = bal.player_sword_anim

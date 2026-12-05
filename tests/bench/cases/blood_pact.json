@@ -21,5 +21,5 @@
     "all_dmg": 0.56,
     "castle_max_hp": -32
   },
-  "assert": "all damage rises by the stated share and the castle starts the stated health short, and caps.blood_pact_cap holds the field at 2.1 whatever else the deck carries"
+  "assert": "all damage rises by the stated share and the castle starts the stated health short, and caps.blood_pact_cap holds the field at 2.1 whatever else the deck carries; the castle comparison is the share of the castle that survived, so a card that caps the castle is read on the castle it has rather than against a bigger one"
 }

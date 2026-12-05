@@ -692,6 +692,8 @@ a diff. `Data.ids()` is sorted at load because dictionary order is not part of t
 | 2 (no bump) | `AudioDef` gains `priority` per cue, `pitch_variation` and `gain_variation_db` with per-cue `pitch` and `db`, `outcome_cues` (`win`, `loss` to a stinger) and `music_fade_seconds`; `music_cues` loses the three rows that replayed the menu track, so the lobby bed returns after a stinger instead of starting twice | none: every new field has a default, a cue with no `pitch` or `db` plays exact, and a cue that is not marked priority competes for the pool as before |
 | 2 (no bump) | `HeroPerk` gains `sfx`, the cue a hero's level 7 active plays; `PlayerSim.activate` emits it where it spends the cooldown | none: an empty cue is silent, and V21 requires one only where `HeroDef.active_button` is on |
 | 2 (no bump) | `Modifier` gains `value2` and `at_waves`; `ThreatDef` gains `modifiers` (the old `modifier` slot still read); `SimState` gains `threat` (ThreatMods) and `EnemyState.elite` | none: empty defaults leave tier 0 byte-identical |
+| 2 (no bump) | `SimStats` gains `arrows`, one per shot a tower puts in the air, so a card that fires more arrows has a counter to move and the bench can measure it (T8.3) | none: a counter nothing branches on, and the bench's whitelist carries it |
+| 2 (no bump) | `SimStats` gains `boss_damage` (damage that landed on a boss) and `cleave_multi` (slash swings that landed on more than one enemy), because a card can multiply cannon damage against a boss without ever being the thing that kills it, and cleave is invisible in kills (T8.3) | none: counters nothing branches on |
 | 2 (no bump) | `Modifier.Kind` gains `CLEAR_HEAL` and `CASTLE_DAMAGE` (appended, so saved ints keep their meaning); `ThreatMods` gains `clear_heal` and `castle_damage` | none: neutral 1.0 leaves tier 0 byte-identical |
 | 2 (no bump) | `EnemyState` gains `leech` and `slow_floor`, read from the `leech` and `slow_immune` behaviours at spawn (`Behaviours.dress`) | none: zero is neutral |
 | 2 (no bump) | `EnemyState` gains `sub_every`, `sub_for`, `sub_t` (the `submerge` cycle). A burrower now spawns surfaced and walks while under, where before the flag was set once at spawn and never cleared | none: no shipped kind carries `submerge` |
@@ -847,14 +849,17 @@ A case runs on its own: `--case <id|path>` loads `tests/bench/cases/<id>.json`, 
 deck at each of its levels and every seed, and plays the reference beside it (the same seeds and
 tier with no deck, or whatever the case names in `reference_deck`), then prints the wave each side
 reached and the castle health it ended on, seed by seed. A case is judged per seed and not on the
-median: on a seed where both sides reached the same wave the number to compare is the castle health
-they ended on, and a seed may end up to `within_hp` below its reference (a tenth of the castle by
-default), while on a seed where the waves differ the only honest comparison is won against lost, so
+median: on a seed where both sides reached the same wave the number to compare is the share of the
+castle that survived, and a seed may end up to `within_hp` of that share below its reference (a tenth
+by default, looser per case when a card states a cost), while on a seed where the waves differ the
+only honest comparison is won against lost, so
 a case may not turn a reference win into a loss. A level fails when any seed does and the case fails
 when any level does: exit 0 pass, 1 one out, 2 the case cannot run at all. The median is still
 printed because it is the shape of the run, but it is not the verdict: runs on this bench are
 bimodal, ending at 8 to 10 waves or at 20, so a median taken across the cliff says nothing about
-any single seed. A case that names a tier with no
+any single seed. The castle comparison is a share and never a number of points, because a card may
+change the castle's own maximum: bloodPact ends on 40 of 40, a full castle, where its reference ends
+on 66 of 75, and raw health would read the first as a nine point regression. A case that names a tier with no
 `ThreatDef` gets the 2: the simulation logs the missing tier and falls back, and a bench number
 taken off the wrong tier is worse than no number. A case may also name `hero` and `hero_level` for
 a per-hero fit, and `steps` to shorten a run. A case may name a `share` block, `{field, max, min}`,
@@ -1020,8 +1025,8 @@ card.frost_arrow.desc,Archer hits slow the target by 10% for 1.5 s.,Los impactos
 
 **Step 5. A bench case.** `tests/bench/cases/frost_arrow.json`: deck with `frostArrow` at
 level 1 and 7, threat 4, 3 seeds, assert the run's wave log shows slowed enemies, and that no seed
-ends below its reference on castle health where the two reached the same wave and no seed turns a
-reference win into a loss.
+ends below its reference on the share of the castle that survived where the two reached the same
+wave and no seed turns a reference win into a loss.
 
 **Step 6. Run the checks.**
 
