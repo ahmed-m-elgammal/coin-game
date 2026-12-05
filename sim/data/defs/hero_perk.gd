@@ -18,6 +18,10 @@ enum Kind {
 	FREEZE,
 	SLOW_AURA,
 	REVIVE,
+	## The first hit on a full health enemy lands for value more (Rogue, level 4).
+	OPENING_STRIKE,
+	## The hero's own cleave reaches value further out (Warden, level 4).
+	CLEAVE,
 }
 
 @export var kind: Kind = Kind.NONE

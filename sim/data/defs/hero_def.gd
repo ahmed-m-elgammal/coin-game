@@ -17,3 +17,7 @@ extends ContentDef
 @export var passive: HeroPerk = null
 ## Granted at hero_active_level (7), on the active_cooldown timer.
 @export var active: HeroPerk = null
+## Whether the run shows the active button for this hero at all. The playtest verdict on the
+## button is not settled (D9), so the control is data: a hero with this off keeps its active
+## unreachable and the HUD builds no button for it.
+@export var active_button: bool = true

@@ -56,7 +56,7 @@ static func step_dt(st: SimState) -> float:
 ## that tier's `BossDef` the thing standing on the last wave. A field a `RunDef` leaves at
 ## its empty default inherits the matching `Balance` value, so a mode only states what it
 ## changes.
-static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal: Balance = null, difficulty: StringName = &"normal", run_id: StringName = &"threat", reg: DataRegistry = null, levels: Dictionary = {}) -> SimState:
+static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal: Balance = null, difficulty: StringName = &"normal", run_id: StringName = &"threat", reg: DataRegistry = null, levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1) -> SimState:
 	var st := SimState.new()
 	var data: DataRegistry = reg if reg != null else catalog()
 	st.bal = bal if bal != null else balance()
@@ -89,6 +89,9 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 	p.bow_dmg = st.bal.bow_dmg
 	p.speed = st.bal.player_speed
 	p.coins = float(st.run_def.starting_coins) if st.run_def != null else 0.0
+	st.hero = _hero_of(data, hero_id)
+	st.hero_level = maxi(1, hero_level)
+	_apply_hero(st, p, st.hero)
 	st.player = p
 	st.base_hp = st.bal.base_hp
 	st.base_max = st.bal.base_hp
@@ -117,6 +120,58 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 	_place_starting_build(st)
 	place_props(st)
 	return st
+
+
+## Puts a hero on a run that is already built (T9.1). A run picks its hero at create; this is
+## for the tools that need a hero at a level without replaying a whole run, the screenshot and
+## the bench. It is the same path create uses, so nothing about the hero is set twice.
+static func set_hero(st: SimState, hero_id: StringName, level: int) -> void:
+	st.hero = _hero_of(catalog(), hero_id)
+	st.hero_level = maxi(1, level)
+	_apply_hero(st, st.player, st.hero)
+
+
+## The hero a run plays (T9.1): the one asked for, else the start hero, which is the lowest
+## unlock tier in the roster (the Rogue, at -1). Ties break on the id so a run does not depend
+## on the order the registry happened to load.
+static func _hero_of(data: DataRegistry, hero_id: StringName) -> HeroDef:
+	if hero_id != &"" and data.heroes.has(hero_id):
+		return data.heroes[hero_id] as HeroDef
+	var best: HeroDef = null
+	for key in data.heroes.keys():
+		var h: HeroDef = data.heroes[key] as HeroDef
+		if h == null:
+			continue
+		if best == null or h.unlock_tier < best.unlock_tier:
+			best = h
+		elif h.unlock_tier == best.unlock_tier and String(h.id) < String(best.id):
+			best = h
+	return best
+
+
+## The hero's two weapon shapes and its reach, speed and magnet become the player's (T9.1).
+## A run with no hero data falls back to the balance's single weapon pair, so the old tests and
+## a registry without `data/heroes` still run.
+static func _apply_hero(st: SimState, p: SimState.PlayerState, hero: HeroDef) -> void:
+	if hero == null:
+		p.sword_range = st.bal.sword_range
+		p.bow_range = st.bal.bow_range
+		p.sword_cd = st.bal.sword_cd
+		p.bow_cd = st.bal.bow_cd
+		p.magnet_radius = st.bal.player_magnet_range
+		return
+	p.hero_id = hero.id
+	p.speed = hero.speed
+	p.magnet_radius = hero.magnet_radius
+	if hero.sword != null:
+		p.sword_dmg = hero.sword.damage
+		p.sword_range = hero.sword.range
+		p.sword_cd = hero.sword.cooldown
+		p.cleave_radius = hero.sword.cleave_radius
+	if hero.alt != null:
+		p.bow_dmg = hero.alt.damage
+		p.bow_range = hero.alt.range
+		p.bow_cd = hero.alt.cooldown
 
 
 ## The two castle cards a run applies once, at create (T8.1): `castle_max_hp` raises the

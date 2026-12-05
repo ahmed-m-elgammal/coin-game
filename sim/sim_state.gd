@@ -87,6 +87,9 @@ var dash_t: float = 0.0
 ## The hero's level, 1 to Balance.level_max. T9.1 raises it; the weapon multiplier and its cap
 ## are already here so a levelled hero does not change this file (T8.1).
 var hero_level: int = 1
+## The hero record the run plays (T9.1). Its level 4 passive and level 7 active are read from
+## here; `hero_level` is the level that unlocks them.
+var hero: HeroDef = null
 var transfer_acc: float = 0.0
 var helper_levels: Dictionary = {}
 var built: int = 0
@@ -193,6 +196,22 @@ class PlayerState extends RefCounted:
 	var goal_active: bool = false
 	var goal_x: float = 0.0
 	var goal_y: float = 0.0
+	## The hero this run plays and the weapon shape it gave the player (T9.1). The two reaches
+	## and the two cooldowns come from the HeroDef's weapon resources, so a second hero is data
+	## and not a branch in the step.
+	var hero_id: StringName = &""
+	var sword_range: float = 0.0
+	var bow_range: float = 0.0
+	var sword_cd: float = 0.0
+	var bow_cd: float = 0.0
+	## Tiles a sword hit also reaches, from the hero's sword (0 for a single target sword).
+	var cleave_radius: float = 0.0
+	## Extra tiles the magnet pulls from, from the HeroDef.
+	var magnet_radius: float = 0.0
+	## Seconds until the level 7 active can fire again, and the multiplier the next slash
+	## carries after a dash active.
+	var active_cd: float = 0.0
+	var boost: float = 0.0
 
 
 ## One enemy on the field.

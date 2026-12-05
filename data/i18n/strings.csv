@@ -194,3 +194,9 @@ card.berserk.name,Berserk,
 card.berserk.desc,The hero deals 50% more damage while the castle is under half health.,
 card.last_stand.name,Last Stand,
 card.last_stand.desc,"Towers deal 2% more damage for each 1% of castle health missing, up to 60%.",
+hero.rogue.name,Rogue,Pícara
+hero.rogue.desc,A quick blade and a light bow,Una hoja rápida y un arco ligero
+hero.warden.name,Warden,Guardián
+hero.warden.desc,A heavy cleaving sword and a short bow,Una espada pesada y un arco corto
+hud.active,Active,Activo
+hud.active.cd,{n}s,{n}s

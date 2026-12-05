@@ -111,6 +111,7 @@ static func _attack(st: SimState, dt: float) -> void:
 	# and the hero's own level, capped in weapon_mult
 	var level: float = weapon_mult(st)
 	p.cd -= dt
+	p.active_cd = maxf(0.0, p.active_cd - dt)
 	p.attack_t = maxf(0.0, p.attack_t - dt)
 	if p.cd > 0.0:
 		return
@@ -123,26 +124,40 @@ static func _attack(st: SimState, dt: float) -> void:
 			best = e
 	if best == null:
 		return
-	if bd < bal.sword_range:
+	if bd < p.sword_range:
 		# sword: melee, instant and strong
 		var sword_dmg: float = p.sword_dmg * st.tower_mult * level
+		# the level 4 opening strike (Rogue): a first hit on a full health enemy lands harder
+		if _passive_value(st, HeroPerk.Kind.OPENING_STRIKE) > 0.0 and best.hp >= best.max_hp:
+			sword_dmg *= 1.0 + _passive_value(st, HeroPerk.Kind.OPENING_STRIKE)
+		# a dash active leaves the next slash multiplied (Rogue's Shadowstep)
+		if p.boost > 0.0:
+			sword_dmg *= p.boost
+			p.boost = 0.0
 		Enemies.damage_enemy(st, best, sword_dmg, null, "sword", &"sword_dmg")
+		# the hero's own cleave: a heavy sword also hits everyone inside its arc (Warden), and
+		# its level 4 passive reaches further
+		var cleave_r: float = p.sword_range + p.cleave_radius * (1.0 + _passive_value(st, HeroPerk.Kind.CLEAVE))
+		if cleave_r > 0.0:
+			for e in st.enemies:
+				if e != best and SimCollision.dist(p.x, p.y, e.x, e.y) - e.r < cleave_r:
+					Enemies.damage_enemy(st, e, sword_dmg * bal.hero_cleave_share, null, "sword", &"sword_dmg")
 		# the whirlwind card: the slash also hits everyone else within reach. Its value is the
 		# share of the sword hit the cleave deals, so level 1 is the whole hit and the level 7
 		# card is a quarter more. `whirlwind_reach` is the card's own extra tiles on top of the
 		# balance's pad, capped in the registry so a deck cannot swallow the board.
 		var cleave: float = st.mods.get_field(&"whirlwind")
 		if cleave > 0.0:
-			var reach: float = bal.sword_range + bal.whirlwind_reach_pad + st.mods.get_field(&"whirlwind_reach")
+			var reach: float = p.sword_range + bal.whirlwind_reach_pad + st.mods.get_field(&"whirlwind_reach")
 			for e in st.enemies:
 				if e != best and SimCollision.dist(p.x, p.y, e.x, e.y) - e.r < reach:
 					Enemies.damage_enemy(st, e, sword_dmg * cleave, null, "sword", &"sword_dmg")
 		p.weapon = &"sword"
-		p.cd = bal.sword_cd / rate
+		p.cd = p.sword_cd / rate
 		p.attack_t = bal.player_sword_anim
 		SimState.add_sfx(st, &"sword")
 		p.target = [best.x, best.y]
-	elif bd < bal.bow_range:
+	elif bd < p.bow_range:
 		# bow: an arrow, weaker but long
 		var shot: SimState.ShotState = st.acquire_shot()
 		shot.id = SimState.take_id(st)
@@ -165,7 +180,7 @@ static func _attack(st: SimState, dt: float) -> void:
 		shot.arc = bal.player_shot_arc
 		st.shots.append(shot)
 		p.weapon = &"bow"
-		p.cd = bal.bow_cd / rate
+		p.cd = p.bow_cd / rate
 		p.attack_t = bal.player_bow_anim
 		SimState.add_sfx(st, &"bow")
 		p.target = [best.x, best.y]
@@ -185,7 +200,7 @@ static func _magnet(st: SimState, dt: float) -> void:
 			continue
 		var d: float = SimCollision.dist(p.x, p.y, c.x, c.y)
 		# magnet_radius is extra tiles, not a factor (ARCHITECTURE 5.4)
-		if d < bal.player_magnet_range + st.mods.get_field(&"magnet_radius"):
+		if d < p.magnet_radius + st.mods.get_field(&"magnet_radius"):
 			var k: float = minf(1.0, dt * bal.magnet_pull_rate / maxf(d, bal.magnet_min_dist))
 			c.x += (p.x - c.x) * k
 			c.y += (p.y - c.y) * k
@@ -373,3 +388,79 @@ static func _add_helpers(st: SimState, pad: SimState.PadState) -> void:
 		SimState.add_text(st, pad.x, pad.y, &"float.helper_new", {"helper": kind}, &"good")
 	else:
 		SimState.add_text(st, pad.x, pad.y, &"float.helpers", {"helper": kind, "n": level, "count": want}, &"good")
+
+
+# --- the hero's perks (T9.1) ------------------------------------------------------------
+
+## The value of the hero's level 4 passive, when it is the kind asked for and the hero is level
+## 4 or higher; 0 otherwise. The one place a passive value is read.
+static func _passive_value(st: SimState, kind: HeroPerk.Kind) -> float:
+	if st.hero == null or st.hero.passive == null:
+		return 0.0
+	if st.hero_level < st.bal.hero_passive_level:
+		return 0.0
+	if st.hero.passive.kind != kind:
+		return 0.0
+	return st.hero.passive.value
+
+
+## Whether the level 7 active can fire now: the hero has one, the data flag lets the run show
+## its button, the hero is level 7, and the cooldown is up. The HUD asks this to draw the
+## button and `activate` asks it before spending the cooldown.
+static func active_ready(st: SimState) -> bool:
+	if st == null or st.hero == null or st.player == null:
+		return false
+	if not st.hero.active_button or st.hero.active == null:
+		return false
+	if st.hero.active.kind == HeroPerk.Kind.NONE:
+		return false
+	if st.hero_level < st.bal.hero_active_level:
+		return false
+	return st.player.active_cd <= 0.0
+
+
+## Fires the hero's active. Returns false when nothing fired, so the button can leave the
+## cooldown alone. The cooldown starts here, in the one place the active is spent.
+static func activate(st: SimState) -> bool:
+	if not active_ready(st):
+		return false
+	var perk: HeroPerk = st.hero.active
+	st.player.active_cd = st.bal.active_cooldown
+	match perk.kind:
+		HeroPerk.Kind.DASH:
+			_dash(st, perk)
+		HeroPerk.Kind.SLOW_AURA:
+			_slow_around(st, perk)
+		_:
+			pass
+	return true
+
+
+## Shadowstep: the hero steps up to `value` tiles toward the nearest enemy and the next slash
+## lands for `radius` times the hit.
+static func _dash(st: SimState, perk: HeroPerk) -> void:
+	var p: SimState.PlayerState = st.player
+	var best = null
+	var bd: float = INF
+	for e in st.enemies:
+		var d: float = SimCollision.dist(p.x, p.y, e.x, e.y)
+		if d < bd:
+			bd = d
+			best = e
+	p.boost = maxf(1.0, perk.radius)
+	if best == null or bd <= 0.0:
+		return
+	var step: float = minf(perk.value, bd)
+	p.x += (best.x - p.x) / bd * step
+	p.y += (best.y - p.y) / bd * step
+
+
+## Shout: everything inside `radius` moves at `value` of its speed for `duration` seconds. It
+## reuses the slow the moat and Suppressing Fire already write, so the step reads it once.
+static func _slow_around(st: SimState, perk: HeroPerk) -> void:
+	var p: SimState.PlayerState = st.player
+	var amount: float = clampf(1.0 - perk.value, 0.0, 1.0)
+	for e in st.enemies:
+		if SimCollision.dist(p.x, p.y, e.x, e.y) - e.r < perk.radius:
+			e.slow = maxf(e.slow, amount)
+			e.slow_t = maxf(e.slow_t, perk.duration)

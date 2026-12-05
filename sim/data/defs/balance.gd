@@ -243,6 +243,8 @@ extends Resource
 @export var hero_active_level: int = 7
 ## Seconds; the only combat button.
 @export var active_cooldown: float = 20.0
+## The share of the sword hit a hero's own cleave deals to the enemies around the target.
+@export var hero_cleave_share: float = 0.5
 ## Level-up gold: 1 to 2, 2 to 3, ... 6 to 7.
 @export var gold_steps: Array[int] = [10, 30, 80, 200, 500, 1000]
 ## Copies to level a card of each rarity; the sums are 92, 53 and 30.
