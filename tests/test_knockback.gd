@@ -32,7 +32,8 @@ func _distance(st: SimState, e: SimState.EnemyState) -> float:
 
 
 func _off_by_default() -> void:
-	_check(Sim.balance().enemy_knockback == 0.0, "the shipped default is no knockback until the bench says a number is safe")
+	_check(is_equal_approx(Sim.balance().enemy_knockback, 0.3), "the shipped knockback is the 0.3 the bench measured")
+	_check(Balance.new().enemy_knockback == 0.0, "a Balance with no data row has no knockback")
 
 
 func _shoved(bal: Balance) -> void:
@@ -66,7 +67,9 @@ func _not_shoved_when_killed_or_boss(bal: Balance) -> void:
 	st.enemies.append(b)
 	Enemies.damage_enemy(st, b, 1.0, null, "archer")
 	_check(b.kick == 0.0, "a boss is not shoved")
-	var none := _make(Sim.balance())
+	var off: Balance = Sim.balance().duplicate()
+	off.enemy_knockback = 0.0
+	var none := _make(off)
 	var n := Waves.spawn_enemy(none, &"warrior")
 	n.hp = 1000.0
 	none.enemies.append(n)
