@@ -997,7 +997,10 @@ with `Control.offset_transform_*` (4.7) so the container layout does not fight t
 supersedes the port plan 3.2's "do not lock landscape": T6.4 is newer, and a one-handed layout has
 no meaning on a landscape phone.
 
-**Services.** `save.gd` writes `user://profile.json` (gold, copies, levels, unlocks, deck,
+**Services.** (T13.1 landed as `services/profile.gd`, `profile_store.gd` and `rewards.gd`: the
+profile is a plain `Profile` held by `Services`, written atomically by `ProfileStore`, and a run is
+banked once from `Game` when it ends. The design is `docs/META.md`. The paragraph below is the
+original plan; the file names differ.) `save.gd` writes `user://profile.json` (gold, copies, levels, unlocks, deck,
 schema version) and `user://run.json` (a run in progress, wave boundaries only, with the seed
 and the wave number). Save on `NOTIFICATION_APPLICATION_PAUSED`, on
 `NOTIFICATION_WM_CLOSE_REQUEST`, and at every wave end. `leaderboard.gd` keeps the Supabase

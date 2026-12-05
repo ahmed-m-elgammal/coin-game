@@ -213,7 +213,7 @@ T17.2.
 
 | ID | Task | Days | Deps | Done when | Gate | Status |
 |---|---|---|---|---|---|---|
-| T13.1 | Profile save: gold, copies, levels, unlocks, deck, `schema_version`, migration path, save on pause and wave end | 3 | T3.2 | A profile survives a kill -9 on each platform, and a newer-version save is refused with a message | - | open |
+| T13.1 | Profile save: gold, copies, levels, unlocks, deck, `schema_version`, migration path, save on pause and wave end | 3 | T3.2 | A profile survives a kill -9 on each platform, and a newer-version save is refused with a message | - | done |
 | T13.2 | Collection screen and level-up flow | 3 | T13.1 | A card can be levelled from 1 to 7 with the gold and copy costs from `Balance`, and the UI blocks a level the player cannot pay for | - | open |
 | T13.3 | Deck builder with the damage and economy warnings, plus the wild offer | 3 | T13.2 | A deck of 8 saves, an illegal deck is blocked with a reason, and the sixth offer can draw outside the deck | - | open |
 | T13.4 | Level multiplier in the mods, the loadout power index, and PI reported by the bench | 4 | T8.1 | The bench reproduces the PI table in bible 3.14 within 0.01, and the wave health scales by `PI^0.7` | D6 | open |

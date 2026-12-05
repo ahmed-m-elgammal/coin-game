@@ -4,8 +4,8 @@ extends Control
 ##
 ## A run can be lost, scored and restarted without leaving the app: "Play again" starts the
 ## same run at the same tier with a fresh seed, and "Title" drops the run and shows the front
-## door. The chest is the reward `RunDef.reward` describes, which is data; banking it into the
-## profile is T13.1 (E13), so nothing here persists.
+## door. The chest shows what `Game` banked into the profile when the run ended (docs/META.md 2);
+## opening it pays nothing, so a second tap or a crash cannot pay twice.
 
 ## The outcome the screen is showing, `win` or `loss`.
 var outcome: StringName = &""
@@ -119,14 +119,17 @@ func _on_chest() -> void:
 	var state: SimState = game.state if game != null else null
 	if state == null or state.run_def == null or state.run_def.reward == null:
 		return
-	var reward: RewardDef = state.run_def.reward
+	# the run was already banked when it ended (Game._bank_run); the chest only shows it
+	var payout: Profile.Payout = game.last_payout
+	if payout == null:
+		return
 	chest_opened = true
 	_chest.visible = false
 	_reward.visible = true
 	for child in _reward.get_children():
 		child.queue_free()
-	_reward.add_child(UiKit.key_label("run_end.chest.gold", UiKit.SIZE_HEAD, UiKit.GOLD, {"n": reward.gold}))
-	_reward.add_child(UiKit.key_label("run_end.chest.copies", UiKit.SIZE_BODY, UiKit.PAPER, {"n": reward.card_copies}))
+	_reward.add_child(UiKit.key_label("run_end.chest.gold", UiKit.SIZE_HEAD, UiKit.GOLD, {"n": Loc.num(payout.gold)}))
+	_reward.add_child(UiKit.key_label("run_end.chest.copies", UiKit.SIZE_BODY, UiKit.PAPER, {"n": Loc.num(payout.copies_total)}))
 	var sfx := get_node_or_null("/root/Sfx")
 	if sfx != null:
 		sfx.haptic(state.bal.haptic_ms_heavy)

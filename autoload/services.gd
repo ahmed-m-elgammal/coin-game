@@ -16,11 +16,25 @@ signal settings_changed
 ## The player's settings, loaded at boot. Never null after `_ready`.
 var settings: Settings = null
 
+## Emitted after the profile changed and was saved (or could not be), so a screen can redraw.
+signal profile_changed
+
+## The saved progress (docs/META.md 6), loaded at boot. Never null after `_ready`.
+var profile: Profile = null
+## How the load went: a `ProfileStore.Status`. A screen reads it to say why progress may not
+## be kept (a newer save, a damaged one).
+var profile_status: int = ProfileStore.Status.EMPTY
+## False while the file on disk is from a newer build: this session plays on a temporary
+## profile and nothing is written over the real one.
+var profile_writable: bool = true
+var _profile_path: String = ProfileStore.PATH
+
 
 func _ready() -> void:
 	settings = Settings.new()
 	settings.load_from()
 	apply_settings()
+	load_profile(_default_profile_path())
 
 
 ## Put the current settings into the engine and the mixer. `Sfx` is a sibling autoload that
@@ -90,3 +104,58 @@ func _battery_fps() -> int:
 	if data != null and data.balance != null and data.balance.perf != null:
 		return data.balance.perf.battery_saver_fps
 	return 30
+
+
+## Read the profile file. A test passes another path and gets a fresh load.
+func load_profile(path: String = ProfileStore.PATH) -> void:
+	_profile_path = path
+	var loaded := ProfileStore.load_from(path)
+	profile = loaded.profile
+	profile_status = loaded.status
+	profile_writable = loaded.writable
+
+
+## Write the profile. Returns false when there is nothing to write or the write failed; a
+## newer-version file is never overwritten.
+func save_profile() -> bool:
+	if profile == null or not profile_writable or profile.pristine:
+		return false
+	return ProfileStore.write(profile, _profile_path)
+
+
+## Pay a finished run into the profile and save. `summary` is what `Game` read off the run:
+## `run_key`, `won`, `tier`, `waves_cleared`, `boss_died`, `seed`, `deck` and `owned`. Returns
+## the payout; `already_banked` is true and nothing changes when the key has paid before.
+func bank_run(summary: Dictionary) -> Profile.Payout:
+	var bal: Balance = null
+	var data := get_node_or_null("/root/Data")
+	if data != null:
+		bal = data.balance
+	if profile == null or bal == null:
+		return Profile.Payout.new()
+	var key: String = String(summary.get("run_key", ""))
+	if profile.has_banked(key):
+		var again := Profile.Payout.new()
+		again.already_banked = true
+		return again
+	var tier: int = int(summary.get("tier", 0))
+	var won: bool = bool(summary.get("won", false))
+	var waves: int = int(summary.get("waves_cleared", 0))
+	var boss: bool = bool(summary.get("boss_died", false))
+	var first_clear: bool = won and tier > profile.cleared_tier
+	var bonus: bool = profile.loss_bonus
+	var gold_paid: int = Rewards.gold(bal, waves, boss, tier, first_clear, bonus)
+	var total: int = Rewards.copies(bal, waves, boss)
+	var split: Dictionary = Rewards.split_copies(bal, total, summary.get("deck", []), summary.get("owned", []), int(summary.get("seed", 0)))
+	var payout := profile.bank(key, gold_paid, split, won, tier, first_clear, bonus)
+	save_profile()
+	profile_changed.emit()
+	return payout
+
+
+## A headless process is a test or the bench, never a player, so it gets its own file and a run
+## that ends in a test cannot pay into a real save.
+func _default_profile_path() -> String:
+	if DisplayServer.get_name() == "headless":
+		return ProfileStore.HEADLESS_PATH
+	return ProfileStore.PATH

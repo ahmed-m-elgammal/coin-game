@@ -27,6 +27,10 @@ var state: SimState = null
 
 var _offer_shown: bool = false
 
+## What the run that just ended paid into the profile (docs/META.md 2), or null before the
+## first one. The end screen reads it; it is set before `run_ended` fires.
+var last_payout: Profile.Payout = null
+
 
 ## Assemble a run from its content. Returns false, with the reason pushed as an error, when
 ## the data set cannot play it (ARCHITECTURE 6.1: no run starts before the registry is whole).
@@ -77,6 +81,7 @@ func step(dt: float, dir_x: float, dir_y: float) -> void:
 	if state.offer_active and not _offer_shown:
 		_announce_offer()
 	if state.over and not was_over:
+		last_payout = _bank_run()
 		run_ended.emit(state.outcome)
 
 
@@ -154,3 +159,39 @@ func is_running() -> bool:
 func _announce_offer() -> void:
 	_offer_shown = true
 	offer_opened.emit(state.offer_cards.duplicate())
+
+
+## Read the finished run into the plain summary `Services.bank_run` takes. Waves cleared is the
+## whole run on a win and the waves before the one in progress on a loss.
+func _bank_run() -> Profile.Payout:
+	var services := get_node_or_null("/root/Services")
+	if services == null or state == null:
+		return null
+	var won: bool = state.outcome == &"win"
+	var cleared: int = state.waves_total if won else maxi(0, state.wave - 1)
+	var reg: DataRegistry = Sim.catalog()
+	return services.bank_run({
+		"run_key": "%s:%d:%d" % [state.run_id, state.threat_tier, state.seed_value],
+		"won": won,
+		"tier": state.threat_tier,
+		"waves_cleared": cleared,
+		"boss_died": state.stats.final_boss,
+		"seed": state.seed_value,
+		"deck": state.deck.duplicate(),
+		"owned": _owned_ids(reg, services.profile.cleared_tier),
+	})
+
+
+## Every card and hero the player has: the starting set plus whatever a cleared tier opened
+## (clearing tier t opens everything with `unlock_tier <= t + 1`). Sorted, so the draw is stable.
+func _owned_ids(reg: DataRegistry, cleared_tier: int) -> Array:
+	var ids: Array = []
+	if reg == null:
+		return ids
+	for table in [reg.cards, reg.heroes]:
+		for key in table:
+			var def: Variant = table[key]
+			if def != null and def.unlock_tier <= cleared_tier + 1:
+				ids.append(StringName(key))
+	ids.sort()
+	return ids

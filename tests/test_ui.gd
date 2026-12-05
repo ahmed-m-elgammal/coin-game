@@ -460,8 +460,10 @@ func _check_run_end() -> void:
 	_check(chest != null, "the run end screen has no chest")
 	_press(chest)
 	_check(run_end.chest_opened, "opening the chest did nothing")
-	var reward: RewardDef = st.run_def.reward
-	_check(_find_label(run_end, Loc.key("run_end.chest.gold", {"n": reward.gold})) != null, "the opened chest does not show the reward's gold")
+	var payout: Profile.Payout = game.last_payout
+	_check(payout != null, "the run was not banked when it ended")
+	if payout != null:
+		_check(_find_label(run_end, Loc.key("run_end.chest.gold", {"n": Loc.num(payout.gold)})) != null, "the opened chest does not show the banked gold")
 	var old_run: StringName = st.run_id
 	var old_tier: int = st.threat_tier
 	var again := _by_name(run_end, "Again") as Button
