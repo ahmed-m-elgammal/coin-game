@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="RunDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/run_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/reward_def.gd" id="2"]
+
+[sub_resource type="Resource" id="RewardDef_1"]
+script = ExtResource("2")
+gold = 220
+card_copies = 25
+chest_tier = 0
+tool = &""
+
+[resource]
+script = ExtResource("1")
+id = &"threat"
+schema_version = 1
+name_key = "run.threat.name"
+waves = 20
+mini_boss_waves = Array[int]([5, 10, 15])
+boss_wave = 20
+offer_waves = Array[int]([3, 6, 9, 12, 15, 18])
+threat_tiers = Array[int]([0])
+pad_layout = &"defaultRing"
+starting_coins = 0
+starting_build = Array[StringName]([])
+reward = SubResource("RewardDef_1")
+modifier_source = 0

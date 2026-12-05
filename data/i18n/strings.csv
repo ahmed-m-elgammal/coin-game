@@ -9,3 +9,6 @@ tower.cannon.name,Cannon Tower,Torre de cañones
 error.data.title,This build cannot start,Esta versión no puede iniciar
 error.data.body,The game data failed {n} checks. Nothing runs until it is fixed.,Los datos del juego fallaron {n} comprobaciones. No se ejecutará nada hasta corregirlo.
 error.data.more,and {n} more problems,y {n} problemas más
+boss.skeleton_warlord.name,Skeleton Warlord,Señor de la guerra esqueleto
+threat.tier_00.name,Tutorial,Tutorial
+run.threat.name,Threat Run,Partida de amenaza

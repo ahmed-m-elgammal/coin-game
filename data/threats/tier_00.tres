@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ThreatDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/threat_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"tier_00"
+schema_version = 1
+name_key = "threat.tier_00.name"
+tier = 0
+m_t = 1.0
+new_enemy = &""
+boss = &"skeletonWarlord"
+gold_mult = 1.0

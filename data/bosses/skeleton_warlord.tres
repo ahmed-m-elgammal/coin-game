@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BossDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/boss_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"skeletonWarlord"
+schema_version = 1
+name_key = "boss.skeleton_warlord.name"
+scene_path = "res://assets/models/bosses/boss_skeleton_warlord.glb"
+tier = 0
+hp_mult = 1.0
