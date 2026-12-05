@@ -131,7 +131,7 @@ whether T5.3's bake moves earlier.
 | T6.2 | Card sheet: three cards, rarity colour, description, reroll, 12 s auto pick | 1.5 | T4.2 | The fight stays visible behind the sheet, and ignoring it picks the left card | - | done |
 | T6.3 | Title, threat select, run end screen with the chest | 2 | T4.1 | A run can be started, lost, scored and restarted without leaving the app | - | done |
 | T6.4 | Safe area, portrait lock, one-handed layout pass | 1 | T6.1 | Nothing sits under a notch on the two reference devices, and every control is reachable by one thumb | - | done on a stand-in notch and a tablet size, not yet on two devices |
-| T6.5 | Tap to build, magnet radius 2.6, fixed stick base, haptics | 2 | T6.4 | Building works by tap and by standing, and the pad target problem is gone in a play test | D13 | partial: tap to build, the fixed stick base and the haptics are in; the magnet radius waits on D13 and the play test is Ahmed's |
+| T6.5 | Tap to build, magnet radius 2.6, fixed stick base, haptics | 2 | T6.4 | Building works by tap and by standing, and the pad target problem is gone in a play test | D13 | partial: built, the play-test verdict is D13 |
 
 E6 is on `feat/e6-ui`. `tests/test_ui.gd` holds 96 checks against the shipped scene: the title
 starts a run, the HUD writes no label over ten still frames and exactly one on a coin change, the
