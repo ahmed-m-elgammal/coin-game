@@ -28,7 +28,7 @@ const HEIGHT_RATIO_LANDSCAPE := 0.65
 ## Card tile minimum height: roomy upright, tight on a short landscape screen so name,
 ## two lines of text and the stack count all fit above the bottom edge.
 const CARD_HEIGHT_PORTRAIT := 120.0
-const CARD_HEIGHT_LANDSCAPE := 128.0
+const CARD_HEIGHT_LANDSCAPE := 140.0
 
 ## The ids on show, in the order the sheet lists them. Left card first, which is the one an
 ## ignored sheet takes.
@@ -254,7 +254,7 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	card_name.resized.connect(_fit_name.bind(card_name))
 	box.add_child(card_name)
 	var narrow_row: bool = size.x < 760.0 and not _portrait()
-	var desc := UiKit.key_label(card.desc_key, UiKit.SIZE_SMALL - (2 if narrow_row else 0), UiKit.DIM)
+	var desc := UiKit.key_label(card.desc_key, UiKit.SIZE_SMALL - (3 if narrow_row else 0), UiKit.DIM)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# the whole description shows; the card grows and the sheet scrolls
@@ -411,7 +411,9 @@ func _layout() -> void:
 			_column.move_child(_auto_label, 1)
 		else:
 			_header.move_child(_auto_label, 2)
-	_panel.anchor_top = 1.0 - (HEIGHT_RATIO_PORTRAIT if portrait else HEIGHT_RATIO_LANDSCAPE)
+	var narrow_land: bool = not portrait and size.x < 760.0
+	_panel.anchor_top = 1.0 - (HEIGHT_RATIO_PORTRAIT if portrait else (0.655 if narrow_land else HEIGHT_RATIO_LANDSCAPE))
+	_column.add_theme_constant_override("separation", 3 if narrow_land else 8)
 	_panel.custom_minimum_size = Vector2.ZERO
 	var tight := not portrait
 	var margin := 8.0 if tight else 16.0

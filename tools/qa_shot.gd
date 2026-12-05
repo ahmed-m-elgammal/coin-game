@@ -19,6 +19,49 @@ func _shot(name: String) -> void:
 	_audit(name)
 	if name == "title":
 		await _meta_screens()
+	if name == "sheet":
+		await _worst_sheets()
+
+
+## The card sheet with the hands that are hardest to fit: the three longest descriptions, the
+## three longest names and Reinforced Walls (long name and long text). A sheet that clips any of
+## them fails the run, so an easy hand cannot pass for the whole set.
+func _worst_sheets() -> void:
+	var sheet := _screen("CardSheet")
+	var reg: DataRegistry = Sim.catalog()
+	if not sheet.has_method("open") or reg == null:
+		return
+	var cards: Array = reg.cards.values()
+	var by_desc := cards.duplicate()
+	by_desc.sort_custom(func(a, b): return Loc.key(a.desc_key).length() > Loc.key(b.desc_key).length())
+	var by_name := cards.duplicate()
+	by_name.sort_custom(func(a, b): return Loc.key(a.name_key).length() > Loc.key(b.name_key).length())
+	var walls: Variant = reg.cards.get(&"reinforcedWalls")
+	var hands := {
+		"sheet-worst-desc": [by_desc[0].id, by_desc[1].id, by_desc[2].id],
+		"sheet-worst-name": [by_name[0].id, by_name[1].id, by_name[2].id],
+	}
+	if walls != null:
+		hands["sheet-worst-walls"] = [walls.id, by_desc[0].id, by_name[0].id]
+	for key in hands:
+		print("qa_shot: %s = %s" % [key, str(hands[key])])
+		sheet.open(hands[key])
+		await _frames(40)
+		await super._shot(key)
+		_audit(key)
+		_check_clipped(sheet, key)
+
+
+## Fails when any label sits partly outside the card tile that holds it (the tile clips).
+func _check_clipped(sheet: Node, key: String) -> void:
+	for tile in sheet.find_children("Card*", "Button", true, false):
+		var box: Rect2 = (tile as Control).get_global_rect()
+		for l in tile.find_children("*", "Label", true, false):
+			var r: Rect2 = (l as Label).get_global_rect()
+			var lines_cut: bool = (l as Label).get_line_count() > (l as Label).get_visible_line_count()
+			var too_short: bool = (l as Label).get_combined_minimum_size().y > r.size.y + 1.0
+			if r.size.y > 1.0 and (lines_cut or too_short or r.end.y > box.end.y + 1.0 or r.end.x > box.end.x + 1.0):
+				_fail("%s: '%s' is clipped by %s" % [key, (l as Label).text, tile.name])
 
 
 ## The meta screens (Heroes, Cards, Upgrade, Daily quests), opened by the title tiles and
