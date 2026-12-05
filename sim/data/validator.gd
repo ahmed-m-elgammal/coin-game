@@ -53,6 +53,7 @@ static func validate(reg: DataRegistry) -> Dictionary:
 	_check_v20_schema_version(reg, strings, problems)
 	_check_v21_audio(reg, problems, warnings)
 	_check_v22_threat_modifiers(reg, problems)
+	_check_v23_boss_mechanics(reg, problems)
 	return {"problems": problems, "warnings": warnings}
 
 
@@ -990,6 +991,60 @@ static func _check_v22_threat_modifiers(reg: DataRegistry, problems: Array[Strin
 				_problem(problems, rel, "V22", "a null row in modifiers changes nothing")
 				continue
 			_check_modifier(reg, problems, rel, row, hand, waves)
+
+
+static func _check_v23_boss_mechanics(reg: DataRegistry, problems: Array[String]) -> void:
+	for e in _entries(reg, "bosses"):
+		var boss := e["def"] as BossDef
+		if boss == null or boss.mechanic == null:
+			continue
+		var rel := String(e["path"])
+		_check_mechanic(problems, rel, boss.mechanic, false)
+		if boss.mechanic.kind == Mechanic.Kind.PHASES:
+			if boss.mechanic.phases.is_empty():
+				_problem(problems, rel, "V23", "a phases mechanic states no phases")
+			var last: float = 2.0
+			for ph in boss.mechanic.phases:
+				if ph == null:
+					_problem(problems, rel, "V23", "a null phase changes nothing")
+					continue
+				if ph.at <= 0.0 or ph.at > 1.0 or ph.at >= last:
+					_problem(problems, rel, "V23", "phase at %s is outside (0, 1] or not below the phase before it" % ph.at)
+				last = ph.at
+				if ph.speed_mult <= 0.0 or ph.damage_mult <= 0.0:
+					_problem(problems, rel, "V23", "a phase needs speed and damage multipliers above 0")
+				for pm in ph.mechanics:
+					if pm == null or pm.kind == Mechanic.Kind.PHASES:
+						_problem(problems, rel, "V23", "a phase carries a null mechanic or a phases mechanic")
+					else:
+						_check_mechanic(problems, rel, pm, true)
+		elif not boss.mechanic.phases.is_empty():
+			_problem(problems, rel, "V23", "only a phases mechanic carries phases")
+
+
+static func _check_mechanic(problems: Array[String], rel: String, m: Mechanic, in_phase: bool) -> void:
+	var kind := String(Mechanic.Kind.keys()[int(m.kind)]).to_lower()
+	match m.kind:
+		Mechanic.Kind.AURA:
+			if m.radius <= 0.0 or m.value < 0.0 or m.value2 < 0.0:
+				_problem(problems, rel, "V23", "aura needs a reach above 0 and bonuses of 0 or more")
+		Mechanic.Kind.SHIELD_WHILE:
+			if m.value <= 0.0 or m.value > 1.0:
+				_problem(problems, rel, "V23", "shield_while value %s is outside (0, 1]" % m.value)
+		Mechanic.Kind.RAISE, Mechanic.Kind.DISABLE_TOWERS:
+			if m.interval <= 0.0:
+				_problem(problems, rel, "V23", "%s needs an interval above 0" % kind)
+			if m.kind == Mechanic.Kind.DISABLE_TOWERS and m.duration <= 0.0:
+				_problem(problems, rel, "V23", "disable_towers needs a duration above 0")
+		Mechanic.Kind.SUBMERGE:
+			if m.duration <= 0.0 or m.interval <= m.duration:
+				_problem(problems, rel, "V23", "submerge needs 0 < duration < interval")
+		Mechanic.Kind.ARMOUR, Mechanic.Kind.DIVE, Mechanic.Kind.SAPPER_PAIRS, Mechanic.Kind.DRAIN:
+			if m.value < 0.0:
+				_problem(problems, rel, "V23", "%s needs a value of 0 or more" % kind)
+		Mechanic.Kind.PHASES:
+			if in_phase:
+				_problem(problems, rel, "V23", "phases inside a phase")
 
 
 static func _check_modifier(reg: DataRegistry, problems: Array[String], rel: String,

@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_check_raise_dead()
 	_check_boss_mechanics()
 	_check_reveal_and_repair()
+	_check_aura_and_usurper()
 	print("test_behaviours: %d checks, %d failures" % [checks, failures])
 	print("test_behaviours: RESULT: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)
@@ -512,3 +513,88 @@ func _check_reveal_and_repair() -> void:
 		if tb.hp > 10.0:
 			break
 	_expect(tb.hp > 10.0 and tb.hp <= t.bal.tower_hp, "the Tinker's pulse left the hurt tower at %s" % tb.hp)
+
+
+## The aura gives enemies near the boss a speed and a damage bonus. The Usurper's phases turn a
+## shield on at 100%, a raise at 60% and an aura at 30%.
+func _check_aura_and_usurper() -> void:
+	var r: Array = _boss(Mechanic.Kind.AURA, 0.25, 0.0, 0.0, 3.0)
+	var st: SimState = r[0]
+	var m: Mechanic = st.boss_def.mechanic
+	m.value2 = 0.15
+	var boss: SimState.EnemyState = r[1]
+	boss.aura_sp_b = 0.25
+	boss.aura_dm_b = 0.15
+	boss.speed = 0.0
+	boss.x = st.bal.base_x - 20.0
+	boss.y = st.bal.base_y
+	var near_e: SimState.EnemyState = Waves.spawn_enemy(st, &"hunterTest")
+	near_e.hunts_tower = false
+	near_e.x = boss.x + 1.0
+	near_e.y = boss.y
+	var far_e: SimState.EnemyState = Waves.spawn_enemy(st, &"hunterTest")
+	far_e.hunts_tower = false
+	far_e.x = boss.x + 10.0
+	far_e.y = boss.y
+	Enemies.update_enemies(st, 0.016)
+	_expect(near(near_e.aura_sp, 1.25) and near(near_e.aura_dm, 1.15), "an enemy in the aura has %s speed and %s damage" % [near_e.aura_sp, near_e.aura_dm])
+	_expect(near_e.aura_sp > 1.0 and far_e.aura_sp == 1.0 and far_e.aura_dm == 1.0, "an enemy outside the aura got a bonus")
+	# the damage lands at the castle
+	var hit: Array = []
+	for pair in [[near_e, 1.15], [far_e, 1.0]]:
+		var s2: SimState = _run_with(&"hunterTest", [])
+		var g: SimState.EnemyState = _at_castle(s2, &"hunterTest")
+		g.hunts_tower = false
+		g.aura_dm = pair[1]
+		var b0: float = s2.base_hp
+		Enemies.update_enemies(s2, 0.016)
+		hit.append(b0 - s2.base_hp)
+	_expect(hit[1] > 0.0 and near(hit[0], hit[1] * 1.15), "the castle took %s from an aura-boosted hit and %s from a plain one" % [hit[0], hit[1]])
+	# the Usurper
+	var shield := Mechanic.new()
+	shield.kind = Mechanic.Kind.SHIELD_WHILE
+	shield.value = 0.5
+	var raise := Mechanic.new()
+	raise.kind = Mechanic.Kind.RAISE
+	raise.value = 0.5
+	raise.interval = 6.0
+	raise.radius = 3.0
+	var aura := Mechanic.new()
+	aura.kind = Mechanic.Kind.AURA
+	aura.value = 0.25
+	aura.value2 = 0.15
+	aura.radius = 3.0
+	var phases: Array = []
+	for row in [[1.0, shield], [0.6, raise], [0.3, aura]]:
+		var ph := Phase.new()
+		ph.at = row[0]
+		ph.mechanics.append(row[1])
+		phases.append(ph)
+	var u: Array = _boss(Mechanic.Kind.PHASES, 0.0, 0.0, 0.0, 0.0, phases)
+	var us: SimState = u[0]
+	var usurper: SimState.EnemyState = u[1]
+	usurper.speed = 0.0
+	usurper.x = us.bal.base_x - 20.0
+	usurper.y = us.bal.base_y
+	Enemies.update_enemies(us, 0.016)
+	_expect(usurper.shield == 0.5 and usurper.rs_every == 0.0 and usurper.aura_r == 0.0, "the Usurper at full health has the wrong mechanics")
+	usurper.hp = 500.0
+	Enemies.update_enemies(us, 0.016)
+	_expect(usurper.rs_every == 6.0 and usurper.aura_r == 0.0, "the Usurper at 50%% has the wrong mechanics (raise %s, aura %s)" % [usurper.rs_every, usurper.aura_r])
+	usurper.hp = 200.0
+	Enemies.update_enemies(us, 0.016)
+	_expect(usurper.aura_r == 3.0 and us.aura_on, "the Usurper at 20%% has no aura")
+	# a diving boss flies when the dive kind does
+	var fl: Array = _boss(Mechanic.Kind.DIVE, 2.0)
+	_expect(fl[1].fly == 0.0, "a boss flies with no flying dive kind")
+	var s3: SimState = _run_with(&"harpyTest", [_row(Behaviour.Kind.DIVE_TOWER)], func(def: EnemyDef) -> void:
+		def.flying = true
+		def.fly_height = 1.5)
+	var bd := BossDef.new()
+	bd.mechanic = Mechanic.new()
+	bd.mechanic.kind = Mechanic.Kind.DIVE
+	bd.mechanic.value = 2.0
+	s3.boss_def = bd
+	s3.wave = 20
+	var queen: SimState.EnemyState = Waves.spawn_boss(s3, true)
+	_expect(near(queen.fly, 1.5), "the Queen flies at %s, expected 1.5" % queen.fly)

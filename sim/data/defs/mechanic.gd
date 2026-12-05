@@ -21,4 +21,7 @@ enum Kind {
 @export var interval: float = 0.0
 @export var duration: float = 0.0
 @export var radius: float = 0.0
+## The second number of a kind that needs two: the aura's damage bonus (`value` is its speed
+## bonus, +25% and +15% at tier 0).
+@export var value2: float = 0.0
 @export var phases: Array[Phase] = []

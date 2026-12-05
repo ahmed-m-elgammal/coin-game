@@ -260,6 +260,8 @@ static func update_enemies(st: SimState, dt: float) -> void:
 	var bal: Balance = st.bal
 	var m: CardMods = st.mods
 	castle_turret(st, dt)
+	if st.aura_on:
+		Behaviours.aura_tick(st)
 	for e in st.enemies:
 		if e.dead:
 			continue
@@ -313,7 +315,7 @@ static func update_enemies(st: SimState, dt: float) -> void:
 			if e.atk <= 0.0:
 				e.atk = e.atk_rate
 				e.lunge = bal.enemy_lunge_attack
-				Behaviours.hit_tower(st, prey, e.dmg)
+				Behaviours.hit_tower(st, prey, e.dmg * e.aura_dm)
 			continue
 		if prey == null and box < bal.castle_half + e.r + bal.enemy_castle_pad:
 			# a burrower at the wall waits under the ground; it hits only once it is up
@@ -336,7 +338,7 @@ static func update_enemies(st: SimState, dt: float) -> void:
 				e.atk = e.atk_rate
 				e.lunge = bal.enemy_lunge_attack
 				# Barbican: the castle takes less from every hit
-				var taken: float = e.dmg * maxf(0.0, 1.0 - m.get_field(&"castle_armor")) * st.threat.castle_damage
+				var taken: float = e.dmg * maxf(0.0, 1.0 - m.get_field(&"castle_armor")) * st.threat.castle_damage * e.aura_dm
 				st.base_hp -= taken
 				st.stats.base_damage += taken
 				# Leech Mother: the boss heals from everything that hits the castle
@@ -387,6 +389,8 @@ static func update_enemies(st: SimState, dt: float) -> void:
 			sp *= maxf(0.0, 1.0 - st.mods.get_field(&"castle_slow"))
 		if e.slow_t > 0.0:
 			sp *= maxf(0.0, 1.0 - e.slow)
+		# the Warlord's aura: nearby enemies walk faster
+		sp *= e.aura_sp
 		# Golem: slows cannot take it below its floor. A freeze is not a slow and still stops it.
 		if e.slow_floor > 0.0 and e.freeze_t <= 0.0:
 			sp = maxf(sp, e.speed * e.slow_floor)

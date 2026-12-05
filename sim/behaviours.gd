@@ -185,7 +185,7 @@ static func raise_tick(st: SimState, e: SimState.EnemyState, dt: float) -> void:
 #
 # | Kind | `value` | `interval` | `duration` | `radius` | Reuses |
 # |---|---|---|---|---|---|
-# | `aura` | not read yet (tier 0 is two numbers; ARCHITECTURE 5.7) | | | | |
+# | `aura` | speed bonus (0.25) and `value2` damage bonus (0.15) for enemies inside `radius` of the boss | | | reach | `aura_*` |
 # | `shield_while` | damage multiplier while a shieldbearer lives | | | | `shield` |
 # | `armour` | flat armour | | | | `armour` |
 # | `raise` | health share of the raised | seconds between raises | | reach | `raise_dead` |
@@ -194,7 +194,7 @@ static func raise_tick(st: SimState, e: SimState.EnemyState, dt: float) -> void:
 # | `sapper_pairs` | extra sappers a sapper spawn brings | | | | `pair_extra` |
 # | `disable_towers` | towers per cast | seconds between casts | seconds off | reach | `disable_tower` |
 # | `drain` | share of all castle damage healed (0 reads as 1) | | | | `drain` |
-# | `phases` | | | | | `Phase.at`, `speed_mult`, `damage_mult` |
+# | `phases` | | | | | `Phase.at`, `speed_mult`, `damage_mult`, and `Phase.mechanics` applied on entry |
 
 
 static func dress_boss(st: SimState, e: SimState.EnemyState) -> void:
@@ -202,8 +202,18 @@ static func dress_boss(st: SimState, e: SimState.EnemyState) -> void:
 	e.base_dmg = e.dmg
 	if st.boss_def == null or st.boss_def.mechanic == null:
 		return
-	var m: Mechanic = st.boss_def.mechanic
+	apply_mechanic(st, e, st.boss_def.mechanic)
+
+
+## One mechanic onto the boss. `phases` is handled by `phase_tick`, which calls this for each
+## mechanic a phase carries when the boss enters it.
+static func apply_mechanic(st: SimState, e: SimState.EnemyState, m: Mechanic) -> void:
 	match m.kind:
+		Mechanic.Kind.AURA:
+			e.aura_r = m.radius
+			e.aura_sp_b = m.value
+			e.aura_dm_b = m.value2
+			st.aura_on = true
 		Mechanic.Kind.SHIELD_WHILE:
 			e.shield = m.value
 		Mechanic.Kind.ARMOUR:
@@ -217,6 +227,10 @@ static func dress_boss(st: SimState, e: SimState.EnemyState) -> void:
 		Mechanic.Kind.DIVE:
 			e.hunts_tower = true
 			e.dive_spawn = int(m.value)
+			# the Queen flies as high as the kind that dives does, when its data says it flies
+			var dive_kind: StringName = kind_with(st, Behaviour.Kind.DIVE_TOWER)
+			if dive_kind != &"":
+				e.fly = BalanceMath.enemy_def(st, dive_kind).fly_height
 		Mechanic.Kind.SUBMERGE:
 			e.sub_every = m.interval
 			e.sub_for = m.duration
@@ -256,6 +270,9 @@ static func phase_tick(st: SimState, e: SimState.EnemyState) -> void:
 		e.phase += 1
 		e.speed = e.base_speed * phases[e.phase].speed_mult
 		e.dmg = e.base_dmg * phases[e.phase].damage_mult
+		for pm in phases[e.phase].mechanics:
+			if pm != null and pm.kind != Mechanic.Kind.PHASES:
+				apply_mechanic(st, e, pm)
 
 
 ## The enemy kind that carries a behaviour kind (or, for a tower-hunting kind, the target),
@@ -291,3 +308,21 @@ static func drain_castle(st: SimState, taken: float) -> void:
 		if not o.dead and o.drain > 0.0:
 			o.hp = minf(o.max_hp, o.hp + taken * o.drain)
 			o.healed = st.bal.enemy_heal_flash
+
+
+## The Warlord's aura: every other enemy inside the reach of a boss that has one walks faster
+## and hits harder this step. Written onto each enemy so the walk and the hit read a number;
+## 1.0 is no aura, and a step with no aura boss never comes here.
+static func aura_tick(st: SimState) -> void:
+	for o in st.enemies:
+		o.aura_sp = 1.0
+		o.aura_dm = 1.0
+	for b in st.enemies:
+		if b.dead or b.aura_r <= 0.0:
+			continue
+		for o in st.enemies:
+			if o == b or o.dead or o.boss:
+				continue
+			if SimCollision.dist(o.x, o.y, b.x, b.y) <= b.aura_r:
+				o.aura_sp = maxf(o.aura_sp, 1.0 + b.aura_sp_b)
+				o.aura_dm = maxf(o.aura_dm, 1.0 + b.aura_dm_b)

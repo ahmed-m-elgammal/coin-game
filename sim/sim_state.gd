@@ -44,6 +44,8 @@ var corpse_head: int = 0
 var pair_extra: int = 0
 ## True while the final boss on the field drains the castle (Mechanic.DRAIN).
 var drain_on: bool = false
+## True while the final boss on the field has an aura (Mechanic.AURA).
+var aura_on: bool = false
 ## The loadout power index the run started with (sim/power_index.gd); `m_t` already carries it.
 var pi: float = 1.0
 ## The run's structure: the last wave, the waves a mini boss arrives on, the boss wave and
@@ -331,6 +333,13 @@ class EnemyState extends RefCounted:
 	var phase: int = -1
 	var base_speed: float = 0.0
 	var base_dmg: float = 0.0
+	## The Warlord's aura, on the boss: reach and the speed and damage bonuses it gives. On the
+	## enemies it reaches: the multipliers it gave them this step (1.0 is none).
+	var aura_r: float = 0.0
+	var aura_sp_b: float = 0.0
+	var aura_dm_b: float = 0.0
+	var aura_sp: float = 1.0
+	var aura_dm: float = 1.0
 	## raise_dead: how often it raises, how far it reaches, the health share the raised stand
 	## up with, how many it may raise in all (0 is no limit), how many it has, and the clock.
 	## `raised` marks a body that was itself raised: it leaves no corpse, so a raise is not a loop.
@@ -402,6 +411,11 @@ class EnemyState extends RefCounted:
 		phase = -1
 		base_speed = 0.0
 		base_dmg = 0.0
+		aura_r = 0.0
+		aura_sp_b = 0.0
+		aura_dm_b = 0.0
+		aura_sp = 1.0
+		aura_dm = 1.0
 		rs_every = 0.0
 		rs_range = 0.0
 		rs_hp = 1.0

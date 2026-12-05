@@ -479,9 +479,14 @@ and a tier that fields a tougher one states its own factor (the Usurper's +50% h
 10 is 1.5). A mini boss is the same boss at `Balance.mini_boss_hp_mult` with no mechanic, so
 the mini boss waves are not a second boss file; V10 is one boss per tier because of it.
 
-The mechanic is declared data that T11.3 consumes. One gap to know about before then: the
-tier 0 aura is two numbers, +25% speed and +15% damage, and `Mechanic` carries a single
-`value`. That is a schema change (a second value or a small array), not a workaround.
+The mechanic is declared data that `Behaviours.dress_boss` reads when the final boss spawns; what
+`value` means per kind is the table in `sim/behaviours.gd`. The aura is two numbers: `value` is
+the speed bonus and `value2` the damage bonus (+25% and +15% at tier 0), inside `radius`. A
+`phases` mechanic lists `Phase{at, speed_mult, damage_mult, mechanics}`: on entering a phase the
+boss's speed and damage become base times the multipliers, and each mechanic in `mechanics` (any
+kind but `phases`) switches on, which is how the Usurper turns on a shield, then a raise, then
+an aura. `Phase.hp_mult` is not read: the bible never says what a phase does to health. The
+shipped tier 0 boss states no mechanic, so tier 0 does not change.
 
 ### 5.8 `TowerDef` (`data/towers/<id>.tres`)
 
@@ -618,6 +623,7 @@ can override them without a code change.
 | V20 | schema version in `strings.csv` and each resource's `schema_version` match `SCHEMA_VERSION` |
 | V21 | the audio map: one `AudioDef`, every cue and music track points at a file that exists with the right extension, every level is in `(0, 1]`, every structured event names a cue, and no WAV in `assets/audio/sfx/` is orphaned |
 | V22 | a threat tier's modifiers: every kind is known, every multiplier positive, `value2` and `at_waves` present where the kind needs them |
+| V23 | a boss mechanic: aura needs a reach, shield_while a value in (0, 1], raise and disable_towers an interval, submerge `0 < duration < interval`; phases descend from `at` <= 1, carry no nested phases, and only a phases mechanic carries them |
 
 ### 6.3 What failure looks like
 
@@ -676,6 +682,7 @@ a diff. `Data.ids()` is sorted at load because dictionary order is not part of t
 | 2 (no bump) | `SimState.corpse_*` (a ring of the last deaths, `Balance.corpse_memory` 16), the `raise_dead` fields on `EnemyState` (`rs_*`, `raised`), `Waves.spawn_raised` | none: no shipped kind carries `raise_dead` |
 | 2 (no bump) | Boss mechanics read at `Waves.spawn_boss` (final only) by `Behaviours.dress_boss`: `EnemyState.shield`, `strongest`, `dive_spawn`, `drain`, `phase`, `base_speed`, `base_dmg`; `SimState.pair_extra`, `drain_on`. Meaning of `Mechanic.value` per kind is the table in `sim/behaviours.gd`. `aura` is still not read | none: tier 0 has no mechanic the sim reads |
 | 2 (no bump) | `BuildingState.s_reveal` from `TowerDef.reveal_burrow`: a tower that reveals targets a submerged enemy. `HeroPerks.repair_tick` also mends the hurt tower nearest the Tinker | none: no shipped tower sets `reveal_burrow`, and nothing at tier 0 hurts a tower |
+| 2 (no bump) | `Mechanic.value2` (the aura's damage bonus), `Phase.mechanics`; `EnemyState.aura_*`, `SimState.aura_on`; a diving boss flies as high as the dive_tower kind does; V23 | none: no shipped boss states a mechanic |
 | 2 (no bump) | `Balance` gains `enemy_knockback` (tiles, default 0.0, V3 holds it to 0..0.6); `EnemyState` gains `kick`. Consumers: `enemies.gd:damage_enemy` queues the shove, `enemies.gd:update_enemies` delivers it over `enemy_hit_flash`. Bench: `tests/bench/cases/knockback.json` (UI and feel pass) | none: the default is no knockback, so every existing run and fixture is unchanged, and neither field is saved into a profile |
 | 2 (no bump) | `Balance` gains `run_camera_zoom` (default 1.0, V3 holds it to 0.8..2.5), read by `world.gd:attach` only; render only, so no bench case. `data/balance.tres` ships 1.4 (the UI and feel pass) and `enemy_knockback` 0.3 | none: the defaults are the old behaviour, and neither is saved into a profile |
 | 2 (no bump) | `Balance` gains `deck_size` (default 8, V3 holds it at or above `hand_size`). Consumer: `services/loadout.gd:check_deck`. Test: `tests/test_loadout.gd` (meta slice 3) | none: the default is the size of the starting deck, so every existing file and run is unchanged, and the field is not saved into a profile |
