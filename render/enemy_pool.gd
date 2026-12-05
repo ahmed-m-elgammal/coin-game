@@ -27,6 +27,11 @@ const BAR_HEIGHT := 0.13
 ## its dying list at 40).
 const DEATH_LIFE := 1.2
 const MAX_DEATHS := 40
+## The death beat, as ratios of the two times the game already owns: the corpse holds white
+## and swells for one flash time, fades out of the flash for a second one, and spends the
+## rest of DEATH_LIFE collapsing. The swell is the kill landing, the collapse is the release.
+const DEATH_SWELL := 1.25
+const DEATH_KNOCK := 0.35
 ## The white pop a hit lands with. The prototype clones a material per enemy to flash; the
 ## port plan (2.5, trap 5) forbids that, so the flash is four shared overlay materials and a
 ## quantized alpha. Four steps at `Balance.enemy_hit_flash` seconds (0.12) read as a smooth
@@ -179,7 +184,7 @@ func sync(enemies: Array, camera: Camera3D, t: float) -> void:
 
 ## A short corpse: the view sinks and shrinks where the enemy died. Called from the world's
 ## event drain, so the simulation never sees it.
-func spawn_death(kind: StringName, x: float, y: float, boss: bool, radius_scale: float = 1.0) -> void:
+func spawn_death(kind: StringName, x: float, y: float, boss: bool, radius_scale: float = 1.0, push: Vector2 = Vector2.ZERO) -> void:
 	var view: Dictionary
 	if _death_free.is_empty():
 		if _deaths.size() >= MAX_DEATHS:
@@ -195,6 +200,10 @@ func spawn_death(kind: StringName, x: float, y: float, boss: bool, radius_scale:
 	node.scale = Vector3.ONE * radius_scale * (1.35 if boss else 1.0)
 	view["age"] = 0.0
 	view["life"] = DEATH_LIFE
+	view["base"] = node.scale
+	view["from"] = node.position
+	view["push"] = Vector3(push.x, 0.0, push.y) * DEATH_KNOCK
+	_set_flash(view, 1.0)
 	_deaths.append(view)
 
 
@@ -203,12 +212,24 @@ func _process(delta: float) -> void:
 	for read in range(_deaths.size()):
 		var view: Dictionary = _deaths[read]
 		view["age"] = float(view["age"]) + delta
-		var t: float = clampf(float(view["age"]) / DEATH_LIFE, 0.0, 1.0)
+		var age: float = float(view["age"])
+		var t: float = clampf(age / DEATH_LIFE, 0.0, 1.0)
 		var node: Node3D = view["node"]
+		var base: Vector3 = view["base"]
+		# the white holds for one flash time, then fades over a second
+		_set_flash(view, clampf(2.0 - age / _flash_time, 0.0, 1.0))
+		var swell: float = clampf(age / _flash_time, 0.0, 1.0)
+		var u: float = clampf((age - _flash_time) / maxf(0.001, DEATH_LIFE - _flash_time), 0.0, 1.0)
+		var grow: float = 1.0 + (DEATH_SWELL - 1.0) * sin(swell * PI * 0.5)
+		var collapse: float = (1.0 - u) * (1.0 - u)
+		node.scale = Vector3(base.x * grow * collapse, base.y * grow * collapse * (1.0 - 0.5 * u), base.z * grow * collapse)
+		# shoved away over the swell and the start of the collapse, easing to a stop
+		var shove: float = 1.0 - (1.0 - minf(1.0, age / (_flash_time * 3.0))) * (1.0 - minf(1.0, age / (_flash_time * 3.0)))
+		node.position = view["from"] + view["push"] * shove
 		node.position.y = -0.5 * t * t
-		node.scale = node.scale.lerp(Vector3.ONE * 0.25, t)
 		if t >= 1.0:
 			node.visible = false
+			_set_flash(view, 0.0)
 			_death_free.append(view)
 		else:
 			_deaths[write] = view

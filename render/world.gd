@@ -195,7 +195,9 @@ func _drain_events() -> void:
 				var scale := 1.0
 				if def != null and def.radius > 0.0:
 					scale = (state.bal.boss_radius / def.radius) if event["boss"] else 1.0
-				enemies.spawn_death(event["kind"], event["x"], event["y"], event["boss"], scale)
+				# the shove runs away from the castle, the way the defence is facing
+				var away := Vector2(event["x"] - state.bal.base_x, event["y"] - state.bal.base_y)
+				enemies.spawn_death(event["kind"], event["x"], event["y"], event["boss"], scale, away.normalized())
 			&"text":
 				if event["key"] == &"float.damage":
 					labels.show_float(

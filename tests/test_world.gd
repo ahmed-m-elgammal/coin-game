@@ -165,6 +165,7 @@ func _check_pool() -> void:
 	# a death leaves a corpse that the pool owns, not the simulation
 	pool.spawn_death(&"warrior", st.bal.base_x, st.bal.base_y, false, 1.0)
 	_check(pool.death_count() == 1, "an enemy death puts one corpse in the pool")
+	_check_death_beat(pool, st)
 	_release_all()
 	world._process(1.0 / 60.0)
 	_check_hit_flash()
@@ -395,3 +396,20 @@ func _finish() -> void:
 	print("test_world: %d checks, %d failures" % [checks, failures])
 	print("test_world: RESULT: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)
+
+
+## The death beat: a corpse is born white and swollen, is shoved along the push it was given,
+## and ends hidden with the flash cleared so a recycled view never comes back lit.
+func _check_death_beat(pool: EnemyPool, st: SimState) -> void:
+	var before := pool.death_count()
+	pool.spawn_death(&"warrior", 10.0, 10.0, false, 1.0, Vector2(1.0, 0.0))
+	var view: Dictionary = pool._deaths[pool._deaths.size() - 1]
+	_check(int(view["flash"]) == EnemyPool.FLASH_STEPS, "a corpse is born at full white")
+	var base_x: float = (view["base"] as Vector3).x
+	pool._process(st.bal.enemy_hit_flash)
+	var node: Node3D = view["node"]
+	_check(node.scale.x > base_x * 1.2, "the corpse swells at the end of the first flash time (%.2f of %.2f)" % [node.scale.x, base_x])
+	_check(node.position.x > 10.0 + EnemyPool.DEATH_KNOCK * 0.4, "the corpse is shoved along the push (x %.2f)" % node.position.x)
+	pool._process(EnemyPool.DEATH_LIFE)
+	_check(pool.death_count() == 0, "every corpse is released after its life (%d before)" % before)
+	_check(int(view["flash"]) == 0 and not node.visible, "a released corpse is dark and hidden")
