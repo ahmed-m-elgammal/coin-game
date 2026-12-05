@@ -12,6 +12,10 @@ waiting on.
   `docs/ASSETS.md`.
 - **Gate** is what the task is waiting on. `-` means nothing blocks it. `ART` means a model,
   icon or sound from `docs/ASSETS.md`. `D<n>` means a decision in `docs/DECISIONS.md`.
+- **Status** is `open`, `done`, or `partial:` with the reason. `done` means the work is on
+  `main` and its done-when holds there; a patch on a branch is not done. Whoever lands a task
+  flips its status in the same commit that lands it, so the next agent can trust this column
+  without checking the tree.
 - **Deps** are task ids. A task with an unmet dependency is not started, not "started
   partially".
 - Every task's definition of done also includes the repository definition of done in
@@ -23,7 +27,7 @@ Each one is a build that can be played, and everything after M2 keeps the previo
 playable.
 
 | # | Milestone | Ends after | What exists |
-|---|---|---|---|
+|---|---|---|---|---|
 | M0 | Spike | E1 | Orthographic camera matches the prototype framing, one unit walks, one tower fires, touch input maps to world direction |
 | M1 | One run, headless | E2, E3, E4 | A 20-wave run plays to a win or a death in the bench, with card offers, no rendering beyond debug shapes |
 | M2 | Playable on a phone | E5, E6, E7 | A full run with the world, HUD, card sheet and sound, on a real device |
@@ -34,7 +38,7 @@ playable.
 ## Totals
 
 | Block | Days |
-|---|---|
+|---|---|---|
 | E0 Repository and guardrails | 3 |
 | E1 to E7: port to a playable phone build (port plan P0 to P4) | 49 |
 | E8 to E12: content (bible C1 to C11, C12 sits in E15) | 95 |
@@ -61,57 +65,57 @@ long pole; see `docs/ASSETS.md` for the count.
 
 ## E0. Repository and guardrails (3 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T0.1 | Project scaffold: `project.godot` at 4.7.2, folder skeleton from `docs/ARCHITECTURE.md` section 3, four autoload stubs, `export_presets.cfg` with presets named `Web`, `Android`, `iOS` | 1 | - | The project opens in the editor with no errors, and all three presets exist with the Compatibility renderer on Web | - |
-| T0.2 | CI: `pages.yml` runs for the first time against the real project; the data check and the determinism test run as steps in the same workflow, each skipped until its script exists | 1 | T0.1 | A push to `main` publishes the web build to Pages; a deliberately broken data file fails the run before the export | - |
-| T0.3 | Licence and asset provenance: fill the licence row in `docs/ASSETS.md`, add the `LICENSE` file once decided | 0.5 | - | Every asset category has a stated licence and source rule, and the repo has a licence file | D12 |
-| T0.4 | PR template carrying the `agents.md` review checklist, branch protection on `main`, issue labels per epic | 0.5 | - | Opening a PR shows the checklist; `main` refuses direct pushes from anyone but the owner | - |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T0.1 | Project scaffold: `project.godot` at 4.7.2, folder skeleton from `docs/ARCHITECTURE.md` section 3, four autoload stubs, `export_presets.cfg` with presets named `Web`, `Android`, `iOS` | 1 | - | The project opens in the editor with no errors, and all three presets exist with the Compatibility renderer on Web | - | done |
+| T0.2 | CI: `pages.yml` runs for the first time against the real project; the data check and the determinism test run as steps in the same workflow, each skipped until its script exists | 1 | T0.1 | A push to `main` publishes the web build to Pages; a deliberately broken data file fails the run before the export | - | partial: scripts done, workflow file blocked on token scope |
+| T0.3 | Licence and asset provenance: fill the licence row in `docs/ASSETS.md`, add the `LICENSE` file once decided | 0.5 | - | Every asset category has a stated licence and source rule, and the repo has a licence file | D12 | done |
+| T0.4 | PR template carrying the `agents.md` review checklist, branch protection on `main`, issue labels per epic | 0.5 | - | Opening a PR shows the checklist; `main` refuses direct pushes from anyone but the owner | - | partial: files done, GitHub side blocked on token scope |
 
 ## E1. Spike (3 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T1.1 | Camera rig and orthographic framing, compared side by side against prototype captures at 375x812 and 1280x720 | 1.5 | T0.1 | The two screenshots overlay within a few pixels, and `size_changed` recomputes `size` with `KEEP_HEIGHT` | - |
-| T1.2 | Import pipeline: one character GLB, the scale table from port plan 2.5, `face_towards(node, target)`, one animation clip playing | 1 | T1.1 | The unit faces its movement direction, the model is the right size, and the clip loops | ART |
-| T1.3 | Touch input to world direction, drag-anywhere stick with a visible resting base | 0.5 | T1.1 | Dragging on a phone moves the unit in the expected world direction at any camera yaw | - |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T1.1 | Camera rig and orthographic framing, compared side by side against prototype captures at 375x812 and 1280x720 | 1.5 | T0.1 | The two screenshots overlay within a few pixels, and `size_changed` recomputes `size` with `KEEP_HEIGHT` | - | done |
+| T1.2 | Import pipeline: one character GLB, the scale table from port plan 2.5, `face_towards(node, target)`, one animation clip playing | 1 | T1.1 | The unit faces its movement direction, the model is the right size, and the clip loops | ART | done |
+| T1.3 | Touch input to world direction, drag-anywhere stick with a visible resting base | 0.5 | T1.1 | Dragging on a phone moves the unit in the expected world direction at any camera yaw | - | done |
 
 ## E2. Simulation port and bench (11 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T2.1 | `sim_state.gd`, `balance_math.gd`, `collision.gd` (props, solids, waypoints, `crosses_castle`) | 3 | T1.1 | Props place the same as the prototype for a fixed seed; the collision cases in `tests/` pass | - |
-| T2.2 | The seven systems: waves, player, enemies, towers, projectiles, drops, helpers, in that order | 4 | T2.1 | A scripted 20-step input timeline produces the same enemy positions as the prototype's recorded run | - |
-| T2.3 | Seeded RNG at the six documented sites, `hp_for_wave`/`value_for_wave` split out of `enemy_stats` | 2 | T2.2 | `tests/test_determinism.gd` passes, and grep finds no global RNG call in `sim/` | - |
-| T2.4 | `bench_runner.gd`, `WaveLog` JSON, the `stats.gd` field whitelist | 2 | T2.3 | The bench reproduces the prototype's documented autopilot medians within 2 waves on 6 runs per difficulty equivalent | - |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T2.1 | `sim_state.gd`, `balance_math.gd`, `collision.gd` (props, solids, waypoints, `crosses_castle`) | 3 | T1.1 | Props place the same as the prototype for a fixed seed; the collision cases in `tests/` pass | - | done |
+| T2.2 | The seven systems: waves, player, enemies, towers, projectiles, drops, helpers, in that order | 4 | T2.1 | A scripted 20-step input timeline produces the same enemy positions as the prototype's recorded run | - | done |
+| T2.3 | Seeded RNG at the six documented sites, `hp_for_wave`/`value_for_wave` split out of `enemy_stats` | 2 | T2.2 | `tests/test_determinism.gd` passes, and grep finds no global RNG call in `sim/` | - | done |
+| T2.4 | `bench_runner.gd`, `WaveLog` JSON, the `stats.gd` field whitelist | 2 | T2.3 | The bench reproduces the prototype's documented autopilot medians within 2 waves on 6 runs per difficulty equivalent | - | done |
 
 ## E3. Data layer (8 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T3.1 | The ten `Def` resource classes with typed `@export` fields per `docs/ARCHITECTURE.md` section 5 | 2 | T2.1 | Every field in the schema tables exists with the stated type, and each class loads an empty instance in the editor | - |
-| T3.2 | Registry: category scan, id/file-name check, freeze, `Data.ids()` sorted | 1 | T3.1 | `Data.ids("cards")` is stable across runs and `Data.cards` rejects writes after boot | - |
-| T3.3 | Validator V1 to V20 and the release-mode error panel | 2 | T3.2 | Each rule can be triggered by a deliberately broken file, and the panel lists all problems at once | - |
-| T3.4 | `effect_fields.gd` and the `card_mods.gd` consumer wiring | 2 | T3.1 | A card with a field from the registry changes a run with no code change; an unknown field fails V5 | - |
-| T3.5 | `tools/check_data.gd` and its CI job | 1 | T3.3 | The check exits non-zero on a broken file and zero on the full data set | - |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T3.1 | The ten `Def` resource classes with typed `@export` fields per `docs/ARCHITECTURE.md` section 5 | 2 | T2.1 | Every field in the schema tables exists with the stated type, and each class loads an empty instance in the editor | - | open |
+| T3.2 | Registry: category scan, id/file-name check, freeze, `Data.ids()` sorted | 1 | T3.1 | `Data.ids("cards")` is stable across runs and `Data.cards` rejects writes after boot | - | open |
+| T3.3 | Validator V1 to V20 and the release-mode error panel | 2 | T3.2 | Each rule can be triggered by a deliberately broken file, and the panel lists all problems at once | - | open |
+| T3.4 | `effect_fields.gd` and the `card_mods.gd` consumer wiring | 2 | T3.1 | A card with a field from the registry changes a run with no code change; an unknown field fails V5 | - | open |
+| T3.5 | `tools/check_data.gd` and its CI job | 1 | T3.3 | The check exits non-zero on a broken file and zero on the full data set | - | open |
 
 ## E4. Run assembly (5 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T4.1 | `RunDef` and `ThreatDef` loading, the 20-wave run, mini bosses at 5/10/15, final boss at 20, run end states | 3 | T3.2, T2.4 | The bench plays a full 20-wave run of tier 0 with the boss and records a win or a death | D4 |
-| T4.2 | Card offers at waves 3/6/9/12/15/18, the deck draw with the guaranteed untaken card, reroll pricing | 2 | T4.1 | Six offers per run, the reroll price follows `reroll_base + wave` times `reroll_mult`, and the bench uses the same path as the UI | - |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T4.1 | `RunDef` and `ThreatDef` loading, the 20-wave run, mini bosses at 5/10/15, final boss at 20, run end states | 3 | T3.2, T2.4 | The bench plays a full 20-wave run of tier 0 with the boss and records a win or a death | D4 | open |
+| T4.2 | Card offers at waves 3/6/9/12/15/18, the deck draw with the guaranteed untaken card, reroll pricing | 2 | T4.1 | Six offers per run, the reroll price follows `reroll_base + wave` times `reroll_mult`, and the bench uses the same path as the UI | - | open |
 
 ## E5. World and render (10 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T5.1 | Scenery: 12 sectors, 3 species, one `MultiMeshInstance3D` per species per sector | 2 | T1.2 | The forest matches the prototype layout and culls per sector in the debug draw | ART |
-| T5.2 | Pads, tables, coin stack, castle levels 1 to 3, hut and kennel levels | 2 | T1.2 | Every interactive prop from the pad layout appears at its data position and reacts to state | ART |
-| T5.3 | Towers by level with the `merge_static.gd` bake, and the bake cache | 2 | T5.2 | A level 7 tower costs one draw call, and the bake is reproducible from the source scene | ART |
-| T5.4 | Enemy pools, the on screen cull, death animation | 2 | T1.2 | 90 enemies animate at 60 fps on the target device, and off screen enemies cost no animation time | ART |
-| T5.5 | `Label3D` layer and health bars with the write-on-change guard | 1 | T5.4 | Pad costs, damage numbers and health bars read correctly at every zoom, and the label update count per frame is bounded | - |
-| T5.6 | Draw call and frame time pass against the `Perf` budget | 1 | T5.3, T5.4 | Draw calls are at or under the prototype's 120 to 600 and the frame holds 16.6 ms on the device floor | D10 |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T5.1 | Scenery: 12 sectors, 3 species, one `MultiMeshInstance3D` per species per sector | 2 | T1.2 | The forest matches the prototype layout and culls per sector in the debug draw | ART | open |
+| T5.2 | Pads, tables, coin stack, castle levels 1 to 3, hut and kennel levels | 2 | T1.2 | Every interactive prop from the pad layout appears at its data position and reacts to state | ART | open |
+| T5.3 | Towers by level with the `merge_static.gd` bake, and the bake cache | 2 | T5.2 | A level 7 tower costs one draw call, and the bake is reproducible from the source scene | ART | open |
+| T5.4 | Enemy pools, the on screen cull, death animation | 2 | T1.2 | 90 enemies animate at 60 fps on the target device, and off screen enemies cost no animation time | ART | open |
+| T5.5 | `Label3D` layer and health bars with the write-on-change guard | 1 | T5.4 | Pad costs, damage numbers and health bars read correctly at every zoom, and the label update count per frame is bounded | - | open |
+| T5.6 | Draw call and frame time pass against the `Perf` budget | 1 | T5.3, T5.4 | Draw calls are at or under the prototype's 120 to 600 and the frame holds 16.6 ms on the device floor | D10 | open |
 
 The baseline T5.6 works against is measured and in `docs/PERF.md`: 14 draw calls per character
 (seven mesh parts, colour and shadow pass), 12.3 us of CPU per animated character per frame, and
@@ -121,106 +125,106 @@ whether T5.3's bake moves earlier.
 
 ## E6. UI and mobile input (8 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T6.1 | HUD: coins, wave, castle HP, mute and music | 1.5 | T5.5 | Every value is a `tr()` key, and the HUD updates without a layout pass per frame | - |
-| T6.2 | Card sheet: three cards, rarity colour, description, reroll, 12 s auto pick | 1.5 | T4.2 | The fight stays visible behind the sheet, and ignoring it picks the left card | - |
-| T6.3 | Title, threat select, run end screen with the chest | 2 | T4.1 | A run can be started, lost, scored and restarted without leaving the app | - |
-| T6.4 | Safe area, portrait lock, one-handed layout pass | 1 | T6.1 | Nothing sits under a notch on the two reference devices, and every control is reachable by one thumb | - |
-| T6.5 | Tap to build, magnet radius 2.6, fixed stick base, haptics | 2 | T6.4 | Building works by tap and by standing, and the pad target problem is gone in a play test | - |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T6.1 | HUD: coins, wave, castle HP, mute and music | 1.5 | T5.5 | Every value is a `tr()` key, and the HUD updates without a layout pass per frame | - | open |
+| T6.2 | Card sheet: three cards, rarity colour, description, reroll, 12 s auto pick | 1.5 | T4.2 | The fight stays visible behind the sheet, and ignoring it picks the left card | - | open |
+| T6.3 | Title, threat select, run end screen with the chest | 2 | T4.1 | A run can be started, lost, scored and restarted without leaving the app | - | open |
+| T6.4 | Safe area, portrait lock, one-handed layout pass | 1 | T6.1 | Nothing sits under a notch on the two reference devices, and every control is reachable by one thumb | - | open |
+| T6.5 | Tap to build, magnet radius 2.6, fixed stick base, haptics | 2 | T6.4 | Building works by tap and by standing, and the pad target problem is gone in a play test | - | open |
 
 ## E7. Audio and settings (4 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T7.1 | Render the prototype's 25 effects with their sample variants (65 files) from its own synth, and synthesise the 24 new effects and the music loop | 1 | - | Every file in `docs/ASSETS.md` section 12 exists at its stated path, format and length, and the total is under 2 MB | - |
-| T7.2 | Event to sound map, three buses, 14 voice pool, per-sound minimum gap | 1.5 | T7.1 | A wave of 60 deaths does not clip or stutter, and the mixer levels match the prototype | - |
-| T7.3 | Settings: language, mute, music, battery saver, saved through `ConfigFile` | 1 | T7.2 | Settings survive a restart on all three platforms | D5 |
-| T7.4 | Audio latency check on the web build, especially iOS Safari | 0.5 | T7.2 | Latency is measured and written down, and the workaround is either accepted or listed as a known cost | - |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T7.1 | Render the prototype's 25 effects with their sample variants (65 files) from its own synth, and synthesise the 24 new effects and the music loop | 1 | - | Every file in `docs/ASSETS.md` section 12 exists at its stated path, format and length, and the total is under 2 MB | - | open |
+| T7.2 | Event to sound map, three buses, 14 voice pool, per-sound minimum gap | 1.5 | T7.1 | A wave of 60 deaths does not clip or stutter, and the mixer levels match the prototype | - | open |
+| T7.3 | Settings: language, mute, music, battery saver, saved through `ConfigFile` | 1 | T7.2 | Settings survive a restart on all three platforms | D5 | open |
+| T7.4 | Audio latency check on the web build, especially iOS Safari | 0.5 | T7.2 | Latency is measured and written down, and the workaround is either accepted or listed as a known cost | - | open |
 
 ## E8. Card engine and the 60-card set (21 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T8.1 | `CardMods` grown to the fields in `effect_fields.gd`, with the caps from `Balance.caps` | 6 | T3.4 | Every field has one consumer, every cap is enforced in one place, and `tests/test_card_mods.gd` covers each cap | - |
-| T8.2 | 60 card data files, translation rows in every language, icons | 13 | T8.1 | All 60 load, V4 to V9 pass, the unlock schedule covers all 60, and each has a bench case | D1, D5, ART |
-| T8.3 | The six reworks: `arrowRain`, `siegeShot`, `whirlwind`, `bloodPact`, `goldFever`, `foundations` | 2 | T8.1 | Each is declared `level_scaling: custom` with a stated L1 and L7 behaviour, and its cap is in `Balance.caps` | - |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T8.1 | `CardMods` grown to the fields in `effect_fields.gd`, with the caps from `Balance.caps` | 6 | T3.4 | Every field has one consumer, every cap is enforced in one place, and `tests/test_card_mods.gd` covers each cap | - | open |
+| T8.2 | 60 card data files, translation rows in every language, icons | 13 | T8.1 | All 60 load, V4 to V9 pass, the unlock schedule covers all 60, and each has a bench case | D1, D5, ART | open |
+| T8.3 | The six reworks: `arrowRain`, `siegeShot`, `whirlwind`, `bloodPact`, `goldFever`, `foundations` | 2 | T8.1 | Each is declared `level_scaling: custom` with a stated L1 and L7 behaviour, and its cap is in `Balance.caps` | - | open |
 
 ## E9. Heroes (17 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T9.1 | `HeroDef`, hero scene contract, the level 4 passive, the level 7 active and its single button | 4 | T8.1, T6.5 | Two heroes with different weapon shapes both work, and the active fires on cooldown without breaking one-thumb play | D9 |
-| T9.2 | Five new heroes: Tinker, Falconer, Alchemist, Necromancer, Bannerlord, data and scenes | 13 | T9.1 | Each has its signature mechanic, its L1/L7 numbers, its tier fit measured by the bench, and its own icon | D3, D8, ART |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T9.1 | `HeroDef`, hero scene contract, the level 4 passive, the level 7 active and its single button | 4 | T8.1, T6.5 | Two heroes with different weapon shapes both work, and the active fires on cooldown without breaking one-thumb play | D9 | open |
+| T9.2 | Five new heroes: Tinker, Falconer, Alchemist, Necromancer, Bannerlord, data and scenes | 13 | T9.1 | Each has its signature mechanic, its L1/L7 numbers, its tier fit measured by the bench, and its own icon | D3, D8, ART | open |
 
 ## E10. Tools (7 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T10.1 | Tool framework: charges per run, the button row, timers, the price curve, the 8% spend assertion in the bench | 3 | T6.1 | A tool can be bought mid run, its effect lands, its charges refill next run, and the bench asserts the spend share | - |
-| T10.2 | Five new tools: Frost Flask, Barricade, Powder Keg, Conscription, Truce | 4 | T10.1 | Each effect kind works, each price lands in 3.5% to 7% of run income (V13), and each has an icon | ART |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T10.1 | Tool framework: charges per run, the button row, timers, the price curve, the 8% spend assertion in the bench | 3 | T6.1 | A tool can be bought mid run, its effect lands, its charges refill next run, and the bench asserts the spend share | - | open |
+| T10.2 | Five new tools: Frost Flask, Barricade, Powder Keg, Conscription, Truce | 4 | T10.1 | Each effect kind works, each price lands in 3.5% to 7% of run income (V13), and each has an icon | ART | open |
 
 ## E11. Enemies and bosses (30 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T11.1 | Enemy framework: armour, `target` (castle or tower), submerge, disable, leech, raise, dive, heal aura | 6 | T2.2 | Each behaviour kind is one branch in one function, and a build with no new enemy still plays unchanged | - |
-| T11.2 | Eight new enemies plus the Shieldbearer re-stat, with scenes and icons | 20 | T11.1 | Each appears at its `from_wave`, respects its share ceiling, has a counter card or hero, and the bench shows the counter works | ART |
-| T11.3 | Eleven bosses, one mechanic each, wired to their threat tier | 4 | T11.1 | Every tier has exactly one boss (V10), and each boss mechanic is answerable by the cards available at that tier | ART |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T11.1 | Enemy framework: armour, `target` (castle or tower), submerge, disable, leech, raise, dive, heal aura | 6 | T2.2 | Each behaviour kind is one branch in one function, and a build with no new enemy still plays unchanged | - | open |
+| T11.2 | Eight new enemies plus the Shieldbearer re-stat, with scenes and icons | 20 | T11.1 | Each appears at its `from_wave`, respects its share ceiling, has a counter card or hero, and the bench shows the counter works | ART | open |
+| T11.3 | Eleven bosses, one mechanic each, wired to their threat tier | 4 | T11.1 | Every tier has exactly one boss (V10), and each boss mechanic is answerable by the cards available at that tier | ART | open |
 
 ## E12. Towers (20 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T12.1 | Tower framework: minimum range, chain, aura, slow with a floor, pierce, burrow reveal, per-tower `max_levels` | 5 | T2.2 | Each rule is a field read, not a branch on a tower id, and the seven level ladder still comes from `Balance` | - |
-| T12.2 | Six new towers with seven level scenes each and baked meshes | 15 | T12.1, T5.3 | Each tower's coins-per-DPS matches the bible table within 10%, and the 3-of-8 loadout is playable | D2, D8, ART |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T12.1 | Tower framework: minimum range, chain, aura, slow with a floor, pierce, burrow reveal, per-tower `max_levels` | 5 | T2.2 | Each rule is a field read, not a branch on a tower id, and the seven level ladder still comes from `Balance` | - | open |
+| T12.2 | Six new towers with seven level scenes each and baked meshes | 15 | T12.1, T5.3 | Each tower's coins-per-DPS matches the bible table within 10%, and the 3-of-8 loadout is playable | D2, D8, ART | open |
 
 ## E13. Meta and progression (18 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T13.1 | Profile save: gold, copies, levels, unlocks, deck, `schema_version`, migration path, save on pause and wave end | 3 | T3.2 | A profile survives a kill -9 on each platform, and a newer-version save is refused with a message | - |
-| T13.2 | Collection screen and level-up flow | 3 | T13.1 | A card can be levelled from 1 to 7 with the gold and copy costs from `Balance`, and the UI blocks a level the player cannot pay for | - |
-| T13.3 | Deck builder with the damage and economy warnings, plus the wild offer | 3 | T13.2 | A deck of 8 saves, an illegal deck is blocked with a reason, and the sixth offer can draw outside the deck | - |
-| T13.4 | Level multiplier in the mods, the loadout power index, and PI reported by the bench | 4 | T8.1 | The bench reproduces the PI table in bible 3.14 within 0.01, and the wave health scales by `PI^0.7` | D6 |
-| T13.5 | Threat ladder, unlock schedule, free runs, first-clear rewards | 5 | T4.1, T13.1 | Clearing tier `n` unlocks `n+1` and its content, and a replay of a cleared tier pays copies but no first-clear bonus | - |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T13.1 | Profile save: gold, copies, levels, unlocks, deck, `schema_version`, migration path, save on pause and wave end | 3 | T3.2 | A profile survives a kill -9 on each platform, and a newer-version save is refused with a message | - | open |
+| T13.2 | Collection screen and level-up flow | 3 | T13.1 | A card can be levelled from 1 to 7 with the gold and copy costs from `Balance`, and the UI blocks a level the player cannot pay for | - | open |
+| T13.3 | Deck builder with the damage and economy warnings, plus the wild offer | 3 | T13.2 | A deck of 8 saves, an illegal deck is blocked with a reason, and the sixth offer can draw outside the deck | - | open |
+| T13.4 | Level multiplier in the mods, the loadout power index, and PI reported by the bench | 4 | T8.1 | The bench reproduces the PI table in bible 3.14 within 0.01, and the wave health scales by `PI^0.7` | D6 | open |
+| T13.5 | Threat ladder, unlock schedule, free runs, first-clear rewards | 5 | T4.1, T13.1 | Clearing tier `n` unlocks `n+1` and its content, and a replay of a cleared tier pays copies but no first-clear bonus | - | open |
 
 ## E14. Modes (5 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T14.1 | The Depths: endless floors of 20 waves, one modifier added per floor and kept, floor leaderboard | 3 | T13.5 | Floor 1 equals tier 0, the modifier stack persists, and the score is floors then waves then time | D7 |
-| T14.2 | Daily seed: one tier, one seed, one board, a bonus chest for the first clear | 2 | T13.5 | Two devices with the same date play an identical run, and the chest pays once per day | D7 |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T14.1 | The Depths: endless floors of 20 waves, one modifier added per floor and kept, floor leaderboard | 3 | T13.5 | Floor 1 equals tier 0, the modifier stack persists, and the score is floors then waves then time | D7 | open |
+| T14.2 | Daily seed: one tier, one seed, one board, a bonus chest for the first clear | 2 | T13.5 | Two devices with the same date play an identical run, and the chest pays once per day | D7 | open |
 
 ## E15. Bench and balance (19 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T15.1 | Bench case per content item, and a baseline file per tier | 10 | E8 to E12 | Every card, hero, enemy, tower and tool has a case, and the baseline is committed so a regression is a diff | - |
-| T15.2 | Balance passes after each content block against the bible 6.4 clear-rate table | 8 | T15.1 | Every tier is inside its autopilot band, and the level 7 versus level 1 check is inside 5 points | D6 |
-| T15.3 | Curve exponent check: PI exponent 0.7 against 0.5 on the bench, decision recorded | 1 | T15.2 | The chosen exponent is in `Balance`, and the evidence for it is in the commit message | D6 |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T15.1 | Bench case per content item, and a baseline file per tier | 10 | E8 to E12 | Every card, hero, enemy, tower and tool has a case, and the baseline is committed so a regression is a diff | - | open |
+| T15.2 | Balance passes after each content block against the bible 6.4 clear-rate table | 8 | T15.1 | Every tier is inside its autopilot band, and the level 7 versus level 1 check is inside 5 points | D6 | open |
+| T15.3 | Curve exponent check: PI exponent 0.7 against 0.5 on the bench, decision recorded | 1 | T15.2 | The chosen exponent is in `Balance`, and the evidence for it is in the commit message | D6 | open |
 
 ## E16. Platform and shipping (14 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T16.1 | Web export live on Pages with Brotli, `.nojekyll`, cache busting on the pck | 2 | T0.2, M2 | The public URL loads the game on desktop and mobile Safari, and a push to `main` redeploys it | - |
-| T16.2 | Android: toolchain, APK, AAB, release keystore, Play listing, internal testing track | 4 | M3 | An AAB is accepted by Play, installs from internal testing, and launches on the device floor | - |
-| T16.3 | iOS: export, Xcode project, signing, TestFlight, App Store listing | 4 | M3 | A build reaches TestFlight and passes review for the first submission | D11 |
-| T16.4 | Store assets: screenshots per device class, feature graphic, app icons, privacy text | 2 | M4 | Every store slot is filled at the required sizes, and the privacy text matches what telemetry actually sends | ART |
-| T16.5 | PWA: manifest, service worker, offline title screen | 1 | T16.1 | The web build installs and opens offline to the title screen | - |
-| T16.6 | Leaderboard and telemetry against the new schema, with the loadout power index in the row | 1 | T13.4 | Scores submit and rank correctly per mode, and a run with `cheated` set never submits | D7 |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T16.1 | Web export live on Pages with Brotli, `.nojekyll`, cache busting on the pck | 2 | T0.2, M2 | The public URL loads the game on desktop and mobile Safari, and a push to `main` redeploys it | - | open |
+| T16.2 | Android: toolchain, APK, AAB, release keystore, Play listing, internal testing track | 4 | M3 | An AAB is accepted by Play, installs from internal testing, and launches on the device floor | - | open |
+| T16.3 | iOS: export, Xcode project, signing, TestFlight, App Store listing | 4 | M3 | A build reaches TestFlight and passes review for the first submission | D11 | open |
+| T16.4 | Store assets: screenshots per device class, feature graphic, app icons, privacy text | 2 | M4 | Every store slot is filled at the required sizes, and the privacy text matches what telemetry actually sends | ART | open |
+| T16.5 | PWA: manifest, service worker, offline title screen | 1 | T16.1 | The web build installs and opens offline to the title screen | - | open |
+| T16.6 | Leaderboard and telemetry against the new schema, with the loadout power index in the row | 1 | T13.4 | Scores submit and rank correctly per mode, and a run with `cheated` set never submits | D7 | open |
 
 ## E17. Hardening and release (10 days)
 
-| ID | Task | Days | Deps | Done when | Gate |
-|---|---|---|---|---|---|
-| T17.1 | Thermal and frame test on the device floor, 20 minutes of play | 2 | M4 | No thermal throttle below 50 fps in 20 minutes, and the battery saver profile holds 30 fps | D10 |
-| T17.2 | Save, crash and resume matrix: kill during a wave, during a card offer, during a level-up | 1 | T13.1 | No case loses more than the current wave, and no case corrupts the profile | - |
-| T17.3 | Localisation QA in both languages, including card descriptions and the long tooltips | 1 | T8.2 | No clipped string at the smallest supported font scale, no untranslated cell | D5 |
-| T17.4 | First-run onboarding: the first three waves teach tap-to-build, the card sheet and the tool slot | 2 | T6.5 | A new player clears wave 3 without reading a help screen | - |
-| T17.5 | Release candidate, version tag, store submission | 2 | E16 | All three builds are live or in review from the same tag | - |
-| T17.6 | Post-launch telemetry review: run length, drop-off wave, tier clear rates against the model | 2 | T17.5 | The first week's numbers are compared to the bible's clear-rate table and the differences are written down | - |
+| ID | Task | Days | Deps | Done when | Gate | Status |
+|---|---|---|---|---|---|---|
+| T17.1 | Thermal and frame test on the device floor, 20 minutes of play | 2 | M4 | No thermal throttle below 50 fps in 20 minutes, and the battery saver profile holds 30 fps | D10 | open |
+| T17.2 | Save, crash and resume matrix: kill during a wave, during a card offer, during a level-up | 1 | T13.1 | No case loses more than the current wave, and no case corrupts the profile | - | open |
+| T17.3 | Localisation QA in both languages, including card descriptions and the long tooltips | 1 | T8.2 | No clipped string at the smallest supported font scale, no untranslated cell | D5 | open |
+| T17.4 | First-run onboarding: the first three waves teach tap-to-build, the card sheet and the tool slot | 2 | T6.5 | A new player clears wave 3 without reading a help screen | - | open |
+| T17.5 | Release candidate, version tag, store submission | 2 | E16 | All three builds are live or in review from the same tag | - | open |
+| T17.6 | Post-launch telemetry review: run length, drop-off wave, tier clear rates against the model | 2 | T17.5 | The first week's numbers are compared to the bible's clear-rate table and the differences are written down | - | open |
 
 ---
 
