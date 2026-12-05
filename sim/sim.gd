@@ -117,6 +117,7 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 		pad.repeat_cost_mult = entry.repeat_cost_mult
 		st.pads.append(pad)
 
+	Tools.fill_charges(st, data)
 	st.scratch_goal = SimState.PointState.new()
 	Waves.update_unlocks(st)
 	_place_starting_build(st)
@@ -317,6 +318,7 @@ static func step(st: SimState, dt: float, dir_x: float, dir_y: float) -> void:
 	Projectiles.update_shots(st, dt)
 	Drops.update_drops(st, dt)
 	Helpers.update_helpers(st, dt)
+	Tools.tick(st, dt)
 
 
 ## Plays a fixed input timeline on one seed and hashes the events it produced. The determinism

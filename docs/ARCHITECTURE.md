@@ -514,6 +514,20 @@ duration_l7}`. Kinds: `heal`, `freeze`, `rally`, `barricade`, `blast`, `volley`,
 `truce`. The price rule is data plus a bench assertion: all charges together must land
 between 3.5% and 7% of a run's income, and the run's total tool spend cannot exceed 8%.
 
+`sim/tools.gd` is the framework around that data (T10.1). `Sim.create` calls `fill_charges`, so a
+run starts with each tool's own `charges` in `SimState.tool_charges` and the next run fills them
+again rather than carrying the spent count over. `Tools.buy` is the one way a charge is bought: it
+checks the charges left, the price and the ceiling, takes the coins, records the spend under
+`"tool"` in `SimStats.spent`, spends the charge and lands the effect. `Tools.price_of` is still the
+only reader of `tool_cost`, and `Tools.within_spend_share` the only place
+`Caps.tool_spend_share` is enforced; `can_buy` is the one caller that refuses on it. A timed
+effect starts its own timer in `SimState.tool_timers`, ticked by `Tools.tick` on the step and
+nowhere else. `Tools.row` is the button row as data (id, the two keys, the price now, the charges
+left, whether a press would land, the timer), and `ui/tool_row.gd` is the plain view hook that
+turns each entry into its words and its one press call and draws nothing: the HUD owns the pixels.
+`can_apply` is the list of kinds this build can land, which is the heal and the freeze today; a
+kind no tool names yet cannot be bought, so no charge is ever sold for nothing.
+
 ### 5.10 `ThreatDef`, `RunDef`, `PadDef`
 
 `ThreatDef` (`data/threats/tier_<nn>.tres`): `tier`, `name_key`, `m_t` (health-equivalent
@@ -759,12 +773,16 @@ the case's `within` (2 by default, which is the number every card case states in
 line), 1 when one is out, and 2 when the case cannot run at all. A case that names a tier with no
 `ThreatDef` gets the 2: the simulation logs the missing tier and falls back, and a bench number
 taken off the wrong tier is worse than no number. A case may also name `hero` and `hero_level` for
-a per-hero fit, and `steps` to shorten a run.
+a per-hero fit, and `steps` to shorten a run. A case may name a `share` block, `{field, max, min}`,
+and the runner then reads that spend field off every run of the case as a share of what the run
+earned: it fails when the worst run is over `max` and, when `min` is above zero, when the lowest is
+under it. `tests/bench/cases/tool_spend.json` is the 8% tool ceiling; the per-tool 3.5% to 7% band
+is the same block with the tool's own field once the five tools land (T10.2).
 
 `sim/autopilot.gd` is the prototype's own dev autopilot, ported: walk to the enemy closest
 to the castle and stop at 80% of sword range, collect every coin and table instantly, buy the
-cheapest affordable plot up to five times a tick, leave a repair alone until the castle is
-under 60%. On a card offer it takes the left card through `Cards.pick`, the same call the
+cheapest affordable plot up to five times a tick, buy whatever tool it can afford once a tick,
+leave a repair alone until the castle is under 60%. On a card offer it takes the left card through `Cards.pick`, the same call the
 card sheet makes, and never rerolls. It is bench-only and never called by the game.
 
 **E2's recording, kept as history.** Before E4 a run had no last wave, so the bench played

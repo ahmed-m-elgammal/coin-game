@@ -163,12 +163,46 @@ func _run_case(path_or_id: String) -> int:
 		print("bench_runner: case %s level %d: median %d waves cleared, reference %d (%+d), %s" % [
 			card, int(level), waves, reference_waves, delta, "ok" if ok else "OUT"])
 
+	# A case may also hold a run to a share of its income. The bible caps all tool spend at 8% of
+	# what the run earned, and every tool's own price inside a 3.5%-7% band (ARCHITECTURE 5.9);
+	# the bench is the only place either number comes off a real run, so the case states it and
+	# the runner reads it off every run of the case.
+	var share: Dictionary = case.get("share", {})
+	var share_row: Dictionary = {}
+	if not share.is_empty():
+		var field: String = String(share.get("field", "tool"))
+		var max_share: float = float(share.get("max", 0.08))
+		var min_share: float = float(share.get("min", 0.0))
+		var worst: float = 0.0
+		var lowest: float = INF
+		for r in rows:
+			for run in r["runs"]:
+				var income: float = _sum(run["earned"])
+				var spent_field: float = float((run["spent"] as Dictionary).get(field, 0.0))
+				var frac: float = spent_field / income if income > 0.0 else 0.0
+				worst = maxf(worst, frac)
+				lowest = minf(lowest, frac)
+		if lowest == INF:
+			lowest = 0.0
+		var ok_max: bool = worst <= max_share
+		all_pass = all_pass and ok_max
+		checks.append({"check": "%s spend at most %.2f%% of run income" % [field, max_share * 100.0], "value": snappedf(worst * 100.0, 0.001), "pass": ok_max})
+		print("bench_runner: case %s: %s spend %.3f%% of income at worst (cap %.2f%%), %.3f%% at least, %s" % [
+			card, field, worst * 100.0, max_share * 100.0, lowest * 100.0, "ok" if ok_max else "OVER"])
+		if min_share > 0.0:
+			var ok_min: bool = lowest >= min_share
+			all_pass = all_pass and ok_min
+			checks.append({"check": "%s spend at least %.2f%% of run income" % [field, min_share * 100.0], "value": snappedf(lowest * 100.0, 0.001), "pass": ok_min})
+			print("bench_runner: case %s: %s spend %.3f%% of income at least (floor %.2f%%), %s" % [
+				card, field, lowest * 100.0, min_share * 100.0, "ok" if ok_min else "UNDER"])
+		share_row = {"field": field, "max": max_share, "min": min_share, "worst": snappedf(worst, 0.000001), "lowest": snappedf(lowest, 0.000001)}
+
 	var payload: Dictionary = {
 		"generated_at": Time.get_datetime_string_from_system(true),
 		"case": case_path, "card": card, "deck": _names(deck), "reference_deck": _names(reference_deck),
 		"levels": levels, "seeds": seeds, "threat_tier": threat, "difficulty": difficulty,
 		"run_id": run_id, "hero": String(hero_id), "hero_level": hero_level,
-		"checks": checks, "pass": all_pass, "rows": rows,
+		"checks": checks, "pass": all_pass, "rows": rows, "share": share_row,
 	}
 	var path: String = _write(payload, String(_args.get("out", OUT_DIR)))
 	print("bench_runner: case %s: %s" % [card, "PASS" if all_pass else "FAIL"])

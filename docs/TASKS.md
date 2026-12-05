@@ -191,7 +191,7 @@ T17.2.
 
 | ID | Task | Days | Deps | Done when | Gate | Status |
 |---|---|---|---|---|---|---|
-| T10.1 | Tool framework: charges per run, the button row, timers, the price curve, the 8% spend assertion in the bench | 3 | T6.1 | A tool can be bought mid run, its effect lands, its charges refill next run, and the bench asserts the spend share | - | open |
+| T10.1 | Tool framework: charges per run, the button row, timers, the price curve, the 8% spend assertion in the bench | 3 | T6.1 | A tool can be bought mid run, its effect lands, its charges refill next run, and the bench asserts the spend share | - | done; `Sim.create` fills the charges, `Tools.buy` is the one way a charge is bought and its effect lands (the heal and the freeze; a kind no tool names yet is refused, not sold), timers run on the step, `Tools.row` is the button row in data with `ui/tool_row.gd` as a draw-nothing view hook, and `--case` takes a `share` block: `tool_spend` holds the run to 8% of its income. `tests/test_tools.gd` is 60 checks. The per-tool 3.5% to 7% band waits on the tools themselves (T10.2) |
 | T10.2 | Five new tools: Frost Flask, Barricade, Powder Keg, Conscription, Truce | 4 | T10.1 | Each effect kind works, each price lands in 3.5% to 7% of run income (V13), and each has an icon | ART | open |
 
 ## E11. Enemies and bosses (30 days)

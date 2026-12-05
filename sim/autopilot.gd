@@ -87,3 +87,10 @@ static func economy(st: SimState) -> void:
 		st.stats.add_spent(String(best_pad.kind), best_left)
 		best_pad.paid = best_pad.cost
 		PlayerSim.complete_pad(st, best_pad)
+	# The bench's player buys tools too: the spend share the bible caps at 8% has to be provable,
+	# and a run that never buys one proves nothing (T10.1). It buys whatever it can afford, in
+	# data order, once per tick, until the charges are gone.
+	for id in st.tool_defs:
+		var tool: ToolDef = st.tool_defs[id] as ToolDef
+		if Tools.can_buy(st, tool):
+			Tools.buy(st, tool)

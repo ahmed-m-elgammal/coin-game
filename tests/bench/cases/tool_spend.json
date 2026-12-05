@@ -1,0 +1,18 @@
+{
+  "card": "sharpArrows",
+  "deck": [
+    "sharpArrows"
+  ],
+  "levels": [
+    1
+  ],
+  "threat": 0,
+  "seeds": [
+    1
+  ],
+  "share": {
+    "field": "tool",
+    "max": 0.08
+  },
+  "assert": "the run plays, and what it spends on tools stays inside 8% of what it earned (ARCHITECTURE 5.9); the figure reads 0% until data/tools holds a tool, and the band check that follows it is T10.2's"
+}

@@ -4,8 +4,10 @@ extends RefCounted
 ##
 ## T8.1 owns the two functions here that a card and a cap need: `price_of` is the one reader
 ## of the `tool_cost` field (Thrift), and `within_spend_share` is the one place
-## `Caps.tool_spend_share` is enforced. The rest of the tool framework, the charges per run,
-## the button row, the timers and the bench assertion that calls the ceiling, is T10.1.
+## `Caps.tool_spend_share` is enforced. T10.1 added the rest of the framework around them: the
+## charges a run gets, `buy` as the one way a charge is bought and its effect lands, the timers
+## those effects run on, `row` as the button row in data, and `within_spend_share` read off a
+## real run by the bench's share assertion.
 
 ## What one charge of a tool costs at this point in the run: its own price curve, moved by the
 ## deck's `tool_cost` multiplier. The curve is the tool's data; nothing here invents a number.
@@ -27,3 +29,126 @@ static func spend_ceiling(bal: Balance, income: float) -> float:
 ## step calls it, because a run that has already spent cannot un-spend.
 static func within_spend_share(bal: Balance, spent: float, income: float) -> bool:
 	return spent <= spend_ceiling(bal, income)
+
+
+## The charges this run has left for one tool. A tool the run was not given reads 0.
+static func charges_of(st: SimState, def: ToolDef) -> int:
+	if def == null:
+		return 0
+	return int(st.tool_charges.get(def.id, 0))
+
+
+## Fills a fresh run's tools: one entry per tool in data, with its own charges, and nothing
+## carried over. Called once from `Sim.create`, so a second run starts full again.
+static func fill_charges(st: SimState, data: DataRegistry) -> void:
+	st.tool_charges.clear()
+	st.tool_timers.clear()
+	st.tool_defs.clear()
+	if data == null:
+		return
+	for id in data.tools:
+		var def: ToolDef = data.tools[id] as ToolDef
+		if def == null:
+			continue
+		st.tool_defs[def.id] = def
+		st.tool_charges[def.id] = maxi(0, def.charges)
+
+
+## What the run has spent on tools so far, and what it has earned: the ceiling is a share of
+## income, not of what is left in the purse.
+static func spent_on_tools(st: SimState) -> float:
+	return float(st.stats.spent.get("tool", 0.0))
+
+
+static func income_of(st: SimState) -> float:
+	var total: float = 0.0
+	for k in st.stats.earned:
+		total += float(st.stats.earned[k])
+	return total
+
+
+## A kind this build can land. The other six arrive with the tools that name them (T10.2), and
+## until then `can_buy` refuses them rather than taking the coins for nothing.
+static func can_apply(def: ToolDef) -> bool:
+	if def == null or def.effect == null:
+		return false
+	return def.effect.kind == ToolEffect.Kind.HEAL or def.effect.kind == ToolEffect.Kind.FREEZE
+
+
+## Whether one charge can be bought right now: charges left, coins to cover the price, and the
+## run's tool spend still inside its ceiling after this one.
+static func can_buy(st: SimState, def: ToolDef) -> bool:
+	if def == null or st.player == null or not can_apply(def):
+		return false
+	if charges_of(st, def) <= 0:
+		return false
+	var price: float = price_of(st, def)
+	if price > st.player.coins:
+		return false
+	return within_spend_share(st.bal, spent_on_tools(st) + price, income_of(st))
+
+
+## Buys one charge: the coins leave, the charge is spent, the effect lands, and the spend is
+## recorded under "tool" so the bench can assert the share. False when it cannot be bought.
+static func buy(st: SimState, def: ToolDef) -> bool:
+	if not can_buy(st, def):
+		return false
+	var price: float = price_of(st, def)
+	st.player.coins -= price
+	st.stats.add_spent("tool", price)
+	st.tool_charges[def.id] = charges_of(st, def) - 1
+	apply(st, def)
+	return true
+
+
+## The tool's effect, once, at the strength the hero's level unlocks: magnitude and duration are
+## the effect's own level 1 or level 7 numbers, the same way a perk's are.
+static func apply(st: SimState, def: ToolDef) -> void:
+	var e: ToolEffect = def.effect
+	var level7: bool = st.hero_level >= st.bal.hero_active_level
+	var magnitude: float = e.magnitude_l7 if level7 else e.magnitude_l1
+	var duration: float = e.duration_l7 if level7 else e.duration_l1
+	match e.kind:
+		ToolEffect.Kind.HEAL:
+			st.base_hp = minf(st.base_max, st.base_hp + st.base_max * magnitude)
+		ToolEffect.Kind.FREEZE:
+			for enemy in st.enemies:
+				if SimCollision.dist(enemy.x, enemy.y, st.player.x, st.player.y) <= magnitude:
+					enemy.freeze_t = maxf(enemy.freeze_t, duration)
+		_:
+			return
+	if duration > 0.0:
+		st.tool_timers[def.id] = duration
+
+
+## The tool button row, as data: one entry per tool the run may buy, in data order, carrying the
+## price it costs now, the charges it has left and whether a press would land. The view draws
+## these and decides nothing itself; the HUD work owns the pixels and the button states (T10.1).
+static func row(st: SimState) -> Array:
+	var out: Array = []
+	for id in st.tool_defs:
+		var def: ToolDef = st.tool_defs[id] as ToolDef
+		if def == null:
+			continue
+		out.append({
+			"id": def.id,
+			"name_key": def.name_key,
+			"desc_key": def.desc_key,
+			"price": price_of(st, def),
+			"charges": charges_of(st, def),
+			"enabled": can_buy(st, def),
+			"timer": float(st.tool_timers.get(def.id, 0.0)),
+		})
+	return out
+
+
+## Ticks each tool's own timer down, on the step's clock and nowhere else.
+static func tick(st: SimState, dt: float) -> void:
+	if st.tool_timers.is_empty():
+		return
+	for id in st.tool_timers.keys():
+		var left: float = float(st.tool_timers[id]) - dt
+		if left <= 0.0:
+			st.tool_timers.erase(id)
+		else:
+			st.tool_timers[id] = left

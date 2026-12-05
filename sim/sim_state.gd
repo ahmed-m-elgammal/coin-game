@@ -95,6 +95,13 @@ var hero: HeroDef = null
 var hero_timer: float = 0.0
 ## Seconds the Bannerlord's banner is still flying, 0 when it is not.
 var hero_banner_t: float = 0.0
+## Charges left per tool id, filled from data/tools at create and never refilled inside a run:
+## a tool is bought a few times and the count resets with the next run (T10.1).
+var tool_charges: Dictionary = {}
+## Seconds left on each tool's own timer, ticked on the step by `Tools.tick` (T10.1).
+var tool_timers: Dictionary = {}
+## The tools this run may buy, copied at create like the enemy defs, so a step reads a record.
+var tool_defs: Dictionary = {}
 ## Kills this run has credited to the player's side, for the Necromancer's skeletons.
 var hero_kills: int = 0
 var transfer_acc: float = 0.0
