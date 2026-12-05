@@ -69,6 +69,25 @@ static func load_all(load_root: String = DEFAULT_ROOT) -> DataRegistry:
 	return reg
 
 
+## The names of the resources in one data directory.
+##
+## An exported pack stores a converted resource under `.godot/exported/` and lists a
+## `<name>.remap` sidecar next to it, not `<name>` itself, so a scan of a pack sees the
+## sidecar and would otherwise find no data at all. Reading the sidecar name as the
+## resource it points at is what makes a pack scan see what a project scan sees; loading
+## the plain name works because the pack resolves it through the remap.
+static func _resource_names(listed: PackedStringArray) -> PackedStringArray:
+	var names := PackedStringArray()
+	var seen := {}
+	for name in listed:
+		var resource: String = name.trim_suffix(".remap") if name.ends_with(".remap") else name
+		if seen.has(resource):
+			continue
+		seen[resource] = true
+		names.append(resource)
+	return names
+
+
 func _scan_root() -> void:
 	var dirs := DirAccess.get_directories_at(root)
 	dirs.sort()
@@ -76,7 +95,7 @@ func _scan_root() -> void:
 		if DataSchema.key_for(d) != "" or DataSchema.NON_CONTENT_DIRS.has(d):
 			continue
 		_problem("data/%s" % d, "C3", "unknown data directory; the categories are %s plus %s" % [_join_dirs(), ", ".join(DataSchema.NON_CONTENT_DIRS)])
-	var files := DirAccess.get_files_at(root)
+	var files := _resource_names(DirAccess.get_files_at(root))
 	files.sort()
 	for f in files:
 		if f.get_extension() != "tres":
@@ -96,7 +115,7 @@ func _scan_category(dir_name: String, script_path: String, class_name_want: Stri
 		return
 	var key := DataSchema.key_for(dir_name)
 	entries[key] = []
-	var files := DirAccess.get_files_at(abs_dir)
+	var files := _resource_names(DirAccess.get_files_at(abs_dir))
 	files.sort()
 	for f in files:
 		if f.get_extension() != "tres":
@@ -116,7 +135,11 @@ func _scan_category(dir_name: String, script_path: String, class_name_want: Stri
 
 ## Load one file and check it is the class its category requires (C1, C2).
 func _load_as(path: String, script_path: String, class_name_want: String, rel: String) -> Resource:
-	if not FileAccess.file_exists(path):
+	# In a pack the resource is not at this path: it is a converted copy under
+	# `.godot/exported/` and `path + ".remap"` is what points at it, so FileAccess cannot
+	# see it even though ResourceLoader can. Both are asked, and a file that is in neither
+	# is the missing file this check is about.
+	if not FileAccess.file_exists(path) and not ResourceLoader.exists(path):
 		_problem(rel, "C1", "file does not exist")
 		return null
 	var res := ResourceLoader.load(path)

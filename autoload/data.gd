@@ -49,6 +49,14 @@ func load_from(root: String) -> bool:
 	if not problems.is_empty():
 		_fail()
 		return false
+	var files := 0
+	for key in registry.entries:
+		files += (registry.entries[key] as Array).size()
+	var categories := registry.entries.size()
+	if registry.balance != null:
+		files += 1
+		categories += 1
+	print("data: loaded %d files in %d categories" % [files, categories])
 	balance = registry.balance
 	cards = registry.cards
 	heroes = registry.heroes

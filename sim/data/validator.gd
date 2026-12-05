@@ -120,9 +120,19 @@ static func _dir_has_files(dir_path: String) -> bool:
 
 # --- balance --------------------------------------------------------------------------
 
+## Does this path hold a file for the player?
+##
+## In an exported pack an imported asset is not at its source path: the pack holds the
+## imported copy and a `<path>.import` sidecar that points at it, so FileAccess cannot see
+## the source name while ResourceLoader can. Both are asked, and the editor answers the
+## first one.
+static func _exists(path: String) -> bool:
+	return FileAccess.file_exists(path) or ResourceLoader.exists(path)
+
+
 static func _check_balance(reg: DataRegistry, problems: Array[String], warnings: Array[String]) -> void:
 	if reg.balance == null:
-		if DirAccess.dir_exists_absolute(reg.root) and not FileAccess.file_exists("%s/balance.tres" % reg.root):
+		if DirAccess.dir_exists_absolute(reg.root) and not _exists("%s/balance.tres" % reg.root):
 			_problem(problems, "data/balance.tres", "V2", "the balance resource is missing; the game has no curves without it")
 		return
 	var bal := reg.balance
@@ -499,8 +509,12 @@ static func _check_v8_strings(reg: DataRegistry, strings: Dictionary, problems: 
 				var k := _str(def, field)
 				if k.is_empty():
 					continue
-				if not table.has(k):
+				if not _has_string(strings, k):
 					_problem(problems, String(e["path"]), "V8", "%s \"%s\" is not in %s" % [field, k, csv_rel])
+					continue
+				if not table.has(k):
+					# A pack ships the tables, not the rows; a table can prove a key exists and
+					# nothing about how many language columns it has.
 					continue
 				var values: Array = table[k]
 				if values.size() != langs.size():
@@ -548,7 +562,7 @@ static func _check_path(rel: String, field: String, path: String, problems: Arra
 	if not path.begins_with("res://"):
 		_problem(problems, rel, "V9", "%s \"%s\" is not a res:// path" % [field, path])
 		return
-	if FileAccess.file_exists(path):
+	if _exists(path):
 		return
 	if _dir_has_files(path.get_base_dir()):
 		_problem(problems, rel, "V9", "%s \"%s\" does not exist" % [field, path])
@@ -741,11 +755,16 @@ static func _check_v19_m_t(reg: DataRegistry, problems: Array[String]) -> void:
 
 static func _check_v20_schema_version(reg: DataRegistry, strings: Dictionary, problems: Array[String]) -> void:
 	var table: Dictionary = strings["rows"]
-	if not table.has("schema_version"):
+	if not _has_string(strings, "schema_version"):
 		_problem(problems, "data/i18n/strings.csv", "V20", "no schema_version row")
-	else:
+	elif table.has("schema_version"):
 		for value in table["schema_version"]:
 			if int(String(value)) != DataSchema.SCHEMA_VERSION:
+				_problem(problems, "data/i18n/strings.csv", "V20", "schema_version %s does not match %d" % [value, DataSchema.SCHEMA_VERSION])
+	else:
+		for t in strings.get("tables", []):
+			var value := String((t as Translation).get_message("schema_version"))
+			if int(value) != DataSchema.SCHEMA_VERSION:
 				_problem(problems, "data/i18n/strings.csv", "V20", "schema_version %s does not match %d" % [value, DataSchema.SCHEMA_VERSION])
 	for row in DataSchema.CATEGORIES:
 		var key := String(row["key"])
@@ -767,14 +786,19 @@ static func _load_strings(root: String) -> Dictionary:
 	var out := {"rows": {}, "langs": []}
 	var path := "%s/i18n/strings.csv" % root
 	if not FileAccess.file_exists(path):
-		return out
+		# An exported pack does not carry the CSV; it carries the tables generated from it.
+		return _strings_from_translations(root)
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
-		return out
+		return _strings_from_translations(root)
 	var lines := f.get_as_text().split("\n", false)
 	if lines.is_empty():
-		return out
+		return _strings_from_translations(root)
 	var header := _csv_fields(lines[0])
+	if header.is_empty() or String(header[0]) != "key":
+		# The pack answered for the CSV with the translation table it was generated into,
+		# which is not text; read the tables instead.
+		return _strings_from_translations(root)
 	var langs: Array = out["langs"]
 	for i in range(1, header.size()):
 		langs.append(header[i])
@@ -787,6 +811,46 @@ static func _load_strings(root: String) -> Dictionary:
 			values.append(fields[j])
 		(out["rows"] as Dictionary)[fields[0]] = values
 	return out
+
+
+## The same rows, read back out of the shipped translation tables.
+##
+## A pack holds `strings.<lang>.translation` and not the CSV they were generated from, so a
+## release build validates its keys against the strings the game actually ships. The rows
+## line up with `langs` in the order the tables are found, which is what the CSV reader
+## produces as well.
+static func _strings_from_translations(root: String) -> Dictionary:
+	var out := {"rows": {}, "langs": [], "tables": []}
+	var langs: Array = out["langs"]
+	var tables: Array = out["tables"]
+	for lang in ["en", "es"]:
+		var path := "%s/i18n/strings.%s.translation" % [root, lang]
+		if not FileAccess.file_exists(path) and not ResourceLoader.exists(path):
+			continue
+		var table := ResourceLoader.load(path) as Translation
+		if table == null:
+			continue
+		langs.append(lang)
+		tables.append(table)
+	return out
+
+
+## Is this key in the string table?
+##
+## The CSV answers by row. A pack answers with the tables generated from it, and an
+## OptimizedTranslation can say whether it holds a key but cannot list its keys, so the
+## tables are asked one key at a time instead of being read into rows.
+static func _has_string(strings: Dictionary, key: String) -> bool:
+	if (strings["rows"] as Dictionary).has(key):
+		return true
+	# An OptimizedTranslation answers get_message() and nothing else: its key list and
+	# has_message() are both empty because the messages live in a hash table, not in the
+	# Translation dictionary those two read. An empty answer is a missing key here, which is
+	# the case V8 already fails on for an empty source column.
+	for table in strings.get("tables", []):
+		if not String((table as Translation).get_message(key)).is_empty():
+			return true
+	return false
 
 
 static func _csv_fields(line: String) -> Array:
@@ -838,7 +902,7 @@ static func _check_v21_audio(reg: DataRegistry, problems: Array[String], warning
 			continue
 		if not path.begins_with("res://assets/audio/sfx/") or path.get_extension() != "wav":
 			_problem(problems, row, "V21", "%s is not a WAV under assets/audio/sfx (ASSETS.md 12.1)" % path)
-		elif not FileAccess.file_exists(path):
+		elif not _exists(path):
 			_problem(problems, row, "V21", "%s does not exist" % path)
 		used.append(path)
 		if float(cue.get("gain", 0.0)) <= 0.0:
@@ -887,7 +951,7 @@ static func _check_v21_audio(reg: DataRegistry, problems: Array[String], warning
 		var path := String(track.get("file", ""))
 		if not path.begins_with("res://assets/audio/music/") or path.get_extension() != "ogg":
 			_problem(problems, rel, "V21", "music %s: %s is not an OGG under assets/audio/music (ASSETS.md 12.2)" % [context, path])
-		elif not FileAccess.file_exists(path):
+		elif not _exists(path):
 			_problem(problems, rel, "V21", "music %s: %s does not exist" % [context, path])
 	for sound in audio.music_cues:
 		var context: StringName = audio.music_cues[sound]
