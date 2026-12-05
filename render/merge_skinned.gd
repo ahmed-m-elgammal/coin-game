@@ -50,7 +50,7 @@ static func apply(root: Node3D, key: String, weapons: Array = []) -> bool:
 	merged.name = "Merged"
 	merged.mesh = entry["mesh"]
 	merged.skin = entry["skin"]
-	merged.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	merged.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	skeleton.add_child(merged)
 	# the merged node hangs off the skeleton, so the skinning path is its own parent
 	merged.skeleton = merged.get_path_to(skeleton)
