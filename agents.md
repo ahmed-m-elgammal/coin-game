@@ -256,13 +256,21 @@ Do not merge a content change without a bench line. "It looks fine" is not a mea
 
 ## 8. Never commit
 
-- `.godot/`, `*.translation`, and anything else the importer generates.
+- `.godot/`, `*.translation`, and anything else the importer generates. Two things the
+  importer writes are not in that list: `*.import` and `*.uid` are source. Commit them.
+  `.import` holds one asset's import options, and `.uid` holds the stable id that scripts,
+  scenes and resources use to reference each other. Both are deterministic (the same file
+  gives the same uid on every machine), so there is no churn to avoid, and without them a
+  fresh clone re-imports with defaults and regenerates every id, which is how a clean
+  checkout stops matching the machine that made it. `.godot/imported/` is still generated and
+  still ignored. A merge conflict inside `*.uid` is resolved by taking the file that is
+  already on `main` and re-saving the resource.
 - Build output: `build/`, `*.pck`, `*.zip` of an export, `*.apk`, `*.aab`, `*.ipa`, `*.xcodeproj`
   output, `web/` export folders.
 - Credentials of any kind: `*.keystore`, `*.jks`, `*.p12`, `*.mobileprovision`, a Supabase
   service key, an Apple or Google API key, `.env` files. The Supabase anon key is public by
   design and lives in `config/supabase.cfg`; anything else does not go in.
-- Editor state: `.vscode/`, `.idea/`, `*.uid` churn from another machine, `user://` saves.
+- Editor state: `.vscode/`, `.idea/`, `user://` saves.
 - Assets that are not listed in `docs/ASSETS.md`, including any model, texture, font or sound
   whose licence is not recorded there.
 - Anything over 10 MB without asking. Git history is permanent and the web export pays for
