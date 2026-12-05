@@ -622,6 +622,28 @@ static func coin_mesh() -> Mesh:
 	return coin
 
 
+## One authored scene, merged to a mesh per material and returned as a single node. The castle,
+## the hut and the kennel are static scenes of 9 to 49 kit pieces (docs/ASSETS.md), each one a
+## draw call for the colour pass and another for the shadow pass, and nothing in them moves
+## or is addressed by name. The merge is the one the towers already use (MergeStatic), cached
+## per scene path, so a level swap does not merge twice.
+static func _merged_scene(path: String, node_name: String) -> Node3D:
+	var inst := _instance(path)
+	if inst == null:
+		return null
+	var key := "scene:%s" % path
+	var mesh: ArrayMesh = MergeStatic.bake(inst, key)
+	inst.free()
+	if mesh == null or mesh.get_surface_count() == 0:
+		return _instance(path)
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = mesh
+	MergeStatic.dress(mi)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return mi
+
+
 # =====================================================================================
 # The castle, the hut and the kennel
 # =====================================================================================
@@ -632,7 +654,7 @@ static func coin_mesh() -> Mesh:
 static func castle(level: int, damaged: bool) -> Node3D:
 	var lv: int = clampi(level, 1, 3)
 	var path := "%scastle_l%d%s.tscn" % [PROPS, lv, "_dmg" if damaged else ""]
-	var inst := _instance(path)
+	var inst := _merged_scene(path, "Castle")
 	if inst != null:
 		return inst
 	var root := Node3D.new()
@@ -654,7 +676,7 @@ static func castle(level: int, damaged: bool) -> Node3D:
 ## The peasant hut, levels 1 to 5: the Fantasy Town Kit walls and roof, one scene per level.
 static func hut(level: int) -> Node3D:
 	var lv: int = clampi(level, 1, 5)
-	var inst := _instance("%shut_l%d.tscn" % [PROPS, lv])
+	var inst := _merged_scene("%shut_l%d.tscn" % [PROPS, lv], "Hut")
 	if inst != null:
 		return inst
 	var root := Node3D.new()
@@ -669,7 +691,7 @@ static func hut(level: int) -> Node3D:
 ## a lantern with the level.
 static func kennel(level: int) -> Node3D:
 	var lv: int = clampi(level, 1, 5)
-	var inst := _instance("%skennel_l%d.tscn" % [PROPS, lv])
+	var inst := _merged_scene("%skennel_l%d.tscn" % [PROPS, lv], "Kennel")
 	if inst != null:
 		return inst
 	var root := Node3D.new()
