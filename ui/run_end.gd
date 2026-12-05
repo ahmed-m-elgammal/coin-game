@@ -179,6 +179,13 @@ func _on_chest() -> void:
 		child.queue_free()
 	_reward.add_child(UiKit.key_label("run_end.chest.gold", UiKit.SIZE_HEAD, UiKit.GOLD, {"n": Loc.num(payout.gold)}))
 	_reward.add_child(UiKit.key_label("run_end.chest.copies", UiKit.SIZE_BODY, UiKit.PAPER, {"n": Loc.num(payout.copies_total)}))
+	# what the run opened, each only when it happened
+	if payout.first_clear:
+		_reward.add_child(UiKit.key_label("run_end.first_clear", UiKit.SIZE_BODY, UiKit.LEAF))
+	if payout.tier_opened:
+		_reward.add_child(UiKit.key_label("run_end.tier_opened", UiKit.SIZE_BODY, UiKit.LEAF, {"n": payout.cleared_tier_after + 1}))
+	if not payout.unlocked.is_empty():
+		_reward.add_child(UiKit.key_label("run_end.unlocked", UiKit.SIZE_BODY, UiKit.LEAF, {"n": payout.unlocked.size()}))
 	_fit.call_deferred()
 	var sfx := get_node_or_null("/root/Sfx")
 	if sfx != null:

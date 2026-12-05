@@ -72,6 +72,9 @@ run_end.bosses,Bosses felled {n},Jefes derrotados {n}
 run_end.chest,Open the chest,Abrir el cofre
 run_end.chest.gold,{n} gold,{n} de oro
 run_end.chest.copies,{n} card copies,{n} copias de cartas
+run_end.first_clear,First clear!,¡Primera victoria!
+run_end.tier_opened,Threat {n} opened,Amenaza {n} abierta
+run_end.unlocked,{n} newly unlocked,{n} nuevos desbloqueos
 run_end.again,Play again,Jugar otra vez
 run_end.title,Title,Título
 card.sharp_arrows.name,Sharp Arrows,Flechas afiladas
