@@ -12,6 +12,8 @@ enum Kind {
 	RALLY,
 	DASH,
 	WHIRLWIND,
+	## The Ranger's volley, params [arrows, radius in tiles]: one arrow at each of the nearest
+	## enemies inside the radius, up to the arrow count.
 	VOLLEY,
 	FALCON,
 	BOMB,

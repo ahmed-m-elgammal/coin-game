@@ -54,6 +54,7 @@ func _run() -> int:
 	_check_falconer()
 	_check_necromancer()
 	_check_button()
+	_check_ranger()
 	if problems.is_empty():
 		print("test_hero: %d checks, %d heroes, 0 problems" % [checks, reg.heroes.size()])
 		print("test_hero: RESULT: PASS")
@@ -335,6 +336,52 @@ func _check_active() -> void:
 	_expect(near_e.slow_t > 0.0, "the warden's shout did not slow the enemy beside it")
 	_expect(far_e.slow_t == 0.0, "the warden's shout slowed an enemy out of its radius")
 	_near(near_e.slow, 1.0 - (reg.heroes[&"warden"] as HeroDef).active.value, "the shout's slow is not the perk's value")
+
+
+# --- the Ranger ---------------------------------------------------------------------------
+
+## The bow hero: the bow at every range, the opening strike at level 4, the volley at level 7.
+func _check_ranger() -> void:
+	var hero: HeroDef = reg.heroes.get(&"ranger") as HeroDef
+	_expect(hero != null, "the roster has no ranger")
+	if hero == null:
+		return
+	_expect(hero.unlock_tier == 5, "the ranger unlocks at tier %d" % hero.unlock_tier)
+	_expect(hero.primary == WeaponDef.Kind.BOW, "the ranger does not lead with the bow")
+	_expect(hero.sword == null, "the ranger carries a sword it never swings")
+	_expect(hero.alt != null and hero.alt.kind == WeaponDef.Kind.BOW, "the ranger's second slot is not a bow")
+	_expect(hero.passive != null and hero.passive.kind == HeroPerk.Kind.OPENING_STRIKE,
+		"the ranger's level 4 is not the opening strike")
+	_expect(hero.active != null and hero.active.kind == HeroPerk.Kind.VOLLEY, "the ranger's level 7 is not the volley")
+	_expect(hero.active_button and hero.active.sfx != &"", "the ranger's volley has no button or no cue")
+	_expect(hero.speed >= 4.0 and hero.speed <= 4.6, "the ranger's speed is outside the roster's 4.0 to 4.6")
+	# the player carries the bow
+	var st := _sim(&"ranger", 1)
+	_near(st.player.bow_range, hero.alt.range, "the player's bow range is not the ranger's")
+	_near(st.player.bow_dmg, hero.alt.damage, "the player's bow damage is not the ranger's")
+	# the volley is three arrows at the nearest enemies inside its radius, and they are bow arrows
+	var seven := _sim(&"ranger", 7)
+	_clear(seven)
+	var a := _enemy(seven, 1.0)
+	var b := _enemy(seven, 3.0, 1.0)
+	var c := _enemy(seven, 5.0, -1.0)
+	var out := _enemy(seven, hero.alt.range + 4.0, 0.5)
+	seven.shots.clear()
+	_expect(PlayerSim.activate(seven), "the ranger's volley did not fire")
+	_expect(seven.shots.size() == 3, "the volley fired %d arrows, expected three" % seven.shots.size())
+	var ids: Array = []
+	for shot in seven.shots:
+		ids.append(shot.target_id)
+		_expect(shot.type == &"bow", "a volley arrow is not a bow arrow")
+	for hit in [a, b, c]:
+		_expect(ids.has(hit.id), "the volley skipped an enemy inside its radius")
+	_expect(not ids.has(out.id), "the volley reached an enemy outside its radius")
+	_expect(seven.player.weapon == &"bow", "the volley did not put the bow in the hero's hands")
+	# an empty field fires nothing and spends nothing
+	var empty := _sim(&"ranger", 7)
+	_clear(empty)
+	_expect(not PlayerSim.activate(empty), "the volley fired at nothing")
+	_expect(empty.player.active_cd == 0.0, "the volley spent its cooldown on nothing")
 
 
 # --- the button ---------------------------------------------------------------------------

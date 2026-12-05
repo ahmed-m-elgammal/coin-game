@@ -441,6 +441,8 @@ static func activate(st: SimState) -> bool:
 			_dash(st, perk)
 		HeroPerk.Kind.SLOW_AURA:
 			_slow_around(st, perk)
+		HeroPerk.Kind.VOLLEY:
+			fired = _volley(st, perk)
 		HeroPerk.Kind.FALCON:
 			fired = HeroPerks.falcon_mark_now(st)
 		HeroPerk.Kind.TOWER_AURA:
@@ -486,6 +488,37 @@ static func fire_arrow(st: SimState, target) -> SimState.ShotState:
 	shot.arc = bal.player_shot_arc
 	st.shots.append(shot)
 	return shot
+
+
+## The Ranger's volley: one arrow at each of the nearest enemies inside the perk's radius, up
+## to the perk's arrow count. The arrows are the bow's own (`fire_arrow`), so a volley arrow hits
+## for what a bow arrow hits; the active adds reach and a count, not damage. False when nothing
+## is in reach, so the button does not spend its cooldown on an empty field.
+static func _volley(st: SimState, perk: HeroPerk) -> bool:
+	var arrows: int = maxi(1, int(round(HeroPerks.param(perk, 0, 1.0))))
+	var radius: float = HeroPerks.param(perk, 1, st.player.bow_range)
+	if radius <= 0.0:
+		radius = st.player.bow_range
+	var picked: Array = []
+	while picked.size() < arrows:
+		var best = null
+		var bd: float = INF
+		for e in st.enemies:
+			if e.dead or e.submerged or picked.has(e):
+				continue
+			var d: float = SimCollision.dist(st.player.x, st.player.y, e.x, e.y) - e.r
+			if d < bd:
+				bd = d
+				best = e
+		if best == null or bd > radius:
+			break
+		picked.append(best)
+	if picked.is_empty():
+		return false
+	for target in picked:
+		fire_arrow(st, target)
+	st.player.weapon = &"bow"
+	return true
 
 
 ## Shadowstep: the hero steps up to `value` tiles toward the nearest enemy and the next slash

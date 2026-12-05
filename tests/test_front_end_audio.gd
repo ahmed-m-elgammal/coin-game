@@ -169,10 +169,12 @@ func _check_active() -> void:
 		_check(st.hero_level >= st.bal.hero_active_level, "hero %s starts below its active level" % hero_id)
 		st.player.active_cd = 0.0
 		# Three enemies in reach, so the actives that need a target (the falcon's mark, the
-		# banner's raise, the potion) have one and can actually fire.
+		# banner's raise, the potion, the ranger's volley) have one and can actually fire. They
+		# stand inside the hero's own bow reach: the volley fires at what the bow could hit, so a
+		# target at the map's edge would leave it with nothing to shoot.
 		for i in 3:
 			var e: SimState.EnemyState = Waves.spawn_enemy(st, &"warrior")
-			e.x = st.player.x + 40.0 + 20.0 * float(i)
+			e.x = st.player.x + 1.5 + 1.0 * float(i)
 			e.y = st.player.y
 			st.enemies.append(e)
 		st.events.clear()
