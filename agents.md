@@ -84,11 +84,17 @@ site and never by tuning the numbers down by hand:
 
 | Cap | Value | Enforced in |
 |---|---|---|
-| Card damage product (`archer_dmg * archer_rate * all_dmg`) | 3.5 | `sim/card_mods.gd` |
-| Card loot multiplier | 1.6 | `sim/card_mods.gd` |
-| Combined pad and upgrade cost floor | 25% of base | `sim/pads.gd` |
-| Tool spend per run | 8% of run income | `sim/tools.gd` (bench assertion, not runtime) |
-| Hero weapon level multiplier | 1.6 | `sim/player_sim.gd` |
+| Card damage product (`archer_dmg * archer_rate * all_dmg`) | 3.5 | `sim/card_mods.gd:_apply_caps` |
+| Card loot multiplier | 1.6 | `sim/card_mods.gd:_apply_caps` |
+| Combined pad and upgrade cost floor | 25% of base | `sim/pads.gd:cost_of` |
+| Tool spend per run | 8% of run income | `sim/tools.gd:within_spend_share` (bench assertion, not runtime) |
+| Hero weapon level multiplier | 1.6 | `sim/player_sim.gd:weapon_mult` |
+| Wolf damage bonus (`wolf_increment` 0.96 means a 1.96 ceiling) | +96% | `sim/card_mods.gd:_apply_caps` |
+| Last Stand missing-health product | 0.8 | `sim/card_mods.gd:last_stand_bonus` |
+| Wave enemy count multiplier | 1.8 | `sim/card_mods.gd:_apply_caps` |
+
+`sim/data/effect_fields.gd` `CAP_OWNERS` names the same eight functions, and
+`tests/test_card_mods.gd` fails when a `Caps` field has no owner there.
 
 A commit that raises a cap needs a bench run in the message showing what the cap was
 holding back.

@@ -203,6 +203,20 @@ One file, grouped by category. Nothing in here is read by the renderer.
 | `pad_tap_stop_radius` | float | 0.3 | a tap on a plot stops the hero this close, in tiles |
 | `haptic_ms_tap` | int | 30 | a tap, a build, a card taken |
 | `haptic_ms_heavy` | int | 60 | the castle taking damage, a boss going down |
+| `slow_duration` | float | 1.5 | seconds an archer or Frost slow lasts |
+| `burn_duration` | float | 3.0 | seconds a cannon burn ticks |
+| `armour_strip_duration` | float | 4.0 | seconds stripped armour stays stripped |
+| `execute_below` | float | 0.3 | an execute card fires under this fraction of health |
+| `berserk_below` | float | 0.5 | the boss berserk threshold |
+| `second_wind_below` | float | 0.2 | the castle heals once under this fraction |
+| `coin_charge_seconds` | float | 5.0 | the window a coin charge lives for |
+| `tower_aura_radius` | float | 3.0 | tiles the Banner aura reaches |
+| `castle_turret_interval` | float | 1.5 | seconds between turret shots |
+| `castle_turret_radius` | float | 3.0 | tiles the turret covers |
+| `interest_cap_base` | float | 50.0 | coins of interest before a card raises it |
+| `multi_shot_share` | float | 0.65 | a multi shot does this share of a full arrow |
+| `chain_every` | int | 4 | every nth shot chains |
+| `dash_interval` | float | 6.0 | seconds between hero dashes |
 | `rarity_weight` | Dictionary | {common 55, rare 35, epic 10} | |
 | `level_max` | int | 7 | |
 | `level_step` | float | 0.10 | `m(l) = 1 + level_step * (l - 1)` |
@@ -246,16 +260,21 @@ the balance is generated from the prototype's config, and nothing reads it any m
 
 ### 5.2 `Caps` (nested in `Balance`)
 
-| Field | Value | Consumer |
-|---|---|---|
-| `damage_product` | 3.5 | `card_mods.gd` |
-| `loot_mult` | 1.6 | `card_mods.gd` |
-| `cost_floor` | 0.25 | `pads.gd` |
-| `tool_spend_share` | 0.08 | bench assertion in `tools/bench_runner.gd` |
-| `hero_level_mult` | 1.6 | `player_sim.gd` |
-| `wolf_increment` | 0.96 | `card_mods.gd` |
-| `last_stand_cap` | 0.8 | `card_mods.gd` |
-| `enemy_count_mult` | 1.8 | `waves.gd` |
+| Field | Value | Enforced in | Notes |
+|---|---|---|---|
+| `damage_product` | 3.5 | `card_mods.gd:_apply_caps` | the three damage fields are scaled together, so the ratio a deck built survives the clamp |
+| `loot_mult` | 1.6 | `card_mods.gd:_apply_caps` | the `loot` value is clamped at build time |
+| `cost_floor` | 0.25 | `pads.gd:cost_of` | a pad or an upgrade never costs less than a quarter of its list price |
+| `tool_spend_share` | 0.08 | `tools.gd:within_spend_share` | the bench asserts it (T10.1); nothing in the step calls it, because a run that has spent cannot un-spend |
+| `hero_level_mult` | 1.6 | `player_sim.gd:weapon_mult` | the weapon level ladder is clamped where the hero is built |
+| `wolf_increment` | 0.96 | `card_mods.gd:_apply_caps` | written as a bonus, so the ceiling on `wolf_dmg` is 1.96 |
+| `last_stand_cap` | 0.8 | `card_mods.gd:last_stand_bonus` | the missing-health product is clamped in the reader |
+| `enemy_count_mult` | 1.8 | `card_mods.gd:_apply_caps` | the `enemy_count` value is clamped at build time |
+
+`EffectFields.CAP_OWNERS` is this table in code: one row per `Caps` field, naming the one
+function that enforces it. `tests/test_card_mods.gd` walks every property on `Caps` and
+fails when a cap has no owner, so a new cap cannot land without the function that applies
+it. A cap is never enforced at a call site, and never by tuning the number down by hand.
 
 ### 5.3 `CardDef` (`data/cards/<id>.tres`)
 
@@ -319,67 +338,74 @@ using a field from this table is data only; a card needing a new field is a sche
 
 | Field | Mode | Unit | Read by | Cap |
 |---|---|---|---|---|
-| `archer_dmg` | mul | fraction | `card_mods.gd` → `towers.gd` | `damage_product` |
-| `archer_rate` | mul | fraction | `card_mods.gd` → `towers.gd` | `damage_product` |
-| `archer_range` | mul | fraction | `towers.gd` | |
-| `tower_range` | mul | fraction | `towers.gd` | |
-| `armour_pierce` | add | points | `towers.gd` → damage | |
-| `multi_shot` | add | arrows | `towers.gd` | |
-| `focus_dmg` | mul | fraction | `towers.gd` target pick | |
-| `archer_slow` | add | fraction | `enemies.gd` | |
-| `archer_rate_per_tower` | add | fraction | `towers.gd` | 0.32 |
-| `arrow_rain_shots` | custom | arrows | `towers.gd` | `level_scaling: custom` |
-| `cannon_splash` | mul | fraction | `card_mods.gd` | |
-| `cannon_splash_flat` | add | tiles | `towers.gd` | |
-| `cannon_dmg` | mul | fraction | `towers.gd` | `damage_product` |
-| `cannon_rate` | mul | fraction | `towers.gd` | |
-| `cannon_boss` | custom | multiplier | `towers.gd` | 4.5 |
-| `armour_strip` | add | points | `enemies.gd` | |
-| `cannon_burn` | add | fraction/s | `enemies.gd` | |
-| `chain_shots` | custom | shots | `towers.gd` | |
-| `sword_dmg` | mul | fraction | `player_sim.gd` | `damage_product` |
-| `hero_rate` | mul | fraction | `player_sim.gd` | |
-| `hero_speed` | mul | fraction | `player_sim.gd` | |
-| `magnet_radius` | add | tiles | `drops.gd` | |
-| `execute_dmg` | mul | fraction | `card_mods.gd` | |
-| `dash_distance` | add | tiles | `player_sim.gd` | |
-| `pierce` | add | targets | `towers.gd` | |
-| `coin_dmg` | add | fraction/coin | `card_mods.gd` | 0.48 |
-| `tower_aura` | mul | fraction | `towers.gd` | |
-| `castle_max_hp` | add | hp | `sim_state.gd` | |
-| `castle_heal` | add | fraction | `sim_state.gd` | |
-| `castle_armor` | add | fraction | `enemies.gd` attack | |
-| `thorns` | add | damage | `enemies.gd` attack | |
-| `castle_slow` | add | fraction | `enemies.gd` | |
-| `clear_heal` | add | fraction | `waves.gd` | |
-| `wall_burn` | add | fraction/s | `enemies.gd` at the wall | |
-| `castle_turret` | add | dps | `enemies.gd` | |
-| `second_wind` | flag+add | fraction | `sim_state.gd` | |
-| `pad_cost` | mul | fraction | `pads.gd` | `cost_floor` |
-| `upgrade_cost` | mul | fraction | `pads.gd` | `cost_floor` |
-| `wave_gold` | add | coins | `stats.gd` wave end | |
-| `tool_cost` | mul | fraction | `tools.gd` | |
-| `loot` | mul | fraction | `enemies.gd` kill | `loot_mult` |
-| `interest` | add | fraction | `stats.gd` wave end | |
-| `interest_cap` | add | coins | `stats.gd` | |
-| `table_share` | add | fraction | `stats.gd` wave end | |
-| `per_kill_gold` | add | coins | `enemies.gd` kill | |
-| `wolf_dmg` | mul | fraction | `helpers.gd` | `wolf_increment` |
-| `wolf_boss_mult` | mul | multiplier | `helpers.gd` | |
-| `wolf_count` | add | wolves | `helpers.gd` | |
-| `peon_capacity` | mul | fraction | `helpers.gd` | |
-| `free_peon` | add | peons | `helpers.gd` | |
-| `helper_count` | add | each | `helpers.gd` | |
-| `flyer_dmg` | mul | fraction | `card_mods.gd` | |
-| `armour_reduce` | add | points | `enemies.gd` | |
-| `heal_mult` | mul | fraction | `enemies.gd` mage | |
-| `undead_dmg` | mul | fraction | `card_mods.gd` | |
-| `burrow_reveal` | flag+add | fraction | `enemies.gd` | |
-| `boss_dmg` | mul | fraction | `card_mods.gd` | |
-| `all_dmg` | mul | fraction | `card_mods.gd` | `damage_product` |
-| `enemy_count` | mul | fraction | `waves.gd` | `enemy_count_mult` |
-| `berserk` | add | fraction | `card_mods.gd` | |
-| `last_stand` | add | fraction per % | `card_mods.gd` | `last_stand_cap` |
+| `archer_dmg` | mul | fraction | `enemies.gd:card_damage` | `damage_product` |
+| `archer_rate` | mul | fraction | `balance_math.gd:tower_stats_into` | `damage_product` |
+| `archer_range` | mul | fraction | `balance_math.gd:tower_stats_into` |  |
+| `tower_range` | mul | fraction | `balance_math.gd:tower_stats_into` |  |
+| `armour_pierce` | add | points | `enemies.gd:apply_hit` |  |
+| `multi_shot` | add | arrows | `towers.gd:_fire` |  |
+| `focus_dmg` | mul | fraction | `towers.gd:update_buildings` |  |
+| `archer_slow` | add | fraction | `enemies.gd:apply_hit` |  |
+| `archer_rate_per_tower` | add | fraction | `card_mods.gd:archer_rate_per_tower` | 0.32 |
+| `arrow_rain_shots` | custom | arrows | `towers.gd:update_buildings` |  |
+| `cannon_splash` | mul | fraction | `balance_math.gd:tower_stats_into` |  |
+| `cannon_splash_flat` | add | tiles | `balance_math.gd:tower_stats_into` |  |
+| `cannon_dmg` | mul | fraction | `enemies.gd:card_damage` | `damage_product` |
+| `cannon_rate` | mul | fraction | `balance_math.gd:tower_stats_into` |  |
+| `cannon_boss` | custom | multiplier | `enemies.gd:card_damage` | 4.5 |
+| `armour_strip` | add | points | `enemies.gd:apply_hit` |  |
+| `cannon_burn` | add | fraction/s | `enemies.gd:apply_hit` |  |
+| `chain_shots` | custom | shots | `towers.gd:update_buildings` |  |
+| `sword_dmg` | mul | fraction | `enemies.gd:card_damage` | `damage_product` |
+| `hero_rate` | mul | fraction | `player_sim.gd:_attack` |  |
+| `hero_speed` | mul | fraction | `player_sim.gd:update_player` |  |
+| `magnet_radius` | add | tiles | `player_sim.gd:_magnet` |  |
+| `execute_dmg` | mul | fraction | `enemies.gd:card_damage` |  |
+| `dash_distance` | add | tiles | `player_sim.gd:update_player` |  |
+| `pierce` | add | targets | `projectiles.gd:update_shots` |  |
+| `coin_dmg` | add | fraction/coin | `card_mods.gd:coin_dmg_bonus` | 0.48 |
+| `tower_aura` | mul | fraction | `towers.gd:update_buildings` |  |
+| `castle_max_hp` | add | hp | `sim.gd:_apply_castle_cards` |  |
+| `castle_heal` | add | fraction | `sim.gd:_apply_castle_cards` |  |
+| `castle_armor` | add | fraction | `enemies.gd:update_enemies` |  |
+| `thorns` | add | damage | `enemies.gd:update_enemies` |  |
+| `castle_slow` | add | fraction | `enemies.gd:update_enemies` |  |
+| `clear_heal` | add | fraction | `waves.gd:update_waves` |  |
+| `wall_burn` | add | fraction/s | `enemies.gd:update_enemies` |  |
+| `castle_turret` | add | dps | `enemies.gd:update_enemies` |  |
+| `second_wind` | flag+add | fraction | `enemies.gd:update_enemies` |  |
+| `pad_cost` | mul | fraction | `pads.gd:cost_of` | `cost_floor` |
+| `upgrade_cost` | mul | fraction | `pads.gd:cost_of` | `cost_floor` |
+| `wave_gold` | add | coins | `waves.gd:wave_end_bonus` |  |
+| `tool_cost` | mul | fraction | `tools.gd:price_of` |  |
+| `loot` | mul | fraction | `waves.gd:_dress` | `loot_mult` |
+| `interest` | add | fraction | `waves.gd:wave_end_bonus` |  |
+| `interest_cap` | add | coins | `waves.gd:wave_end_bonus` |  |
+| `table_share` | add | fraction | `waves.gd:wave_end_bonus` |  |
+| `per_kill_gold` | add | coins | `enemies.gd:kill_enemy` |  |
+| `wolf_dmg` | mul | fraction | `enemies.gd:card_damage` | `wolf_increment` |
+| `wolf_boss_mult` | mul | multiplier | `enemies.gd:card_damage` |  |
+| `wolf_count` | add | wolves | `helpers.gd:sync_from_mods` |  |
+| `peon_capacity` | mul | fraction | `helpers.gd:capacity` |  |
+| `free_peon` | add | peons | `helpers.gd:sync_from_mods` |  |
+| `helper_count` | add | each | `helpers.gd:sync_from_mods` |  |
+| `flyer_dmg` | mul | fraction | `enemies.gd:card_damage` |  |
+| `armour_reduce` | add | points | `enemies.gd:apply_hit` |  |
+| `heal_mult` | mul | fraction | `enemies.gd:shaman_cast` |  |
+| `undead_dmg` | mul | fraction | `enemies.gd:card_damage` |  |
+| `burrow_reveal` | flag+add | fraction | `enemies.gd:update_enemies` |  |
+| `boss_dmg` | mul | fraction | `enemies.gd:card_damage` |  |
+| `all_dmg` | mul | fraction | `enemies.gd:card_damage` | `damage_product` |
+| `enemy_count` | mul | fraction | `waves.gd:count_mult` | `enemy_count_mult` |
+| `berserk` | add | fraction | `enemies.gd:card_damage` |  |
+| `last_stand` | add | fraction per % | `card_mods.gd:last_stand_bonus` | `last_stand_cap` |
+| `whirlwind` | add | fraction | `player_sim.gd:_attack` |  |
+
+`cap_kind` in the registry says how the cap is applied: `CAP_VALUE` clamps the field's own
+value at build time, `CAP_PRODUCT` shares one ceiling across the three damage fields,
+`CAP_DERIVED` puts the ceiling on the product of the value and a run quantity (coins,
+towers, missing health), and `CAP_FLOOR` is a floor on a price. `cap_increment` marks
+`wolf_increment` as a bonus rather than a multiplier.
 
 `card_mods.gd` is the single place that turns a deck, its levels and the current run state
 into one immutable `CardMods` object. Every consumer reads `mods`, never the card list. That
@@ -413,6 +439,7 @@ A perk kind that does not exist yet is a schema change; the eight heroes use ele
 | `share_start`, `share_max` | float | starting and maximum share of a wave |
 | `flying` | bool | skips solids and pads |
 | `armour` | int | flat reduction per hit |
+| `undead` | bool | takes the `undead_dmg` field (Grave Ward); three enemies are raised, not bred |
 | `target` | enum | `castle` or `tower` (Sapper) |
 | `behaviours` | Array[`Behaviour`] | `kind`, `value`, `interval`, `duration`, `radius`, `cap` |
 
@@ -449,6 +476,9 @@ tier 0 aura is two numbers, +25% speed and +15% damage, and `Mechanic` carries a
 | `slow_factor`, `slow_floor`, `slow_scales_with_level` | float/bool | Frost |
 | `reveal_burrow` | bool | Watchtower |
 | `max_levels` | int | 7, except Banner (2) |
+| `projectile_speed`, `muzzle_count`, `arc` | float/int | shot shape; `sfx` is the sound event, `hits_flyers` whether it can hit air |
+| `damage_mod`, `boss_mod`, `rate_mod`, `splash_mod`, `range_mod`, `per_tower_mod` | StringName | the card field this tower reads for that stat, empty when no card touches it |
+| `arrow_rain` | bool | the tower fires the volley that `arrow_rain_shots` adds to |
 | `level_scenes` | Array[String] | `res://scenes/units/towers/<id>_l<n>.tscn` |
 | `baked_meshes` | Array[String] | `res://assets/baked/tower_<id>_<n>.res` |
 
@@ -581,6 +611,7 @@ a diff. `Data.ids()` is sorted at load because dictionary order is not part of t
 | 1 | Initial: cards, heroes, enemies, bosses, towers, tools, threats, runs, pads | none |
 | 2 | `Balance` gains `offer_auto_pick_seconds`, `pad_tap_stop_radius`, `haptic_ms_tap`, `haptic_ms_heavy` | none, each has a default |
 | 2 (no bump) | New content category `audio`: one `AudioDef` in `data/audio/sfx_map.tres`, the event to sound map, the bus levels, the voice pool and the per-sound gap (T7.2). `Perf` gains `battery_saver_fps` (T7.3) | none: a new category and a new field with a default, and neither can invalidate a saved profile |
+| 2 (no bump) | `TowerDef` gains `range_mod`, `per_tower_mod`; `EnemyDef` gains `undead`; `Balance` gains the fourteen card timers `slow_duration`, `burn_duration`, `armour_strip_duration`, `execute_below`, `berserk_below`, `second_wind_below`, `coin_charge_seconds`, `tower_aura_radius`, `castle_turret_interval`, `castle_turret_radius`, `interest_cap_base`, `multi_shot_share`, `chain_every`, `dash_interval` (T8.1) | none: every new field has a default that keeps the existing files valid, and none of them is saved into a profile |
 | | *append new rows here* | |
 
 A saved profile records `schema_version`. A save from a newer version is refused with a
