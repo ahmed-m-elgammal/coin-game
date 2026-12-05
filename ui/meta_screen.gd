@@ -17,6 +17,8 @@ var mode: int = Mode.COLLECTION
 
 var _title: Label = null
 var _wallet: Label = null
+var _title_box: VBoxContainer = null
+var _header: HBoxContainer = null
 var _notice: Label = null
 var _list: VBoxContainer = null
 var _footer: VBoxContainer = null
@@ -29,6 +31,7 @@ const MARGIN := 12
 const PANEL_MAX_WIDTH := 760.0
 const ICON_PX := 40
 const ROW_GAP := 8
+const BTN_W := 88.0
 const TITLE_KEYS := ["meta.collection.title", "meta.upgrade.title", "meta.heroes.title", "quest.title"]
 
 
@@ -94,15 +97,20 @@ func _build() -> void:
 
 	var header := UiKit.hbox(12)
 	column.add_child(header)
+	_header = header
+	_title_box = UiKit.vbox(0)
+	_title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(_title_box)
 	_title = UiKit.key_label(TITLE_KEYS[0], UiKit.SIZE_HEAD, UiKit.GOLD)
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(_title)
-	_wallet = UiKit.label("", UiKit.SIZE_BODY, UiKit.GOLD)
+	_title.clip_text = true
+	_title.custom_minimum_size.x = 0.0
+	_title_box.add_child(_title)
+	_wallet = UiKit.label("", UiKit.SIZE_SMALL, UiKit.GOLD)
 	_wallet.name = "Wallet"
-	header.add_child(_wallet)
+	_title_box.add_child(_wallet)
 	var back := UiKit.button("meta.back", true, UiKit.SIZE_BODY)
 	back.name = "Back"
-	back.custom_minimum_size = Vector2(120.0, UiKit.TOUCH)
+	back.custom_minimum_size = Vector2(BTN_W, UiKit.TOUCH)
 	back.pressed.connect(_on_back)
 	header.add_child(back)
 
@@ -142,6 +150,7 @@ func refresh() -> void:
 		for child in box.get_children():
 			box.remove_child(child)
 			child.queue_free()
+	_place_wallet()
 	match mode:
 		Mode.COLLECTION:
 			_fill_collection(profile, reg)
@@ -151,6 +160,29 @@ func refresh() -> void:
 			_fill_heroes(profile, reg)
 		Mode.QUESTS:
 			_fill_quests(profile, reg)
+	for box in [_list, _footer]:
+		_wrap_labels(box)
+
+
+## No label may set a minimum width wider than the panel: they wrap instead.
+func _wrap_labels(node: Node) -> void:
+	for c in node.get_children():
+		if c is Label:
+			c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			c.custom_minimum_size.x = 0.0
+		_wrap_labels(c)
+
+
+## Wide screens keep the wallet beside the title; a narrow one stacks it under the title so
+## Back always has room.
+func _place_wallet() -> void:
+	var narrow := size.x < 520.0
+	var want: Node = _title_box if narrow else _header
+	if _wallet.get_parent() != want:
+		_wallet.get_parent().remove_child(_wallet)
+		want.add_child(_wallet)
+		if not narrow:
+			_header.move_child(_wallet, 1)
 
 
 func _notice_text(status: int) -> String:
@@ -187,7 +219,7 @@ func _fill_collection(profile: Profile, reg: DataRegistry) -> void:
 		if open:
 			var toggle := UiKit.button("meta.deck.remove" if in_deck else "meta.deck.add", not in_deck, UiKit.SIZE_SMALL)
 			toggle.name = "Toggle_%s" % id
-			toggle.custom_minimum_size = Vector2(110.0, UiKit.TOUCH)
+			toggle.custom_minimum_size = Vector2(BTN_W, UiKit.TOUCH)
 			toggle.pressed.connect(_on_toggle.bind(id))
 			row.add_child(toggle)
 		_list.add_child(row)
@@ -213,18 +245,16 @@ func _fill_upgrade(profile: Profile, reg: DataRegistry) -> void:
 			if not open:
 				continue
 			var rarity: int = def.rarity if def is CardDef else CardDef.Rarity.RARE
-			var row := _row(def.icon_path, def.name_key, id, profile, true, rarity)
 			var go := UiKit.button("meta.upgrade.go", true, UiKit.SIZE_SMALL)
 			go.name = "Level_%s" % id
-			go.custom_minimum_size = Vector2(110.0, UiKit.TOUCH)
+			go.custom_minimum_size = Vector2(BTN_W, UiKit.TOUCH)
 			var reasons := Leveling.check(profile, id, reg)
 			go.disabled = not reasons.is_empty()
 			go.pressed.connect(_on_level.bind(id))
 			var price := Leveling.cost(reg.balance, def, profile.level_of(id))
 			var note := UiKit.label(_upgrade_note(price, reasons), UiKit.SIZE_SMALL, UiKit.DIM if reasons.is_empty() else UiKit.BLOOD)
-			note.custom_minimum_size.x = 150.0
 			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			row.add_child(note)
+			var row := _row(def.icon_path, def.name_key, id, profile, true, rarity, note)
 			row.add_child(go)
 			_list.add_child(row)
 
@@ -245,7 +275,7 @@ func _fill_heroes(profile: Profile, reg: DataRegistry) -> void:
 			var picked: bool = id == chosen
 			var pick := UiKit.button("meta.hero.picked" if picked else "meta.hero.pick", not picked, UiKit.SIZE_SMALL)
 			pick.name = "Pick_%s" % id
-			pick.custom_minimum_size = Vector2(110.0, UiKit.TOUCH)
+			pick.custom_minimum_size = Vector2(BTN_W, UiKit.TOUCH)
 			pick.disabled = picked
 			pick.pressed.connect(_on_pick.bind(id))
 			row.add_child(pick)
@@ -274,7 +304,7 @@ func _fill_quests(profile: Profile, reg: DataRegistry) -> void:
 		row.add_child(text)
 		var claim := UiKit.button("quest.claimed" if claimed else "quest.claim", done and not claimed, UiKit.SIZE_SMALL)
 		claim.name = "Claim_%s" % id
-		claim.custom_minimum_size = Vector2(120.0, UiKit.TOUCH)
+		claim.custom_minimum_size = Vector2(BTN_W, UiKit.TOUCH)
 		claim.disabled = claimed or not done
 		claim.pressed.connect(_on_claim.bind(id))
 		row.add_child(claim)
@@ -284,7 +314,7 @@ func _fill_quests(profile: Profile, reg: DataRegistry) -> void:
 
 ## One row: the icon, the name with its level and copies, or the reason it is locked. The caller
 ## adds the row's button.
-func _row(icon_path: String, name_key: String, id: StringName, profile: Profile, open: bool, rarity: int) -> HBoxContainer:
+func _row(icon_path: String, name_key: String, id: StringName, profile: Profile, open: bool, rarity: int, note: Label = null) -> HBoxContainer:
 	var row := UiKit.hbox(10)
 	row.name = "Row_%s" % id
 	var mark: Control
@@ -296,7 +326,8 @@ func _row(icon_path: String, name_key: String, id: StringName, profile: Profile,
 	var text := UiKit.vbox(2)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var name_label := UiKit.label(Loc.key(name_key), UiKit.SIZE_BODY, UiKit.PAPER if open else UiKit.DIM)
-	name_label.clip_text = true
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_label.custom_minimum_size.x = 0.0
 	text.add_child(name_label)
 	if open:
 		text.add_child(UiKit.label(Loc.plural("meta.level", profile.copies_of(id), {"level": profile.level_of(id), "copies": Loc.num(profile.copies_of(id))}), UiKit.SIZE_SMALL, UiKit.GOLD))
@@ -305,6 +336,8 @@ func _row(icon_path: String, name_key: String, id: StringName, profile: Profile,
 		var def: Resource = Leveling.def_of(reg, id)
 		var tier: int = Loadout.tier_to_clear(def.unlock_tier) if def != null else 0
 		text.add_child(UiKit.key_label("meta.locked", UiKit.SIZE_SMALL, UiKit.DIM, {"n": tier}))
+	if note != null:
+		text.add_child(note)
 	row.add_child(text)
 	if not open:
 		row.modulate = Color(1.0, 1.0, 1.0, 0.6)
