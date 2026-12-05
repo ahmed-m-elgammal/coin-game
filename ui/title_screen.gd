@@ -134,6 +134,7 @@ func _build() -> void:
 	_difficulty.name = "Difficulty"
 	_difficulty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_difficulty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_difficulty.z_index = 1
 	add_child(_difficulty)
 
 	resized.connect(_layout)
@@ -196,7 +197,7 @@ func _layout() -> void:
 	var logo_y := 4.0 if wide else crest_size.y + gap
 	_set_box(_logo, Vector2((w - logo_w) * 0.5, logo_y), Vector2(logo_w, logo_h))
 	# the tier label sits right above Play, so it reads as Play's label and not as a caption
-	_set_box(_difficulty, Vector2(_play.position.x + (play_size.x - DIFFICULTY_W) * 0.5, _play.position.y - DIFFICULTY_H - 8.0), Vector2(DIFFICULTY_W, DIFFICULTY_H))
+	_set_box(_difficulty, Vector2(_play.position.x + (play_size.x - DIFFICULTY_W) * 0.5, _play.position.y - DIFFICULTY_H - 22.0), Vector2(DIFFICULTY_W, DIFFICULTY_H))
 	# the prompt, over the board's lower middle
 	var prompt_w := play_size.x
 	_set_box(_prompt, Vector2(w * 0.5 - prompt_w * 0.5, _play.position.y - 30.0), Vector2(prompt_w, 26.0))
