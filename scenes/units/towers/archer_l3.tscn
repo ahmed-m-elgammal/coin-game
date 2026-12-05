@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/kenney/td/tower-round-bottom-b.glb" id="1_ima25"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/td/tower-round-middle-a.glb" id="2_ee84e"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/td/tower-round-top-b.glb" id="3_i0m7w"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/td/weapon-ballista.glb" id="4_hnyky"]
+
+[node name="archer_l3" type="Node3D" unique_id=508018756]
+
+[node name="Art" type="Node3D" parent="." unique_id=83394285]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, 0, 0, 0)
+
+[node name="tower-round-bottom-b2" type="Node3D" parent="Art" unique_id=1714309507 instance=ExtResource("1_ima25")]
+
+[node name="tower-round-middle-a2" type="Node3D" parent="Art" unique_id=250732447 instance=ExtResource("2_ee84e")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+
+[node name="tower-round-top-b2" type="Node3D" parent="Art" unique_id=468934241 instance=ExtResource("3_i0m7w")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+
+[node name="weapon-ballista2" type="Node3D" parent="Art" unique_id=1169894908 instance=ExtResource("4_hnyky")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 0, 1.38, 0)

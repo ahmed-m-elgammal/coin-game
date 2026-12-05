@@ -7,6 +7,6 @@ script = ExtResource("1")
 id = &"skeletonWarlord"
 schema_version = 1
 name_key = "boss.skeleton_warlord.name"
-scene_path = "res://assets/models/bosses/boss_skeleton_warlord.glb"
+scene_path = "res://assets/models/bosses/boss_skeleton_warlord.tscn"
 tier = 0
 hp_mult = 1.0

@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://render/units.gd" id="1_2f4ol"]
+[ext_resource type="PackedScene" path="res://assets/models/quaternius/animals/wolf.glb" id="2_vd1at"]
+
+[node name="helper_wolf" type="Node3D" unique_id=1133713828 node_paths=PackedStringArray("model", "animation_player")]
+script = ExtResource("1_2f4ol")
+unit_id = &"wolf"
+model = NodePath("Model")
+animation_player = NodePath("AnimationPlayer")
+
+[node name="Model" type="Node3D" parent="." unique_id=767163827 instance=ExtResource("2_vd1at")]
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1310234127]

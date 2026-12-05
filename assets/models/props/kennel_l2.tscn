@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/kenney/town/wall-wood.glb" id="1_cahju"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/town/wall-wood-door.glb" id="2_1ha4u"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/town/roof-point.glb" id="3_gn2tq"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/town/fence.glb" id="4_osnmf"]
+
+[node name="kennel_l2" type="Node3D" unique_id=887027977]
+
+[node name="Art" type="Node3D" parent="." unique_id=1392267926]
+
+[node name="wall-wood2" type="Node3D" parent="Art" unique_id=314613194 instance=ExtResource("1_cahju")]
+transform = Transform3D(0.62, 0, 0, 0, 0.62, 0, 0, 0, 0.62, 0, 0, 0)
+
+[node name="wall-wood-door2" type="Node3D" parent="Art" unique_id=1649054235 instance=ExtResource("2_1ha4u")]
+transform = Transform3D(0.62, 0, 0, 0, 0.62, 0, 0, 0, 0.62, 0, 0, 0.55)
+
+[node name="roof-point2" type="Node3D" parent="Art" unique_id=1599843380 instance=ExtResource("3_gn2tq")]
+transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, 0, 0.55, 0)
+
+[node name="fence2" type="Node3D" parent="Art" unique_id=1216852191 instance=ExtResource("4_osnmf")]
+transform = Transform3D(-3.059797e-08, 0, 0.7, 0, 0.7, 0, -0.7, 0, -3.059797e-08, 0.75, 0, 0)

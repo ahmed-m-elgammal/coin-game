@@ -13,6 +13,12 @@ extends RefCounted
 ## each part's albedo into a vertex colour and the merged mesh gets one material that reads
 ## it. That is what takes a level 7 tower from eight draw calls to one (docs/PERF.md 6.1).
 ##
+## Textured parts keep their texture. A Kenney piece carries one material with the pack's
+## `colormap.png` and its UVs point into it, so those parts merge into one surface that keeps
+## that material (made matte, which is how the prototype draws them) and the surface count is
+## still the number of draw calls. Untextured parts fold into one vertex coloured surface as
+## before. A tower assembled from one pack is one surface either way.
+##
 ## What is deliberately not merged: nodes named `flag` or `crystal`. The prototype keeps
 ## those separate because they animate. Nothing in E5 animates a tower yet, so they are
 ## merged; a level that needs a moving part should return it beside the mesh instead.
@@ -23,6 +29,10 @@ extends RefCounted
 static var _material: StandardMaterial3D = null
 ## Baked meshes by key, so a level is merged once per process even when its `.res` is absent.
 static var _cache: Dictionary = {}
+## One matte copy of each textured source material, by material key. The kits ship metallic
+## materials; the prototype draws them matte, and duplicating keeps the imported resource
+## untouched for anything else that loads it.
+static var _surface_materials: Dictionary = {}
 
 
 ## The shared baked material: flat, rough, vertex coloured, no specular.
@@ -51,52 +61,135 @@ static func bake(root: Node3D, key: String) -> ArrayMesh:
 ## meshes; `mesh_signature` is what the test compares.
 static func bake_uncached(root: Node3D) -> ArrayMesh:
 	var parts := _mesh_parts(root)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var vertex_count := 0
-	var any := false
+	# One SurfaceTool per material identity, in first-seen order, so the merge is deterministic.
+	var groups: Dictionary = {}
+	var order: Array = []
 	for part in parts:
 		var mi: MeshInstance3D = part["node"]
 		var xf: Transform3D = part["transform"]
 		var mesh: Mesh = mi.mesh
 		if mesh == null:
 			continue
-		var colour: Color = _part_colour(mi)
 		for s in range(mesh.get_surface_count()):
-			var arrays := mesh.surface_get_arrays(s)
-			if arrays.is_empty():
-				continue
-			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-			if verts.is_empty():
-				continue
-			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-			var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-			var base := vertex_count
-			for i in range(verts.size()):
-				st.set_color(colour)
-				if normals.size() == verts.size():
-					st.set_normal((xf.basis * normals[i]).normalized())
-				if uvs.size() == verts.size():
-					st.set_uv(uvs[i])
-				st.add_vertex(xf * verts[i])
-			vertex_count += verts.size()
-			if indices.is_empty():
-				# a primitive without an index buffer: the vertices are already triangles
-				for i in range(0, verts.size(), 3):
-					st.add_index(base + i)
-					st.add_index(base + i + 1)
-					st.add_index(base + i + 2)
-			else:
-				for idx in indices:
-					st.add_index(base + idx)
-			any = true
-	st.set_material(merged_material())
-	var out := st.commit()
-	if out == null or not any:
+			var material := _surface_material(mi, s)
+			var key := _material_key(material)
+			var group: Dictionary = groups.get(key, {})
+			if group.is_empty():
+				var tinted: bool = not _is_textured(material)
+				group = {
+					"material": merged_material() if tinted else _matte(material),
+					"st": SurfaceTool.new(),
+					"count": 0,
+					"tinted": tinted,
+				}
+				(group["st"] as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+				groups[key] = group
+				order.append(key)
+			_append_surface(group, mi, s, xf)
+	var out := ArrayMesh.new()
+	for key in order:
+		var group: Dictionary = groups[key]
+		var st: SurfaceTool = group["st"]
+		var arrays := st.commit_to_arrays()
+		if arrays.is_empty():
+			continue
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(out.get_surface_count() - 1, group["material"])
+	if out.get_surface_count() == 0:
 		push_error("MergeStatic: %s has no mesh to merge" % root.name)
-		return ArrayMesh.new()
 	return out
+
+
+## Adds one surface of one part to its material's group. Vertices are transformed into the
+## root's space; a tinted group also carries the part's albedo as a vertex colour.
+static func _append_surface(group: Dictionary, mi: MeshInstance3D, s: int, xf: Transform3D) -> void:
+	var st: SurfaceTool = group["st"]
+	var arrays := mi.mesh.surface_get_arrays(s)
+	if arrays.is_empty():
+		return
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	if verts.is_empty():
+		return
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var base: int = int(group["count"])
+	# the colour belongs to the surface, not the node: one mesh can carry a bark material and
+	# a leaf material, and a flat merge has to keep them apart
+	var colour: Color = _colour_of(_surface_material(mi, s))
+	var tinted: bool = bool(group["tinted"])
+	for i in range(verts.size()):
+		if tinted:
+			st.set_color(colour)
+		if normals.size() == verts.size():
+			st.set_normal((xf.basis * normals[i]).normalized())
+		if uvs.size() == verts.size():
+			st.set_uv(uvs[i])
+		st.add_vertex(xf * verts[i])
+	group["count"] = base + verts.size()
+	if indices.is_empty():
+		# a primitive without an index buffer: the vertices are already triangles
+		for i in range(0, verts.size(), 3):
+			st.add_index(base + i)
+			st.add_index(base + i + 1)
+			st.add_index(base + i + 2)
+	else:
+		for idx in indices:
+			st.add_index(base + idx)
+
+
+## The material a part's surface is drawn with: a surface override first, then the node's
+## override, then the mesh's own material.
+static func _surface_material(mi: MeshInstance3D, s: int) -> Material:
+	var over := mi.get_surface_override_material(s)
+	if over != null:
+		return over
+	if mi.material_override != null:
+		return mi.material_override
+	if mi.mesh != null:
+		return mi.mesh.surface_get_material(s)
+	return null
+
+
+## True when a material draws a texture. Those surfaces keep their UVs and their material;
+## everything else is folded into one vertex coloured surface.
+static func _is_textured(material: Material) -> bool:
+	var std := material as StandardMaterial3D
+	return std != null and std.albedo_texture != null
+
+
+## What two parts have to share to be drawn as one surface.
+static func _material_key(material: Material) -> String:
+	if not _is_textured(material):
+		return "flat"
+	var std := material as StandardMaterial3D
+	return "tex:%s|%s|%d" % [std.albedo_texture.resource_path, std.albedo_color.to_html(), std.transparency]
+
+
+## The matte copy of a textured material, shared by every surface that uses it.
+static func _matte(material: Material) -> Material:
+	var key := _material_key(material)
+	var hit: Material = _surface_materials.get(key)
+	if hit != null:
+		return hit
+	var std := material as StandardMaterial3D
+	if std == null:
+		return material
+	var copy := std.duplicate() as StandardMaterial3D
+	copy.metallic = 0.0
+	copy.roughness = maxf(0.75, copy.roughness)
+	copy.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	_surface_materials[key] = copy
+	return copy
+
+
+## Dress a MeshInstance3D with a baked mesh: the bake already carries a material per surface,
+## so nothing is overridden. Call sites use this instead of setting `material_override`, which
+## would throw the pack's texture away.
+static func dress(mi: MeshInstance3D) -> MeshInstance3D:
+	if mi != null and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+		mi.material_override = null
+	return mi
 
 
 ## One surface per material is what the bake promises. The test asserts this is 1 for a
@@ -132,6 +225,7 @@ static func mesh_signature(mesh: ArrayMesh) -> String:
 ## Drops every cached mesh. Tests call this to prove a bake really ran.
 static func clear_cache() -> void:
 	_cache.clear()
+	_surface_materials.clear()
 
 
 ## Every MeshInstance3D under root (and root itself), in tree order, with its transform
@@ -163,13 +257,9 @@ static func _relative_transform(node: Node3D, root: Node3D) -> Transform3D:
 	return xf
 
 
-## The albedo a part contributes to the merged vertex colour: the override first, then the
-## surface material, then white. Non-StandardMaterial3D materials (a shader) contribute
-## white, which is the honest answer rather than a guess.
-static func _part_colour(mi: MeshInstance3D) -> Color:
-	var mat: Material = mi.material_override
-	if mat == null and mi.mesh != null and mi.mesh.get_surface_count() > 0:
-		mat = mi.get_active_material(0)
+## The albedo a surface contributes to the merged vertex colour. Non-StandardMaterial3D
+## materials (a shader) contribute white, which is the honest answer rather than a guess.
+static func _colour_of(mat: Material) -> Color:
 	var std := mat as StandardMaterial3D
 	if std == null:
 		return Color.WHITE

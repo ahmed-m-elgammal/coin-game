@@ -112,6 +112,9 @@ func sync(enemies: Array, camera: Camera3D, t: float) -> void:
 			view["moving"] = false
 		view["last_x"] = e.x
 		view["last_y"] = e.y
+		# a real character swaps between its walk loop and its idle loop
+		if node.has_method("set_moving"):
+			node.set_moving(bool(view["moving"]))
 		# the bob: the stand-in's animation. A real view has its own AnimationPlayer and the
 		# pool leaves its pose alone.
 		var body: Node3D = view["body"]

@@ -1,0 +1,80 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/kenney/castle/tower-square-base.glb" id="1_8adxy"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/castle/tower-square-top.glb" id="2_ah07v"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/castle/wall-narrow-wood.glb" id="3_nay44"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/castle/tower-base.glb" id="4_uqdyv"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/castle/tower-top.glb" id="5_myo5g"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/castle/flag.glb" id="6_vhfob"]
+
+[node name="castle_l1" type="Node3D" unique_id=1580976513]
+
+[node name="Art" type="Node3D" parent="." unique_id=536923468]
+transform = Transform3D(0.72, 0, 0, 0, 0.72, 0, 0, 0, 0.72, 0, 0, 0)
+
+[node name="Keep" type="Node3D" parent="Art" unique_id=1520092046]
+transform = Transform3D(1.3, 0, 0, 0, 1.3, 0, 0, 0, 1.3, 0, 0, 0)
+
+[node name="tower-square-base2" type="Node3D" parent="Art/Keep" unique_id=675695174 instance=ExtResource("1_8adxy")]
+
+[node name="tower-square-top2" type="Node3D" parent="Art/Keep" unique_id=668768280 instance=ExtResource("2_ah07v")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.01, 0)
+
+[node name="wall-narrow-wood2" type="Node3D" parent="Art" unique_id=1311215114 instance=ExtResource("3_nay44")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -0.5, 0, 1.5)
+
+[node name="@Node3D@12" type="Node3D" parent="Art" unique_id=6223641 instance=ExtResource("3_nay44")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0.5, 0, 1.5)
+
+[node name="@Node3D@13" type="Node3D" parent="Art" unique_id=1549639560 instance=ExtResource("3_nay44")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 1.5, 0, 0.5)
+
+[node name="@Node3D@14" type="Node3D" parent="Art" unique_id=97348527 instance=ExtResource("3_nay44")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 1.5, 0, -0.5)
+
+[node name="@Node3D@15" type="Node3D" parent="Art" unique_id=435747900 instance=ExtResource("3_nay44")]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, 0.5, 0, -1.5)
+
+[node name="@Node3D@16" type="Node3D" parent="Art" unique_id=2048399075 instance=ExtResource("3_nay44")]
+transform = Transform3D(1.1924881e-08, 0, -1, 0, 1, 0, 1, 0, 1.1924881e-08, -0.5, 0, -1.5)
+
+[node name="@Node3D@17" type="Node3D" parent="Art" unique_id=1680990907 instance=ExtResource("3_nay44")]
+transform = Transform3D(1, 0, 1.7484555e-07, 0, 1, 0, -1.7484555e-07, 0, 1, -1.5, 0, -0.5)
+
+[node name="@Node3D@18" type="Node3D" parent="Art" unique_id=977403497 instance=ExtResource("3_nay44")]
+transform = Transform3D(1, 0, 1.7484555e-07, 0, 1, 0, -1.7484555e-07, 0, 1, -1.5, 0, 0.5)
+
+[node name="Turret" type="Node3D" parent="Art" unique_id=1677428932]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, -1.5, 0, -1.5)
+
+[node name="tower-base2" type="Node3D" parent="Art/Turret" unique_id=280094485 instance=ExtResource("4_uqdyv")]
+
+[node name="tower-top2" type="Node3D" parent="Art/Turret" unique_id=1372913948 instance=ExtResource("5_myo5g")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.31, 0)
+
+[node name="@Node3D@19" type="Node3D" parent="Art" unique_id=681161867]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, 1.5, 0, -1.5)
+
+[node name="tower-base2" type="Node3D" parent="Art/@Node3D@19" unique_id=813938226 instance=ExtResource("4_uqdyv")]
+
+[node name="tower-top2" type="Node3D" parent="Art/@Node3D@19" unique_id=519672884 instance=ExtResource("5_myo5g")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.31, 0)
+
+[node name="@Node3D@20" type="Node3D" parent="Art" unique_id=1612693397]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, 1.5, 0, 1.5)
+
+[node name="tower-base2" type="Node3D" parent="Art/@Node3D@20" unique_id=1386018837 instance=ExtResource("4_uqdyv")]
+
+[node name="tower-top2" type="Node3D" parent="Art/@Node3D@20" unique_id=1437581748 instance=ExtResource("5_myo5g")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.31, 0)
+
+[node name="@Node3D@21" type="Node3D" parent="Art" unique_id=2009861782]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, -1.5, 0, 1.5)
+
+[node name="tower-base2" type="Node3D" parent="Art/@Node3D@21" unique_id=631995727 instance=ExtResource("4_uqdyv")]
+
+[node name="tower-top2" type="Node3D" parent="Art/@Node3D@21" unique_id=286569565 instance=ExtResource("5_myo5g")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.31, 0)
+
+[node name="flag2" type="Node3D" parent="Art" unique_id=529286925 instance=ExtResource("6_vhfob")]
+transform = Transform3D(-3.934025e-08, 0, 0.9, 0, 0.9, 0, -0.9, 0, -3.934025e-08, 0, 1.553, 0)

@@ -2,32 +2,23 @@ class_name StandIns
 extends RefCounted
 ## The one place the game asks for a model. Every call site in `render/` goes through here.
 ##
-## The art is not in the repository yet: `docs/ASSETS.md` lists 55 models and none of them
-## exist (PLACEHOLDERS.md). E5 cannot wait for the art drop, so this factory answers with a
-## primitive stand-in built to the data's own positions and scales, in the prototype's
-## palette and proportions, so the framing, the read of the board and the draw call counts
-## are the real ones. It is not art and it is not final.
+## The art is in the repository now: the CC0 kits' pieces are assembled into the scenes in
+## `scenes/units/` and `assets/models/` by `tools/author_art.gd`, and the data files name the
+## scene each unit and tower uses (`EnemyDef.scene_path`, `TowerDef.level_scenes`,
+## `BossDef.scene_path`). This factory loads those scenes, and it is also the place where a
+## kit piece becomes the mesh the renderer wants: a tower is baked to one mesh per level, a
+## scenery species is one mesh for a `MultiMesh`, a projectile is one mesh shared by every
+## shot of its type.
 ##
-## The swap, exactly:
-##
-## 1. Every function below asks the data first. `EnemyDef.scene_path`,
-##    `TowerDef.level_scenes`, `TowerDef.baked_meshes` and `docs/ASSETS.md` already name the
-##    real path for every model. If the file exists, it is loaded and the stand-in is not
-##    built. So dropping the art at its manifest path is enough for enemies and towers: no
-##    code change, no call site touched.
-## 2. What has no path in the data yet (props, pads, castle, hut, kennel, helpers, coins,
-##    tables, projectiles, ground) is a stand-in keyed by a species or a kind. The art drop
-##    adds one `load()` per function here and deletes the primitive builder under it. That is
-##    the whole diff, and it is this file.
-##
-## Colours are stand-in colours, not game numbers: they live here because art does, and they
-## are replaced with the art, not tuned. Enemy tint comes from a hash of the kind id so no
-## script branches on a content id (agents.md 1.2).
+## A primitive is still built when a scene or a model is missing, because a missing file has
+## to be a visible stand-in rather than a crash. That fallback is not the art path: every
+## path below tries the real model first, and `docs/ASSETS.md` section 3.2 carries the
+## licence and the source for each pack the models come from.
 
 # --- the palette ---------------------------------------------------------------------
 # The four ground colours are the ones already in scenes/main.tscn (the prototype's forest
-# floor, meadow, dirt and clearing). The rest are flat-shaded kit colours: stone, wood,
-# thatch, cloth, gold, bone and skin, picked so the board reads at a glance.
+# floor, meadow, dirt and clearing). The rest are the stand-in colours, kept for the
+# fallback primitives only: the real models carry their own materials.
 const FOREST := Color(0.266667, 0.498039, 0.219608)
 const MEADOW := Color(0.360784, 0.619608, 0.294118)
 const DIRT := Color(0.560784, 0.478431, 0.309804)
@@ -58,13 +49,41 @@ const PAD_COLOURS := {
 	&"kennel": Color(0.820, 0.610, 0.400),
 	&"peon": Color(0.600, 0.760, 0.560),
 }
-## The colour a plot with no matching kind falls back to. A kind that is not in the table is
-## a PadEntry enum the renderer has not learned yet, not a crash.
+## The colour a plot with no matching kind falls back to.
 const PAD_DEFAULT := Color(0.700, 0.700, 0.700)
+
+# --- the kits ------------------------------------------------------------------------
+const NATURE := "res://assets/models/kenney/nature/"
+const TD := "res://assets/models/kenney/td/"
+const PROPS := "res://assets/models/props/"
+const SKELETON := "res://assets/models/kaykit/skeletons/"
+
+## The Nature Kit ships in turquoise pastels; the prototype remaps those material names to the
+## game's palette (port plan 2.5), and the remap is art, so it lives here. A material name
+## that is not in the table keeps the colour the kit gave it.
+const NATURE_COLOURS := {
+	"grass": Color(0.353, 0.659, 0.263),
+	"leafsGreen": Color(0.298, 0.620, 0.247),
+	"leafsDark": Color(0.184, 0.478, 0.212),
+	"stone": Color(0.639, 0.639, 0.678),
+	"dirt": Color(0.561, 0.463, 0.322),
+	"woodBark": Color(0.478, 0.322, 0.196),
+	"woodBarkDark": Color(0.369, 0.243, 0.149),
+	"woodInner": Color(0.851, 0.725, 0.549),
+}
+
+## What an armed enemy holds, by kind id: the weapon scene and the hand bone it sits in. The
+## KayKit rigs have `handslot` bones for exactly this.
+const ENEMY_WEAPONS := {
+	&"warrior": [["Skeleton_Blade.gltf", "handslot.r"], ["Skeleton_Shield_Small_A.gltf", "handslot.l"]],
+	&"boss": [["Skeleton_Blade.gltf", "handslot.r"], ["Skeleton_Shield_Small_A.gltf", "handslot.l"]],
+	&"minion": [["Skeleton_Axe.gltf", "handslot.r"]],
+	&"mage": [["Skeleton_Staff.gltf", "handslot.r"]],
+}
 
 ## One StandardMaterial3D per colour, so a pad ring of 26 plots does not build 26 materials.
 static var _materials: Dictionary = {}
-## Merged stand-in meshes, by key: species, tower level, enemy kind, prop model.
+## Merged meshes, by key: species, tower level, enemy kind, prop model.
 static var _meshes: Dictionary = {}
 
 
@@ -72,18 +91,21 @@ static var _meshes: Dictionary = {}
 # Enemies
 # =====================================================================================
 
-## One enemy view, from the data's own scene when it exists, else a stand-in.
-## The pool owns the node after this returns it; nothing here reads the simulation.
+## One enemy view, from the data's own scene. The scene is a UnitView: the model, its clips
+## and its weapons. The pool owns the node after this returns it.
 static func enemy(def: EnemyDef) -> Node3D:
-	var root := Node3D.new()
-	root.name = "Enemy"
 	if def != null and def.scene_path != "" and ResourceLoader.exists(def.scene_path):
 		var packed := load(def.scene_path) as PackedScene
 		if packed != null:
 			var art := packed.instantiate() as Node3D
 			if art != null:
 				art.name = "Enemy"
+				# the character's nine or ten mesh parts are one mesh per material after this,
+				# which is the draw call number docs/PERF.md 6.1 is about
+				MergeSkinned.apply(art, "enemy:%s" % def.id, weapons_for(def.id))
 				return art
+	var root := Node3D.new()
+	root.name = "Enemy"
 	var body := MeshInstance3D.new()
 	body.name = "Body"
 	body.mesh = enemy_mesh(def)
@@ -93,12 +115,17 @@ static func enemy(def: EnemyDef) -> Node3D:
 	return root
 
 
-## The merged body mesh for a kind: one surface, so one enemy is two draw calls (colour and
-## shadow), which is the merged-character number in docs/PERF.md 6.1.
-##
-## The shape reads the data, not the id: radius sets the width, `flying` flattens it and adds
-## wings, `casts_heal` adds a staff, and the tint is a hash of the kind so two kinds are two
-## colours without a branch on either.
+## The weapons a kind carries, as [scene path, bone] pairs. A kind with none is unarmed.
+static func weapons_for(kind: StringName) -> Array:
+	var rows: Array = ENEMY_WEAPONS.get(kind, [])
+	var out: Array = []
+	for row in rows:
+		out.append([SKELETON + str(row[0]), str(row[1])])
+	return out
+
+
+## The stand-in body for a kind, used only when the data's scene is missing. One surface, so
+## one enemy is two draw calls, which is the merged-character number in docs/PERF.md 6.1.
 static func enemy_mesh(def: EnemyDef) -> ArrayMesh:
 	var kind: StringName = def.id if def != null else &""
 	var key := "enemy:%s" % kind
@@ -109,43 +136,21 @@ static func enemy_mesh(def: EnemyDef) -> ArrayMesh:
 	var tint := _tint(kind, 0.42, 0.72)
 	var root := Node3D.new()
 	root.name = "EnemyStandIn"
-	# body: a capsule of the data's radius, about three radii tall
 	var body := CapsuleMesh.new()
 	body.radius = r
 	body.height = maxf(r * 3.0, 0.2)
 	_part(root, body, tint, Vector3(0.0, r * 1.5, 0.0))
-	# head: a little smaller, a shade lighter
 	var head := SphereMesh.new()
 	head.radius = r * 0.62
 	head.height = r * 1.24
 	head.radial_segments = 8
 	head.rings = 4
 	_part(root, head, tint.lightened(0.18), Vector3(0.0, r * 3.1, 0.0))
-	# arms: two thin boxes, so a silhouette reads as a walker from the camera's angle
-	var arm := BoxMesh.new()
-	arm.size = Vector3(r * 0.35, r * 1.3, r * 0.35)
-	_part(root, arm, tint.darkened(0.12), Vector3(r * 0.95, r * 1.7, 0.0), 0.0, Vector3.ONE)
-	_part(root, arm, tint.darkened(0.12), Vector3(-r * 0.95, r * 1.7, 0.0), 0.0, Vector3.ONE)
 	if def != null and def.flying:
-		# wings: two flat boxes, wide and thin, so a flyer is legible from above
 		var wing := BoxMesh.new()
 		wing.size = Vector3(r * 1.8, r * 0.12, r * 1.1)
 		_part(root, wing, tint.lightened(0.30), Vector3(r * 1.3, r * 2.6, 0.0))
 		_part(root, wing, tint.lightened(0.30), Vector3(-r * 1.3, r * 2.6, 0.0))
-	if def != null and def.casts_heal:
-		# staff: a thin pole and a bright tip, the mage's read
-		var pole := CylinderMesh.new()
-		pole.top_radius = r * 0.08
-		pole.bottom_radius = r * 0.08
-		pole.height = r * 3.4
-		pole.radial_segments = 6
-		_part(root, pole, WOOD_DARK, Vector3(r * 1.35, r * 1.7, 0.0))
-		var tip := SphereMesh.new()
-		tip.radius = r * 0.28
-		tip.height = r * 0.56
-		tip.radial_segments = 6
-		tip.rings = 3
-		_part(root, tip, GOLD, Vector3(r * 1.35, r * 3.4, 0.0))
 	var mesh := MergeStatic.bake_uncached(root)
 	root.free()
 	_meshes[key] = mesh
@@ -157,45 +162,42 @@ static func enemy_mesh(def: EnemyDef) -> ArrayMesh:
 # =====================================================================================
 
 ## A tower at a level: the baked mesh as one MeshInstance3D, so one tower is one draw call
-## plus its shadow pass. The level's mesh comes from the data's baked path, else from the
-## data's level scene, else from the stand-in source scene, merged and cached.
+## plus its shadow pass.
 static func tower(tower_id: StringName, def: TowerDef, level: int) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.name = "Tower"
 	node.mesh = tower_mesh(tower_id, def, level)
-	node.material_override = MergeStatic.merged_material()
+	MergeStatic.dress(node)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	return node
 
 
+## The mesh for a level: the author-time bake when `tools/merge_static.gd` has written it,
+## else the level scene merged and cached, else the primitive fallback.
 static func tower_mesh(tower_id: StringName, def: TowerDef, level: int) -> ArrayMesh:
 	var lv: int = maxi(1, level)
 	if def != null:
-		# 1. the author-time bake, if the art pipeline has produced it
 		if lv - 1 < def.baked_meshes.size():
 			var baked_path: String = def.baked_meshes[lv - 1]
 			if baked_path != "" and ResourceLoader.exists(baked_path):
 				var loaded := load(baked_path) as ArrayMesh
 				if loaded != null:
 					return loaded
-		# 2. the real level scene, if the art has landed
 		if lv - 1 < def.level_scenes.size():
 			var scene_path: String = def.level_scenes[lv - 1]
 			if scene_path != "" and ResourceLoader.exists(scene_path):
+				var key := "tower:%s:%d" % [tower_id, lv]
+				var hit: ArrayMesh = _meshes.get(key)
+				if hit != null:
+					return hit
 				var packed := load(scene_path) as PackedScene
 				if packed != null:
 					var inst := packed.instantiate() as Node3D
 					if inst != null:
-						var key := "tower:%s:%d" % [tower_id, lv]
-						var hit: ArrayMesh = _meshes.get(key)
-						if hit != null:
-							inst.free()
-							return hit
 						var mesh := MergeStatic.bake(inst, key)
-						_meshes[key] = mesh
 						inst.free()
+						_meshes[key] = mesh
 						return mesh
-	# 3. the stand-in, merged and cached per tower and level
 	var key := "tower:%s:%d" % [tower_id, lv]
 	var hit: ArrayMesh = _meshes.get(key)
 	if hit != null:
@@ -207,12 +209,8 @@ static func tower_mesh(tower_id: StringName, def: TowerDef, level: int) -> Array
 	return mesh
 
 
-## The source scene the bake walks: an assembled tower with one MeshInstance3D per part, each
-## with its own colour. This is what the art drop replaces with the real
-## `scenes/units/towers/<id>_l<n>.tscn`; the bake tool does not care which it is given.
-##
-## The ladder reads at a glance, like ASSETS.md section 8 asks: the shaft grows, then a ring,
-## then a mast, a banner, barrels, a taller shaft, and a crystal at level 7.
+## The primitive tower, used only when a level scene is missing. The bake tool and the
+## fallback path share it, so a missing file still shows a tower of the right height.
 static func tower_source(tower_id: StringName, def: TowerDef, level: int) -> Node3D:
 	var root := Node3D.new()
 	root.name = "TowerSource"
@@ -220,41 +218,28 @@ static func tower_source(tower_id: StringName, def: TowerDef, level: int) -> Nod
 	var max_levels: int = def.max_levels if def != null and def.max_levels > 0 else 7
 	lv = mini(lv, max_levels)
 	var grow: float = 1.0 + 0.06 * float(lv - 1)
-	# base and plinth: stone, square, the footprint the pad reserved
 	var base := BoxMesh.new()
 	base.size = Vector3(1.0, 0.32, 1.0)
 	_part(root, base, STONE_DARK, Vector3(0.0, 0.16, 0.0))
 	var plinth := BoxMesh.new()
 	plinth.size = Vector3(0.82, 0.22, 0.82)
 	_part(root, plinth, STONE, Vector3(0.0, 0.43, 0.0))
-	# shaft: wooden, taller every level
 	var shaft := CylinderMesh.new()
 	shaft.top_radius = 0.26
 	shaft.bottom_radius = 0.30
 	shaft.height = 0.9 * grow
 	shaft.radial_segments = 8
 	_part(root, shaft, WOOD, Vector3(0.0, 0.54 + 0.45 * grow, 0.0))
-	# platform: the deck the crew stands on
 	var deck_y: float = 0.54 + 0.9 * grow
 	var deck := BoxMesh.new()
 	deck.size = Vector3(0.96, 0.13, 0.96)
 	_part(root, deck, WOOD_DARK, Vector3(0.0, deck_y, 0.0))
-	# crenellations: four corner posts
 	var post := BoxMesh.new()
 	post.size = Vector3(0.15, 0.17, 0.15)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			_part(root, post, STONE_LIGHT, Vector3(0.40 * sx, deck_y + 0.15, 0.40 * sz))
-	if lv >= 2:
-		# a stone band around the shaft
-		var band := CylinderMesh.new()
-		band.top_radius = 0.40
-		band.bottom_radius = 0.40
-		band.height = 0.14
-		band.radial_segments = 8
-		_part(root, band, STONE, Vector3(0.0, 0.54 + 0.45 * grow, 0.0))
 	if lv >= 3:
-		# a mast
 		var mast := CylinderMesh.new()
 		mast.top_radius = 0.05
 		mast.bottom_radius = 0.06
@@ -262,33 +247,16 @@ static func tower_source(tower_id: StringName, def: TowerDef, level: int) -> Nod
 		mast.radial_segments = 6
 		_part(root, mast, WOOD_DARK, Vector3(0.0, deck_y + 0.36, 0.0))
 	if lv >= 4:
-		# a banner on the mast
 		var flag := BoxMesh.new()
 		flag.size = Vector3(0.34, 0.22, 0.03)
 		_part(root, flag, CLOTH, Vector3(0.19, deck_y + 0.55, 0.0))
-	if lv >= 5:
-		# two barrels on the deck
-		var barrel := CylinderMesh.new()
-		barrel.top_radius = 0.10
-		barrel.bottom_radius = 0.10
-		barrel.height = 0.26
-		barrel.radial_segments = 6
-		_part(root, barrel, IRON, Vector3(0.30, deck_y + 0.13, -0.30))
-		_part(root, barrel, IRON, Vector3(-0.30, deck_y + 0.13, -0.30))
-	if lv >= 6:
-		# a second deck, higher: the level 6 silhouette
-		var upper := BoxMesh.new()
-		upper.size = Vector3(0.62, 0.11, 0.62)
-		_part(root, upper, WOOD_DARK, Vector3(0.0, deck_y + 0.68, 0.0))
 	if lv >= 7:
-		# the crystal: level 7 adds one element, per ASSETS.md 8
 		var crystal := SphereMesh.new()
 		crystal.radius = 0.15
 		crystal.height = 0.34
 		crystal.radial_segments = 6
 		crystal.rings = 3
 		_part(root, crystal, GOLD, Vector3(0.0, deck_y + 0.95, 0.0))
-	# the tower id tints the deck trim, so two towers read apart without a branch
 	var trim := BoxMesh.new()
 	trim.size = Vector3(1.0, 0.05, 1.0)
 	_part(root, trim, _tint(tower_id, 0.35, 0.80), Vector3(0.0, 0.33, 0.0))
@@ -299,18 +267,24 @@ static func tower_source(tower_id: StringName, def: TowerDef, level: int) -> Nod
 # Props and scenery
 # =====================================================================================
 
-## One mesh per scenery species, merged so a species is one MultiMesh: a tree is a trunk and
-## a canopy, and two MultiMeshes per species per sector would double the draw calls T5.1
-## exists to keep down.
-##
-## Species order is the order of `Balance.prop_kinds`: 0 is the tree group, 1 the rocks, 2 the
-## stumps and logs. A fourth group in the data falls back to a rock, which is a stand-in for a
-## stand-in and is honest about it.
-static func prop_mesh(species: int) -> ArrayMesh:
-	var key := "prop:%d" % species
+## One mesh per scenery model, merged so a model is one MultiMesh: the Nature Kit tree is a
+## trunk and a canopy on two materials, and two MultiMeshes per model per sector would double
+## the draw calls T5.1 exists to keep down. The kit's pastel materials are remapped to the
+## game's palette here, per surface, so a trunk and its leaves keep their own colour.
+static func prop_mesh(species: int, model: StringName = &"") -> ArrayMesh:
+	var key := "prop:%s" % (model if model != &"" else str(species))
 	var hit: ArrayMesh = _meshes.get(key)
 	if hit != null:
 		return hit
+	var path := NATURE + String(model) + ".glb"
+	if model != &"" and ResourceLoader.exists(path):
+		var inst := _instance(path)
+		if inst != null:
+			_remap_nature(inst)
+			var mesh := MergeStatic.bake_uncached(inst)
+			inst.free()
+			_meshes[key] = mesh
+			return mesh
 	var root := Node3D.new()
 	root.name = "PropStandIn"
 	match species:
@@ -328,13 +302,6 @@ static func prop_mesh(species: int) -> ArrayMesh:
 			canopy.radial_segments = 7
 			canopy.rings = 1
 			_part(root, canopy, LEAF, Vector3(0.0, 1.95, 0.0))
-			var crown := CylinderMesh.new()
-			crown.top_radius = 0.0
-			crown.bottom_radius = 0.52
-			crown.height = 1.0
-			crown.radial_segments = 7
-			crown.rings = 1
-			_part(root, crown, LEAF_LIGHT, Vector3(0.0, 2.55, 0.0))
 		1:
 			var rock := SphereMesh.new()
 			rock.radius = 0.42
@@ -342,12 +309,6 @@ static func prop_mesh(species: int) -> ArrayMesh:
 			rock.radial_segments = 6
 			rock.rings = 3
 			_part(root, rock, STONE, Vector3(0.0, 0.22, 0.0))
-			var chip := SphereMesh.new()
-			chip.radius = 0.20
-			chip.height = 0.28
-			chip.radial_segments = 5
-			chip.rings = 2
-			_part(root, chip, STONE_DARK, Vector3(0.34, 0.10, 0.12))
 		_:
 			var stump := CylinderMesh.new()
 			stump.top_radius = 0.26
@@ -355,23 +316,24 @@ static func prop_mesh(species: int) -> ArrayMesh:
 			stump.height = 0.36
 			stump.radial_segments = 7
 			_part(root, stump, BARK, Vector3(0.0, 0.18, 0.0))
-			var top := CylinderMesh.new()
-			top.top_radius = 0.24
-			top.bottom_radius = 0.24
-			top.height = 0.04
-			top.radial_segments = 7
-			_part(root, top, WOOD, Vector3(0.0, 0.37, 0.0))
-			var log := CylinderMesh.new()
-			log.top_radius = 0.15
-			log.bottom_radius = 0.17
-			log.height = 0.9
-			log.radial_segments = 7
-			# a log lies on its side: the cylinder's axis is Y, so it is rotated onto X
-			_part(root, log, BARK, Vector3(0.42, 0.16, 0.18), 0.0, Vector3.ONE, Vector3(0.0, 0.0, PI * 0.5))
 	var mesh := MergeStatic.bake_uncached(root)
 	root.free()
 	_meshes[key] = mesh
 	return mesh
+
+
+## Swaps the Nature Kit's pastel materials for the game's palette, per surface.
+static func _remap_nature(inst: Node3D) -> void:
+	for node in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			var material := mi.mesh.surface_get_material(s) as StandardMaterial3D
+			if material == null:
+				continue
+			var colour: Color = NATURE_COLOURS.get(material.resource_name, material.albedo_color)
+			mi.set_surface_override_material(s, _material(colour))
 
 
 # =====================================================================================
@@ -379,8 +341,9 @@ static func prop_mesh(species: int) -> ArrayMesh:
 # =====================================================================================
 
 ## A build plot: a ring in its kind's colour with a floor inside it, and a `Fill` child the
-## world scales from nothing to full as the player pays. Two draw calls, and the second one
-## only exists while a plot is being paid for.
+## world scales from nothing to full as the player pays. The kits have no pad model, and the
+## prototype draws its plots the same way, so this is the game's own art rather than a
+## stand-in for a missing one.
 static func pad(kind: StringName, radius: float) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Pad"
@@ -399,7 +362,6 @@ static func pad(kind: StringName, radius: float) -> Node3D:
 	floor_disc.radial_segments = 24
 	floor_disc.rings = 1
 	_part(root, floor_disc, colour.lightened(0.10), Vector3(0.0, 0.03, 0.0))
-	# the fill: a disc that grows upward as the plot is paid for
 	var fill := MeshInstance3D.new()
 	fill.name = "Fill"
 	var fill_mesh := CylinderMesh.new()
@@ -422,29 +384,36 @@ static func pad(kind: StringName, radius: float) -> Node3D:
 	return root
 
 
-## The loot table beside a tower: a top and four legs, merged so it is one draw call.
+## The loot table beside a tower: the Fantasy Town stall, baked to one mesh.
 static func table_mesh() -> ArrayMesh:
 	var key := "table"
 	var hit: ArrayMesh = _meshes.get(key)
 	if hit != null:
 		return hit
-	var root := Node3D.new()
-	root.name = "TableStandIn"
-	var top := BoxMesh.new()
-	top.size = Vector3(0.72, 0.07, 0.50)
-	_part(root, top, WOOD, Vector3(0.0, 0.46, 0.0))
-	var leg := BoxMesh.new()
-	leg.size = Vector3(0.07, 0.46, 0.07)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			_part(root, leg, WOOD_DARK, Vector3(0.29 * sx, 0.23, 0.19 * sz))
-	var mesh := MergeStatic.bake_uncached(root)
-	root.free()
+	var mesh: ArrayMesh = null
+	var inst := _instance(PROPS + "table.tscn")
+	if inst != null:
+		mesh = MergeStatic.bake_uncached(inst)
+		inst.free()
+	if mesh == null or mesh.get_surface_count() == 0:
+		var root := Node3D.new()
+		root.name = "TableStandIn"
+		var top := BoxMesh.new()
+		top.size = Vector3(0.72, 0.07, 0.50)
+		_part(root, top, WOOD, Vector3(0.0, 0.46, 0.0))
+		var leg := BoxMesh.new()
+		leg.size = Vector3(0.07, 0.46, 0.07)
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				_part(root, leg, WOOD_DARK, Vector3(0.29 * sx, 0.23, 0.19 * sz))
+		mesh = MergeStatic.bake_uncached(root)
+		root.free()
 	_meshes[key] = mesh
 	return mesh
 
 
-## One coin: a thin gold disc. Drawn 4,000 at a time by one MultiMesh (docs/ARCHITECTURE 11).
+## One coin: a thin gold disc. The kits have no coin, the prototype builds its own, and the
+## whole field is one MultiMesh, so the coin stays a primitive on purpose.
 static func coin_mesh() -> Mesh:
 	var hit: Mesh = _meshes.get("coin")
 	if hit != null:
@@ -463,21 +432,20 @@ static func coin_mesh() -> Mesh:
 # The castle, the hut and the kennel
 # =====================================================================================
 
-## The castle at a level, damaged or not. Three levels, per ASSETS.md section 10 (the port
-## plan's five became three). A damaged castle is the same shape, darker, with rubble, so the
-## state reads without a second model.
+## The castle at a level, damaged or not, assembled from the Castle Kit by
+## `tools/author_art.gd`. A damaged castle is its own scene: the walls are broken open and
+## the rubble is on the ground.
 static func castle(level: int, damaged: bool) -> Node3D:
+	var lv: int = clampi(level, 1, 3)
+	var path := "%scastle_l%d%s.tscn" % [PROPS, lv, "_dmg" if damaged else ""]
+	var inst := _instance(path)
+	if inst != null:
+		return inst
 	var root := Node3D.new()
 	root.name = "Castle"
-	var lv: int = clampi(level, 1, 3)
-	var stone: Color = STONE if not damaged else STONE.darkened(0.30)
 	var keep := BoxMesh.new()
 	keep.size = Vector3(2.6, 1.1, 2.6)
-	_part(root, keep, stone, Vector3(0.0, 0.55, 0.0))
-	var inner := BoxMesh.new()
-	inner.size = Vector3(1.5, 0.9, 1.5)
-	_part(root, inner, stone.lightened(0.08), Vector3(0.0, 1.55, 0.0))
-	# four corner towers, taller with every level
+	_part(root, keep, STONE if not damaged else STONE.darkened(0.30), Vector3(0.0, 0.55, 0.0))
 	var turret := CylinderMesh.new()
 	turret.top_radius = 0.26
 	turret.bottom_radius = 0.30
@@ -485,109 +453,36 @@ static func castle(level: int, damaged: bool) -> Node3D:
 	turret.radial_segments = 8
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			_part(root, turret, stone.darkened(0.08), Vector3(1.20 * sx, 0.6 + turret.height * 0.5, 1.20 * sz))
-	# the roof and the gate read the level: thatch, then slate, then a high roof and banners
-	if lv >= 2:
-		var roof := CylinderMesh.new()
-		roof.top_radius = 0.0
-		roof.bottom_radius = 1.15
-		roof.height = 0.9
-		roof.radial_segments = 4
-		roof.rings = 1
-		_part(root, roof, THATCH if lv == 2 else CLOTH.darkened(0.15), Vector3(0.0, 2.35, 0.0), PI * 0.25)
-	var gate := BoxMesh.new()
-	gate.size = Vector3(0.62, 0.78, 0.10)
-	_part(root, gate, WOOD_DARK, Vector3(0.0, 0.39, 1.31))
-	if lv >= 3:
-		var banner := BoxMesh.new()
-		banner.size = Vector3(0.22, 0.55, 0.04)
-		_part(root, banner, CLOTH, Vector3(0.0, 2.95, 0.0))
-		var high := BoxMesh.new()
-		high.size = Vector3(1.0, 0.5, 1.0)
-		_part(root, high, stone.lightened(0.05), Vector3(0.0, 2.20, 0.0))
-	if damaged:
-		var rubble := BoxMesh.new()
-		rubble.size = Vector3(0.5, 0.22, 0.4)
-		_part(root, rubble, STONE_DARK, Vector3(-1.25, 0.11, 0.55), 0.6)
-		_part(root, rubble, STONE_DARK, Vector3(1.05, 0.09, -0.95), 1.2)
+			_part(root, turret, STONE.darkened(0.08), Vector3(1.20 * sx, 0.6 + turret.height * 0.5, 1.20 * sz))
 	return root
 
 
-## The peasant hut, levels 1 to 5: a box that gains a chimney, a storey, a banner and a
-## lantern, so the helper level is visible on the board.
+## The peasant hut, levels 1 to 5: the Fantasy Town Kit walls and roof, one scene per level.
 static func hut(level: int) -> Node3D:
+	var lv: int = clampi(level, 1, 5)
+	var inst := _instance("%shut_l%d.tscn" % [PROPS, lv])
+	if inst != null:
+		return inst
 	var root := Node3D.new()
 	root.name = "Hut"
-	var lv: int = clampi(level, 1, 5)
 	var walls := BoxMesh.new()
 	walls.size = Vector3(0.9, 0.6, 0.9)
 	_part(root, walls, THATCH.darkened(0.25), Vector3(0.0, 0.30, 0.0))
-	var roof := CylinderMesh.new()
-	roof.top_radius = 0.0
-	roof.bottom_radius = 0.78
-	roof.height = 0.55
-	roof.radial_segments = 4
-	roof.rings = 1
-	_part(root, roof, THATCH, Vector3(0.0, 0.86, 0.0), PI * 0.25)
-	if lv >= 2:
-		var chimney := BoxMesh.new()
-		chimney.size = Vector3(0.14, 0.42, 0.14)
-		_part(root, chimney, STONE_DARK, Vector3(0.26, 1.00, 0.22))
-	if lv >= 3:
-		var upper := BoxMesh.new()
-		upper.size = Vector3(0.62, 0.42, 0.62)
-		_part(root, upper, THATCH.darkened(0.18), Vector3(0.0, 1.24, 0.0))
-	if lv >= 4:
-		var banner := BoxMesh.new()
-		banner.size = Vector3(0.12, 0.30, 0.03)
-		_part(root, banner, CLOTH, Vector3(-0.40, 0.72, 0.42))
-	if lv >= 5:
-		var lantern := SphereMesh.new()
-		lantern.radius = 0.09
-		lantern.height = 0.18
-		lantern.radial_segments = 6
-		lantern.rings = 3
-		_part(root, lantern, GOLD, Vector3(0.42, 0.62, 0.40))
 	return root
 
 
-## The kennel, levels 1 to 5: a low box with an arch, gaining a second bay and a flag.
+## The kennel, levels 1 to 5: a low wooden bay that gains a fence, a second bay, a banner and
+## a lantern with the level.
 static func kennel(level: int) -> Node3D:
+	var lv: int = clampi(level, 1, 5)
+	var inst := _instance("%skennel_l%d.tscn" % [PROPS, lv])
+	if inst != null:
+		return inst
 	var root := Node3D.new()
 	root.name = "Kennel"
-	var lv: int = clampi(level, 1, 5)
 	var body := BoxMesh.new()
 	body.size = Vector3(0.85, 0.45, 0.65)
 	_part(root, body, WOOD, Vector3(0.0, 0.23, 0.0))
-	var roof := CylinderMesh.new()
-	roof.top_radius = 0.0
-	roof.bottom_radius = 0.62
-	roof.height = 0.34
-	roof.radial_segments = 4
-	roof.rings = 1
-	_part(root, roof, WOOD_DARK, Vector3(0.0, 0.62, 0.0), PI * 0.25)
-	var arch := BoxMesh.new()
-	arch.size = Vector3(0.26, 0.30, 0.06)
-	_part(root, arch, Color(0.12, 0.10, 0.09), Vector3(0.0, 0.16, 0.33))
-	if lv >= 2:
-		var bay := BoxMesh.new()
-		bay.size = Vector3(0.45, 0.38, 0.55)
-		_part(root, bay, WOOD.darkened(0.10), Vector3(0.64, 0.19, 0.0))
-	if lv >= 3:
-		var fence := BoxMesh.new()
-		fence.size = Vector3(0.06, 0.24, 0.9)
-		_part(root, fence, WOOD_DARK, Vector3(-0.55, 0.12, 0.0))
-	if lv >= 4:
-		var bowl := CylinderMesh.new()
-		bowl.top_radius = 0.09
-		bowl.bottom_radius = 0.06
-		bowl.height = 0.07
-		bowl.radial_segments = 6
-		_part(root, bowl, STONE, Vector3(0.30, 0.035, 0.52))
-	if lv >= 5:
-		var flag := BoxMesh.new()
-		flag.size = Vector3(0.16, 0.12, 0.02)
-		_part(root, flag, CLOTH, Vector3(0.10, 0.92, 0.0))
 	return root
 
 
@@ -595,80 +490,61 @@ static func kennel(level: int) -> Node3D:
 # Helpers and projectiles
 # =====================================================================================
 
-## A helper: the wolf and the peon. The kind is a HelperKind name from the pad data, not a
-## content id.
+## A helper: the wolf that walks with the player and the peon that carries the coins. Both
+## are the kits' own characters with their own clips.
 static func helper(kind: StringName) -> Node3D:
+	var path := PROPS + ("helper_wolf.tscn" if kind == &"dog" else "helper_peon.tscn")
+	var inst := _instance(path)
+	if inst != null:
+		return inst
 	var root := Node3D.new()
 	root.name = "Helper"
 	if kind == &"dog":
 		var body := BoxMesh.new()
 		body.size = Vector3(0.42, 0.22, 0.20)
 		_part(root, body, FUR, Vector3(0.0, 0.24, 0.0))
-		var head := BoxMesh.new()
-		head.size = Vector3(0.18, 0.16, 0.16)
-		_part(root, head, FUR.lightened(0.10), Vector3(0.26, 0.30, 0.0))
-		var tail := BoxMesh.new()
-		tail.size = Vector3(0.20, 0.05, 0.05)
-		_part(root, tail, FUR.darkened(0.15), Vector3(-0.28, 0.30, 0.0))
-		var leg := BoxMesh.new()
-		leg.size = Vector3(0.06, 0.20, 0.06)
-		for sx in [-1.0, 1.0]:
-			for sz in [-1.0, 1.0]:
-				_part(root, leg, FUR.darkened(0.20), Vector3(0.14 * sx, 0.10, 0.06 * sz))
 	else:
 		var body := CapsuleMesh.new()
 		body.radius = 0.17
 		body.height = 0.52
 		_part(root, body, SKIN, Vector3(0.0, 0.30, 0.0))
-		var hat := CylinderMesh.new()
-		hat.top_radius = 0.20
-		hat.bottom_radius = 0.20
-		hat.height = 0.05
-		hat.radial_segments = 8
-		_part(root, hat, THATCH, Vector3(0.0, 0.60, 0.0))
-		var basket := BoxMesh.new()
-		basket.size = Vector3(0.20, 0.16, 0.16)
-		_part(root, basket, WOOD, Vector3(-0.20, 0.34, 0.0))
 	return root
 
 
-## A projectile's mesh, by the shot's type name (`arrow`, `ball`, `bolt`; a type with no
-## entry is drawn as an arrow). One mesh shared by every shot of that type.
+## A projectile's mesh, by the shot's type name (`arrow`, `ball`, `bolt`). One mesh shared by
+## every shot of that type, from the Tower Defense Kit's own ammo.
 static func shot_mesh(type: StringName) -> Mesh:
 	var key := "shot:%s" % type
 	var hit: Mesh = _meshes.get(key)
 	if hit != null:
 		return hit
-	var mesh: Mesh
+	var file := "weapon-ammo-arrow.glb"
+	var scale := 0.6
 	if type == &"ball":
-		var ball := SphereMesh.new()
-		ball.radius = 0.10
-		ball.height = 0.20
-		ball.radial_segments = 6
-		ball.rings = 3
-		mesh = ball
-	elif type == &"bolt":
-		var bolt := BoxMesh.new()
-		bolt.size = Vector3(0.55, 0.05, 0.05)
-		mesh = bolt
-	else:
-		var arrow := BoxMesh.new()
-		arrow.size = Vector3(0.45, 0.035, 0.035)
-		mesh = arrow
+		file = "weapon-ammo-cannonball.glb"
+		scale = 0.9
+	var mesh: Mesh = null
+	var inst := _instance(TD + file)
+	if inst != null:
+		inst.scale = Vector3.ONE * scale
+		mesh = MergeStatic.bake_uncached(inst)
+		inst.free()
+	if mesh == null or mesh.get_surface_count() == 0:
+		var box := BoxMesh.new()
+		box.size = Vector3(0.45, 0.035, 0.035)
+		mesh = box
 	_meshes[key] = mesh
 	return mesh
 
 
-## The hero. The one real model the repository has (T1.2), so the player is drawn with the
-## same UnitView the E1 spike used, clips and all.
+## The hero. The player is the KayKit rogue with a dagger and a crossbow, drawn with the same
+## UnitView the E1 spike used.
 static func hero() -> Node3D:
 	var packed := load("res://scenes/units/character.tscn") as PackedScene
 	if packed != null:
 		var inst := packed.instantiate() as Node3D
 		if inst != null:
 			return inst
-	# a scene that will not load must not take the run down with it: a capsule is enough to
-	# see where the player is, and the error above says what happened
 	var root := Node3D.new()
 	root.name = "Hero"
 	var body := CapsuleMesh.new()
@@ -682,9 +558,8 @@ static func hero() -> Node3D:
 # Ground
 # =====================================================================================
 
-## The four ground discs, in the prototype's palette and radii from Balance: the forest
-## floor, the meadow ring, the dirt ring and the clearing the pads sit on. One node with one
-## material per disc, four draw calls, none of them casting shadows.
+## The four ground discs, in the prototype's palette and radii from Balance. The kits have no
+## ground model, and the prototype draws its board the same way.
 static func ground(world_size: float, play_radius: float, clearing_radius: float) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Ground"
@@ -719,7 +594,18 @@ static func ground(world_size: float, play_radius: float, clearing_radius: float
 # Internals
 # =====================================================================================
 
-## One coloured part of a stand-in scene: the mesh, the colour the bake will read, and the
+## A scene from `res://`, or null when it is not there. A missing file is the fallback path,
+## not an error: the caller builds its primitive and the board still draws.
+static func _instance(path: String) -> Node3D:
+	if not ResourceLoader.exists(path):
+		return null
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return null
+	return packed.instantiate() as Node3D
+
+
+## One coloured part of a fallback scene: the mesh, the colour the bake will read, and the
 ## transform in the parent's space.
 static func _part(parent: Node3D, mesh: Mesh, colour: Color, pos: Vector3, rot_y := 0.0, scale := Vector3.ONE, rot_xyz := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -742,7 +628,7 @@ static func _disc(parent: Node3D, mesh: Mesh, colour: Color, x: float, y: float,
 	return mi
 
 
-## The cached flat material for a stand-in colour.
+## The cached flat material for a colour.
 static func _material(colour: Color) -> StandardMaterial3D:
 	var key := colour.to_html(false)
 	var hit: StandardMaterial3D = _materials.get(key)
@@ -757,8 +643,8 @@ static func _material(colour: Color) -> StandardMaterial3D:
 	return mat
 
 
-## A stable stand-in tint for an id, so two kinds or two towers read apart without any script
-## knowing which content it is looking at (agents.md 1.2).
+## A stable tint for an id, so two kinds or two towers read apart without any script knowing
+## which content it is looking at (agents.md 1.2).
 static func _tint(id: StringName, saturation: float, value: float) -> Color:
 	var h := float(abs(String(id).hash()) % 360) / 360.0
 	return Color.from_hsv(h, saturation, value)

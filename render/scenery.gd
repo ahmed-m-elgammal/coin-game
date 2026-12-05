@@ -68,7 +68,12 @@ func build(props: Array, bal: Balance, perf: Perf) -> void:
 			var rows: Array = buckets[s][k]
 			if rows.is_empty():
 				continue
-			var mesh := StandIns.prop_mesh(k)
+			# the prototype rotates which model a sector uses, so the ring reads as a forest
+			# without paying a MultiMesh for every species of every sector
+			var row: PropKind = bal.prop_kinds[k]
+			var count: int = maxi(1, row.models.size())
+			var model: StringName = row.models[(s + k) % count]
+			var mesh := StandIns.prop_mesh(k, model)
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = mesh
@@ -92,7 +97,6 @@ func build(props: Array, bal: Balance, perf: Perf) -> void:
 			var mmi := MultiMeshInstance3D.new()
 			mmi.name = "Sector%d_Species%d" % [s, k]
 			mmi.multimesh = mm
-			mmi.material_override = MergeStatic.merged_material()
 			# a tree casts, a rock and a stump do too, but they are small; the ground and the
 			# grass do not cast at all (docs/PERF.md 5.3)
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON

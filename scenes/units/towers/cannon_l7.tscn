@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/kenney/td/tower-square-bottom-c.glb" id="1_jlh3f"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/td/tower-square-middle-c.glb" id="2_ce3wh"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/td/tower-square-top-c.glb" id="3_gq83d"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/td/tower-round-crystals.glb" id="4_4123p"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/td/detail-crystal-large.glb" id="5_fiy37"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/td/weapon-cannon.glb" id="6_17b8v"]
+
+[node name="cannon_l7" type="Node3D" unique_id=1664991030]
+
+[node name="Art" type="Node3D" parent="." unique_id=1928774826]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, 0, 0, 0)
+
+[node name="tower-square-bottom-c2" type="Node3D" parent="Art" unique_id=1977517352 instance=ExtResource("1_jlh3f")]
+
+[node name="tower-square-middle-c2" type="Node3D" parent="Art" unique_id=922993333 instance=ExtResource("2_ce3wh")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+
+[node name="@Node3D@10" type="Node3D" parent="Art" unique_id=1991603588 instance=ExtResource("2_ce3wh")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+
+[node name="tower-square-top-c2" type="Node3D" parent="Art" unique_id=506708084 instance=ExtResource("3_gq83d")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+
+[node name="tower-round-crystals2" type="Node3D" parent="Art" unique_id=1438248029 instance=ExtResource("4_4123p")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 0, 1.2, 0)
+
+[node name="detail-crystal-large2" type="Node3D" parent="Art" unique_id=451293616 instance=ExtResource("5_fiy37")]
+transform = Transform3D(0.6, 0, 0, 0, 0.6, 0, 0, 0, 0.6, -0.36, 1.92, -0.36)
+
+[node name="@Node3D@11" type="Node3D" parent="Art" unique_id=2060229279 instance=ExtResource("5_fiy37")]
+transform = Transform3D(0.6, 0, 0, 0, 0.6, 0, 0, 0, 0.6, 0.36, 1.92, 0.36)
+
+[node name="weapon-cannon2" type="Node3D" parent="Art" unique_id=470965845 instance=ExtResource("6_17b8v")]
+transform = Transform3D(1.15, 0, 0, 0, 1.15, 0, 0, 0, 1.15, 0, 2.12, 0)

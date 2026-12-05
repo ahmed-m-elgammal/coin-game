@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/kenney/town/wall-door.glb" id="1_nbvvf"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/town/wall-window-shutters.glb" id="2_1pl8v"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/town/wall.glb" id="3_db137"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/town/roof-high-point.glb" id="4_hxa5w"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/town/chimney.glb" id="5_uytft"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/town/banner-green.glb" id="6_30jfu"]
+
+[node name="hut_l4" type="Node3D" unique_id=610475989]
+
+[node name="Art" type="Node3D" parent="." unique_id=948115123]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, 0, 0, 0)
+
+[node name="wall-door2" type="Node3D" parent="Art" unique_id=381053211 instance=ExtResource("1_nbvvf")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, 0, 0, 0)
+
+[node name="wall-window-shutters2" type="Node3D" parent="Art" unique_id=1956877581 instance=ExtResource("2_1pl8v")]
+
+[node name="wall2" type="Node3D" parent="Art" unique_id=1102640989 instance=ExtResource("3_db137")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
+
+[node name="@Node3D@92" type="Node3D" parent="Art" unique_id=1027262746 instance=ExtResource("3_db137")]
+transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0, 0, 0)
+
+[node name="roof-high-point2" type="Node3D" parent="Art" unique_id=1840372943 instance=ExtResource("4_hxa5w")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+
+[node name="chimney2" type="Node3D" parent="Art" unique_id=67218848 instance=ExtResource("5_uytft")]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, -0.1, 1, -0.2)
+
+[node name="banner-green2" type="Node3D" parent="Art" unique_id=920987890 instance=ExtResource("6_30jfu")]

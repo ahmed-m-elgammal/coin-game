@@ -254,7 +254,6 @@ func _sync_buildings() -> void:
 			var table := MeshInstance3D.new()
 			table.name = "Table"
 			table.mesh = StandIns.table_mesh()
-			table.material_override = MergeStatic.merged_material()
 			table.position = Vector3(b.tx, 0.0, b.ty)
 			board.add_child(table)
 			entry = {"node": node, "table": table, "level": b.level, "type": b.type}
@@ -364,7 +363,6 @@ func _sync_shots() -> void:
 			var node := MeshInstance3D.new()
 			node.name = "Shot"
 			node.mesh = StandIns.shot_mesh(s.type)
-			node.material_override = MergeStatic.merged_material()
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			board.add_child(node)
 			entry = {"node": node, "type": s.type}

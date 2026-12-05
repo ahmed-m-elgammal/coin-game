@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://render/units.gd" id="1_i6kfa"]
+[ext_resource type="PackedScene" path="res://assets/models/heroes/anim_rig_medium_movement.glb" id="2_47yde"]
+[ext_resource type="PackedScene" path="res://assets/models/heroes/anim_rig_medium_general.glb" id="3_3gtjw"]
+[ext_resource type="PackedScene" path="res://assets/models/kaykit/skeletons/Skeleton_Warrior.glb" id="4_o7425"]
+
+[node name="enemy_warrior" type="Node3D" unique_id=1148559178 node_paths=PackedStringArray("model", "animation_player")]
+script = ExtResource("1_i6kfa")
+unit_id = &"skeleton"
+start_clip = &"run"
+model = NodePath("Model")
+animation_player = NodePath("AnimationPlayer")
+clip_sources = Array[PackedScene]([ExtResource("2_47yde"), ExtResource("3_3gtjw")])
+
+[node name="Model" type="Node3D" parent="." unique_id=249183510 instance=ExtResource("4_o7425")]
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1807264241]

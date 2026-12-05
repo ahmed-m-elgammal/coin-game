@@ -31,6 +31,9 @@ const CLIPS := {
 }
 
 @export var unit_id: StringName = &"rogue"
+## The clip this unit rests in. The hero rests in `idle`; an enemy walks in from the edge of
+## the board, so its scene starts in `run` and the pool swaps to `idle` when it stops.
+@export var start_clip: StringName = &"idle"
 ## The imported model, a child of this node. Scaled, never edited.
 @export var model: Node3D
 @export var animation_player: AnimationPlayer
@@ -46,7 +49,7 @@ func _ready() -> void:
 	if model != null:
 		model.scale = Vector3.ONE * float(SCALE.get(unit_id, 1.0))
 	_build_clips()
-	_play(&"idle")
+	_play(start_clip)
 
 
 ## Point a node at a world position, in the ground plane. The KayKit rigs face +Z, which is

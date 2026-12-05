@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://render/units.gd" id="1_5hhq1"]
+[ext_resource type="PackedScene" path="res://assets/models/heroes/anim_rig_medium_movement.glb" id="2_n0pvr"]
+[ext_resource type="PackedScene" path="res://assets/models/heroes/anim_rig_medium_general.glb" id="3_n1fih"]
+[ext_resource type="PackedScene" path="res://assets/models/kaykit/skeletons/Skeleton_Minion.glb" id="4_b5nmp"]
+
+[node name="enemy_minion" type="Node3D" unique_id=1920153363 node_paths=PackedStringArray("model", "animation_player")]
+script = ExtResource("1_5hhq1")
+unit_id = &"minion"
+start_clip = &"run"
+model = NodePath("Model")
+animation_player = NodePath("AnimationPlayer")
+clip_sources = Array[PackedScene]([ExtResource("2_n0pvr"), ExtResource("3_n1fih")])
+
+[node name="Model" type="Node3D" parent="." unique_id=1265204871 instance=ExtResource("4_b5nmp")]
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=2051408786]
