@@ -177,7 +177,7 @@ func _run_cpu() -> void:
 
 	var spike := main
 	var rig := main.get_node("CameraRig")
-	var stick: Control = main.get_node("HUD/TouchStick")
+	var stick: Control = main.find_child("TouchStick", true, false)
 
 	# A held stick, so the walking branch of _physics_process runs. Driven through the same
 	# entry point a drag uses rather than by setting the spike's direction, and through call()
@@ -306,7 +306,7 @@ func _start_scene() -> void:
 			if n is MeshInstance3D:
 				(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if _walk:
-		(_main.get_node("HUD/TouchStick") as Control).call("_set_dir", Vector2(0.85, -0.15))
+		(_main.find_child("TouchStick", true, false) as Control).call("_set_dir", Vector2(0.85, -0.15))
 	var grid := _main.get_node_or_null("Grid")
 	if grid != null:
 		grid.visible = _grid

@@ -371,6 +371,7 @@ func _sync_player(force: bool) -> void:
 	if _player == null:
 		_player = StandIns.hero(state.hero.scene_path if state.hero != null else "")
 		_player.name = "Player"
+		StandIns.arm_hero(_player, state.hero)
 		units.add_child(_player)
 		if rig != null:
 			rig.target = _player
@@ -665,8 +666,10 @@ func _resolve() -> void:
 		board = get_node_or_null("Board") as Node3D
 
 
+## The touch stick lives inside the HUD's safe-area screen layer; find it by name so a layout
+## change of the HUD cannot silently leave the hero unsteerable again.
 func stick() -> Node:
-	return get_node_or_null("HUD/TouchStick")
+	return find_child("TouchStick", true, false)
 
 
 func _on_stick_moved(dir: Vector2) -> void:

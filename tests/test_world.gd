@@ -172,6 +172,26 @@ func _check_pool() -> void:
 	_release_all()
 	world._process(1.0 / 60.0)
 	_check_hit_flash()
+	_check_steering_and_props()
+
+
+## The world is wired to the real stick in the real scene, so a drag steers the hero (the stick
+## once moved into the HUD's screen layer and the world kept looking for it at the old path, so
+## no hero walked on any platform), and the hero holds its weapons in its hands.
+func _check_steering_and_props() -> void:
+	var stick := world.stick() as TouchStick
+	_check(stick != null, "the world finds the touch stick in the scene")
+	if stick == null:
+		return
+	stick.moved.emit(Vector2(1.0, 0.0))
+	_check(world._dir == Vector2(1.0, 0.0), "a stick vector reaches the world's steering")
+	stick.released.emit()
+	_check(world._dir == Vector2.ZERO, "releasing the stick stops the hero")
+	var hands := 0
+	for holder in world._player.find_children("*", "BoneAttachment3D", true, false):
+		if holder.get_child_count() > 0:
+			hands += 1
+	_check(hands == 2, "the hero holds two weapons in its hands (%d)" % hands)
 
 
 func _check_hit_flash() -> void:

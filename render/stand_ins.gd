@@ -125,6 +125,43 @@ static func enemy(def: EnemyDef) -> Node3D:
 	return root
 
 
+## What a hero holds, by weapon kind (`WeaponDef.Kind`): the weapon scene and the hand bone it
+## sits in. The KayKit rigs have a `handslot` bone per hand for exactly this. Only the kinds with
+## a model are listed: a flask or a falcon draws no hand prop here.
+const HERO_WEAPONS := {
+	WeaponDef.Kind.SWORD: ["res://assets/models/kaykit/adventurers/dagger.gltf", "handslot.r"],
+	WeaponDef.Kind.BOW: ["res://assets/models/kaykit/adventurers/crossbow_1handed.gltf", "handslot.l"],
+}
+
+
+## Hang the hero's two weapons in its hands, from the hero's own data (`sword` and `alt`), so a
+## hero's props follow its weapon kinds and this file never branches on a hero id. Returns how
+## many it hung. A hero without a skeleton or a model for a kind just draws without that prop.
+static func arm_hero(view: Node3D, hero: HeroDef) -> int:
+	if view == null or hero == null:
+		return 0
+	var skeletons := view.find_children("*", "Skeleton3D", true, false)
+	if skeletons.is_empty():
+		return 0
+	var skeleton := skeletons[0] as Skeleton3D
+	var hung := 0
+	for weapon: WeaponDef in [hero.sword, hero.alt]:
+		if weapon == null or not HERO_WEAPONS.has(weapon.kind):
+			continue
+		var row: Array = HERO_WEAPONS[weapon.kind]
+		var bone := skeleton.find_bone(StringName(row[1]))
+		var prop := _instance(str(row[0]))
+		if bone < 0 or prop == null:
+			continue
+		var holder := BoneAttachment3D.new()
+		holder.name = "Hand_" + str(row[1]).replace(".", "_")
+		holder.bone_name = StringName(row[1])
+		skeleton.add_child(holder)
+		holder.add_child(prop)
+		hung += 1
+	return hung
+
+
 ## The weapons a kind carries, as [scene path, bone] pairs. A kind with none is unarmed.
 static func weapons_for(kind: StringName) -> Array:
 	var rows: Array = ENEMY_WEAPONS.get(kind, [])
