@@ -1,0 +1,76 @@
+# Runs every tests/test_*.gd headless on each push and pull request.
+# The job name "Run tests" is the status check required on main.
+
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_RELEASE: "4.7.2-stable"
+  GODOT_EDITOR_ZIP: "Godot_v4.7.2-stable_linux.x86_64.zip"
+  GODOT_EDITOR_BIN: "Godot_v4.7.2-stable_linux.x86_64"
+  GODOT_SILENCE_ROOT_WARNING: "1"
+
+jobs:
+  test:
+    name: Run tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Cache the Godot editor
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/godot
+          key: godot-editor-${{ env.GODOT_RELEASE }}-linux-x86_64
+
+      - name: Download the editor
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}"
+          mkdir -p "$HOME/.cache/godot"
+          curl -fsSL --retry 3 -o /tmp/godot-editor.zip "${base}/${GODOT_EDITOR_ZIP}"
+          unzip -q -o /tmp/godot-editor.zip -d "$HOME/.cache/godot"
+          mv "$HOME/.cache/godot/${GODOT_EDITOR_BIN}" "$HOME/.cache/godot/godot"
+          chmod +x "$HOME/.cache/godot/godot"
+
+      - name: Import project assets
+        run: |
+          set -euo pipefail
+          "$HOME/.cache/godot/godot" --headless --path . --import || true
+
+      - name: Run every test script
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          tests=(tests/test_*.gd)
+          if [ "${#tests[@]}" -eq 0 ]; then
+            echo "::error::No tests/test_*.gd files found."
+            exit 1
+          fi
+          failed=0
+          for t in "${tests[@]}"; do
+            echo "::group::$t"
+            if "$HOME/.cache/godot/godot" --headless --path . --script "$t"; then
+              echo "PASS $t"
+            else
+              echo "::error file=$t::FAILED $t"
+              failed=$((failed+1))
+            fi
+            echo "::endgroup::"
+          done
+          echo "${#tests[@]} scripts run, $failed failed"
+          [ "$failed" -eq 0 ]

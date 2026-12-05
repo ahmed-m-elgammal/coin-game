@@ -1,0 +1,165 @@
+# Exports the Godot project for the web and deploys it to GitHub Pages.
+#
+# Guard: while project.godot does not exist the workflow detects that in the first job, the
+# export and deploy jobs are skipped, and the run ends green with nothing published. Once the
+# project lands, the same file exports and deploys on every push to main with no edits.
+#
+# Requirement the project has to meet when it lands: export_presets.cfg must contain a preset
+# named "Web" (Compatibility renderer, single threaded, no custom features). The build job
+# checks for it and fails with a clear message if it is missing.
+#
+# Godot 4.7.2 stable, released 18 August 2026. Asset names verified against the release.
+
+name: Web build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_RELEASE: "4.7.2-stable"
+  GODOT_EDITOR_ZIP: "Godot_v4.7.2-stable_linux.x86_64.zip"
+  GODOT_EDITOR_BIN: "Godot_v4.7.2-stable_linux.x86_64"
+  GODOT_TEMPLATES_TPZ: "Godot_v4.7.2-stable_export_templates.tpz"
+  EXPORT_PRESET: "Web"
+  EXPORT_DIR: "build/web"
+  GODOT_SILENCE_ROOT_WARNING: "1"
+
+jobs:
+  detect:
+    name: Detect project
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Is there a Godot project yet
+        id: check
+        run: |
+          set -euo pipefail
+          if [ -f project.godot ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "project.godot found: the web export will run."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "project.godot not found. This repository is planning-only; nothing to export."
+          fi
+
+  build:
+    name: Export web
+    needs: detect
+    if: needs.detect.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Cache the Godot editor and export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/godot
+          key: godot-${{ env.GODOT_RELEASE }}-linux-x86_64
+
+      - name: Download the editor and export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}"
+          mkdir -p "$HOME/.cache/godot/templates"
+          curl -fsSL --retry 3 -o /tmp/godot-editor.zip "${base}/${GODOT_EDITOR_ZIP}"
+          curl -fsSL --retry 3 -o /tmp/godot-templates.tpz "${base}/${GODOT_TEMPLATES_TPZ}"
+          unzip -q -o /tmp/godot-editor.zip -d "$HOME/.cache/godot"
+          mv "$HOME/.cache/godot/${GODOT_EDITOR_BIN}" "$HOME/.cache/godot/godot"
+          chmod +x "$HOME/.cache/godot/godot"
+          unzip -q -o /tmp/godot-templates.tpz -d /tmp/godot-templates
+          mv /tmp/godot-templates/templates/* "$HOME/.cache/godot/templates/"
+
+      - name: Install the export templates
+        run: |
+          set -euo pipefail
+          dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest"
+          cp "$HOME"/.cache/godot/templates/* "$dest"/
+          echo "Installed templates:"
+          ls "$dest"
+
+      - name: Check the Web export preset exists
+        run: |
+          set -euo pipefail
+          if ! grep -q "name=\"${EXPORT_PRESET}\"" export_presets.cfg 2>/dev/null; then
+            echo "::error file=export_presets.cfg::No preset named \"${EXPORT_PRESET}\" in export_presets.cfg. Add one with the Compatibility renderer before this workflow can export."
+            exit 1
+          fi
+
+      - name: Import project assets
+        run: |
+          set -euo pipefail
+          "$HOME/.cache/godot/godot" --headless --path . --import || true
+          if [ ! -d .godot/imported ]; then
+            echo "::error::The import step did not produce .godot/imported. Check the log above."
+            exit 1
+          fi
+
+      - name: Validate data
+        run: |
+          set -euo pipefail
+          if [ -f tools/check_data.gd ]; then
+            "$HOME/.cache/godot/godot" --headless --path . --script tools/check_data.gd
+          else
+            echo "tools/check_data.gd is not in the repository yet; skipping the data check."
+          fi
+
+      - name: Run the determinism test
+        run: |
+          set -euo pipefail
+          if [ -f tests/test_determinism.gd ]; then
+            "$HOME/.cache/godot/godot" --headless --path . --script tests/test_determinism.gd
+          else
+            echo "tests/test_determinism.gd is not in the repository yet; skipping."
+          fi
+
+      - name: Export for the web
+        run: |
+          set -euo pipefail
+          mkdir -p "$EXPORT_DIR"
+          "$HOME/.cache/godot/godot" --headless --path . --export-release "$EXPORT_PRESET" "$EXPORT_DIR/index.html"
+          touch "$EXPORT_DIR/.nojekyll"
+          echo "Build size:"
+          du -sh "$EXPORT_DIR"
+          echo "Largest files:"
+          find "$EXPORT_DIR" -maxdepth 1 -type f -printf '%10s  %f\n' | sort -nr | head -10
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload the Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    name: Deploy to Pages
+    needs: [detect, build]
+    if: needs.detect.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
