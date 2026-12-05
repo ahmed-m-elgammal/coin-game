@@ -23,6 +23,7 @@ const CATEGORIES := [
 	{"dir": "threats", "key": "threats", "script": "res://sim/data/defs/threat_def.gd", "class": "ThreatDef"},
 	{"dir": "runs", "key": "runs", "script": "res://sim/data/defs/run_def.gd", "class": "RunDef"},
 	{"dir": "pads", "key": "pads", "script": "res://sim/data/defs/pad_def.gd", "class": "PadDef"},
+	{"dir": "audio", "key": "audio", "script": "res://sim/data/defs/audio_def.gd", "class": "AudioDef"},
 ]
 
 ## Single-file resources at the root of data/.
@@ -45,6 +46,7 @@ const REQUIRED_STRINGS := {
 	"threats": ["name_key"],
 	"runs": ["name_key"],
 	"pads": [],
+	"audio": [],
 	"balance": [],
 }
 

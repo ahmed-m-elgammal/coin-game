@@ -1,0 +1,295 @@
+[gd_resource type="Resource" script_class="AudioDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/audio_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sfxMap"
+master_gain = 0.5
+sfx_gain = 1.0
+music_gain = 0.42
+max_voices = 14
+hear_range = 14.0
+cues = {
+&"ui_tap": {
+"file": "res://assets/audio/sfx/ui_tap.wav",
+"gain": 1.0,
+"gap": 0.04
+},
+&"ui_open": {
+"file": "res://assets/audio/sfx/ui_open.wav",
+"gain": 1.0,
+"gap": 0.0
+},
+&"ui_close": {
+"file": "res://assets/audio/sfx/ui_close.wav",
+"gain": 1.0,
+"gap": 0.0
+},
+&"ui_deny": {
+"file": "res://assets/audio/sfx/ui_deny.wav",
+"gain": 1.0,
+"gap": 0.1
+},
+&"card_offer": {
+"file": "res://assets/audio/sfx/card_offer.wav",
+"gain": 1.0,
+"gap": 0.0
+},
+&"card_pick": {
+"file": "res://assets/audio/sfx/card_pick.wav",
+"gain": 1.0,
+"gap": 0.0
+},
+&"coin": {
+"file": "res://assets/audio/sfx/coin_pickup.wav",
+"gain": 1.0,
+"gap": 0.06
+},
+&"coin_drop": {
+"file": "res://assets/audio/sfx/coin_drop.wav",
+"gain": 1.0,
+"gap": 0.05
+},
+&"pay": {
+"file": "res://assets/audio/sfx/build_start.wav",
+"gain": 1.0,
+"gap": 0.07
+},
+&"built": {
+"file": "res://assets/audio/sfx/build_done.wav",
+"gain": 1.0,
+"gap": 0.0
+},
+&"upgrade": {
+"file": "res://assets/audio/sfx/upgrade.wav",
+"gain": 1.0,
+"gap": 0.0
+},
+&"arrow": {
+"file": "res://assets/audio/sfx/tower_fire_archer.wav",
+"gain": 1.0,
+"gap": 0.07
+},
+&"cannon": {
+"file": "res://assets/audio/sfx/tower_fire_cannon.wav",
+"gain": 1.0,
+"gap": 0.12
+},
+&"arrow_hit": {
+"file": "res://assets/audio/sfx/arrow_hit.wav",
+"gain": 1.0,
+"gap": 0.05
+},
+&"boom": {
+"file": "res://assets/audio/sfx/cannon_blast.wav",
+"gain": 1.0,
+"gap": 0.1
+},
+&"bite": {
+"file": "res://assets/audio/sfx/enemy_hit.wav",
+"gain": 1.0,
+"gap": 0.1
+},
+&"enemy_die": {
+"file": "res://assets/audio/sfx/enemy_die.wav",
+"gain": 1.0,
+"gap": 0.05
+},
+&"boss": {
+"file": "res://assets/audio/sfx/boss_spawn.wav",
+"gain": 1.0,
+"gap": 0.0
+},
+&"boss_die": {
+"file": "res://assets/audio/sfx/boss_die.wav",
+"gain": 1.0,
+"gap": 0.0
+},
+&"base_hit": {
+"file": "res://assets/audio/sfx/castle_hit.wav",
+"gain": 0.8,
+"gap": 0.25
+},
+&"wave": {
+"file": "res://assets/audio/sfx/wave_start.wav",
+"gain": 1.0,
+"gap": 0.0
+},
+&"wave_clear": {
+"file": "res://assets/audio/sfx/wave_clear.wav",
+"gain": 1.0,
+"gap": 0.0
+},
+&"sword": {
+"file": "res://assets/audio/sfx/hero_sword.wav",
+"gain": 1.0,
+"gap": 0.08
+},
+&"bow": {
+"file": "res://assets/audio/sfx/hero_bow.wav",
+"gain": 1.0,
+"gap": 0.08
+},
+&"hero_hurt": {
+"file": "res://assets/audio/sfx/hero_hurt.wav",
+"gain": 1.0,
+"gap": 0.1
+},
+&"hero_dash": {
+"file": "res://assets/audio/sfx/hero_dash.wav",
+"gain": 1.0,
+"gap": 0.05
+},
+&"hero_shout": {
+"file": "res://assets/audio/sfx/hero_shout.wav",
+"gain": 1.0,
+"gap": 0.2
+},
+&"hero_volley": {
+"file": "res://assets/audio/sfx/hero_volley.wav",
+"gain": 1.0,
+"gap": 0.08
+},
+&"falcon_cry": {
+"file": "res://assets/audio/sfx/falcon_cry.wav",
+"gain": 1.0,
+"gap": 0.2
+},
+&"tower_fire_mortar": {
+"file": "res://assets/audio/sfx/tower_fire_mortar.wav",
+"gain": 1.0,
+"gap": 0.1
+},
+&"tower_fire_ballista": {
+"file": "res://assets/audio/sfx/tower_fire_ballista.wav",
+"gain": 1.0,
+"gap": 0.1
+},
+&"tower_fire_arc": {
+"file": "res://assets/audio/sfx/tower_fire_arc.wav",
+"gain": 1.0,
+"gap": 0.08
+},
+&"tower_slow": {
+"file": "res://assets/audio/sfx/tower_slow.wav",
+"gain": 1.0,
+"gap": 0.3
+},
+&"banner_aura": {
+"file": "res://assets/audio/sfx/banner_aura.wav",
+"gain": 1.0,
+"gap": 1.0
+},
+&"heal": {
+"file": "res://assets/audio/sfx/mage_heal.wav",
+"gain": 1.0,
+"gap": 0.3
+},
+&"skeleton_raise": {
+"file": "res://assets/audio/sfx/skeleton_raise.wav",
+"gain": 1.0,
+"gap": 0.2
+},
+&"submerge": {
+"file": "res://assets/audio/sfx/submerge.wav",
+"gain": 1.0,
+"gap": 0.2
+},
+&"hex_disable": {
+"file": "res://assets/audio/sfx/hex_disable.wav",
+"gain": 1.0,
+"gap": 0.2
+},
+&"leech_drain": {
+"file": "res://assets/audio/sfx/leech_drain.wav",
+"gain": 1.0,
+"gap": 0.2
+},
+&"trap_trigger": {
+"file": "res://assets/audio/sfx/trap_trigger.wav",
+"gain": 1.0,
+"gap": 0.1
+},
+&"tool_use": {
+"file": "res://assets/audio/sfx/tool_use.wav",
+"gain": 1.0,
+"gap": 0.1
+},
+&"freeze": {
+"file": "res://assets/audio/sfx/freeze.wav",
+"gain": 1.0,
+"gap": 0.2
+},
+&"barricade_place": {
+"file": "res://assets/audio/sfx/barricade_place.wav",
+"gain": 1.0,
+"gap": 0.1
+},
+&"keg_blast": {
+"file": "res://assets/audio/sfx/keg_blast.wav",
+"gain": 1.0,
+"gap": 0.1
+},
+&"truce": {
+"file": "res://assets/audio/sfx/truce.wav",
+"gain": 1.0,
+"gap": 0.2
+},
+&"level_up": {
+"file": "res://assets/audio/sfx/level_up.wav",
+"gain": 1.0,
+"gap": 0.2
+},
+&"chest_open": {
+"file": "res://assets/audio/sfx/chest_open.wav",
+"gain": 1.0,
+"gap": 0.2
+},
+&"run_win": {
+"file": "res://assets/audio/sfx/run_win.wav",
+"gain": 1.0,
+"gap": 0.5
+},
+&"game_over": {
+"file": "res://assets/audio/sfx/run_lose.wav",
+"gain": 1.0,
+"gap": 0.5
+},
+&"run_lose": {
+"file": "res://assets/audio/sfx/run_lose.wav",
+"gain": 1.0,
+"gap": 0.5
+}
+}
+events = {
+&"boom": &"boom",
+&"enemy_died": &"enemy_die",
+&"built": &"built",
+&"tower_upgraded": &"upgrade",
+&"pad_upgraded": &"upgrade",
+&"base_hit": &"base_hit",
+&"card_offer": &"card_offer",
+&"card_taken": &"card_pick",
+&"card_reroll": &"ui_tap"
+}
+music_cues = {
+&"boss": &"boss",
+&"run_win": &"menu",
+&"game_over": &"menu",
+&"run_lose": &"menu"
+}
+music = {
+&"menu": {
+"file": "res://assets/audio/music/music_menu.ogg",
+"gain": 1.0
+},
+&"run": {
+"file": "res://assets/audio/music/music_run.ogg",
+"gain": 1.0
+},
+&"boss": {
+"file": "res://assets/audio/music/music_boss.ogg",
+"gain": 1.0
+}
+}

@@ -540,6 +540,7 @@ can override them without a code change.
 | V18 | no two content files declare the same `name_key` |
 | V19 | `m_t` is non-decreasing with tier |
 | V20 | schema version in `strings.csv` and each resource's `schema_version` match `SCHEMA_VERSION` |
+| V21 | the audio map: one `AudioDef`, every cue and music track points at a file that exists with the right extension, every level is in `(0, 1]`, every structured event names a cue, and no WAV in `assets/audio/sfx/` is orphaned |
 
 ### 6.3 What failure looks like
 
@@ -566,6 +567,7 @@ Data.tools[id]         -> ToolDef
 Data.threats[tier]     -> ThreatDef
 Data.runs[id]          -> RunDef
 Data.pads[id]          -> PadDef
+Data.audio[id]         -> AudioDef   (one, the audio map)
 Data.ids(category)     -> Array[StringName]  (sorted, stable order)
 ```
 
@@ -578,6 +580,7 @@ a diff. `Data.ids()` is sorted at load because dictionary order is not part of t
 |---|---|---|
 | 1 | Initial: cards, heroes, enemies, bosses, towers, tools, threats, runs, pads | none |
 | 2 | `Balance` gains `offer_auto_pick_seconds`, `pad_tap_stop_radius`, `haptic_ms_tap`, `haptic_ms_heavy` | none, each has a default |
+| 2 (no bump) | New content category `audio`: one `AudioDef` in `data/audio/sfx_map.tres`, the event to sound map, the bus levels, the voice pool and the per-sound gap (T7.2). `Perf` gains `battery_saver_fps` (T7.3) | none: a new category and a new field with a default, and neither can invalidate a saved profile |
 | | *append new rows here* | |
 
 A saved profile records `schema_version`. A save from a newer version is refused with a
@@ -923,7 +926,7 @@ URLs and headers of the prototype; `telemetry.gd` keeps the row shape and uses
 | Draw calls | at or under the prototype's 120 to 600 | `Performance` monitor, P2 acceptance |
 | Enemies on screen | 60 to 90 animated, culled off screen | `Perf.max_pooled_enemies` |
 | Shadow atlas | 1024, one split | `Perf.shadow_atlas_size`, and `project.godot` until E3 lands |
-| Audio voices | 14 pooled, 8 ms minimum gap per sound | `Sfx` |
+| Audio voices | 14 pooled, and a minimum gap per sound that is data (`AudioDef.cues`, the prototype's 8 ms for a sword swing up to 300 ms for a heal) | `Sfx` |
 | Web pck | under 14 MB after Brotli | CI reports the size on every deploy |
 
 The web build is the tightest target, because single threaded means physics and rendering
@@ -940,6 +943,8 @@ step time alongside the wave log.
 | `tests/test_determinism.gd` | same seed, same state hash, twice; two seeds, two hashes | CI |
 | `tests/test_card_mods.gd` | caps hold, level scaling applies, no card exceeds its cap | CI |
 | `tests/test_waves.gd` | curve values at waves 1, 10, 20 match the bible's tables | CI |
+| `tests/test_audio_map.gd` | every manifest sound exists at its stated length and format, every event has a cue, the buses are the prototype's, and sixty deaths stay inside the voice pool | CI |
+| `tests/test_settings_persistence.gd` | the four settings survive a restart, an unknown language falls back, the battery saver moves the frame budget, and a switch on the screen reaches the file | CI |
 | `tests/bench/cases/*.json` | each content item does something measurable | bench, before merge |
 | Export smoke test | the web build boots to the title screen | CI after export |
 | `tools/perf_probe.gd` | draw calls per entity, per frame CPU, the load hitch, frame time at both reference viewports | manual, before a perf change and on the device floor |

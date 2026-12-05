@@ -180,6 +180,10 @@ func _step(dt: float) -> void:
 func _drain_events() -> void:
 	if state.events.is_empty():
 		return
+	# the audio layer reads the same frame of events, then the renderer draws from it
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null and sfx.has_method("handle"):
+		sfx.handle(state, state.events)
 	for event in state.events:
 		match event["type"]:
 			&"enemy_died":

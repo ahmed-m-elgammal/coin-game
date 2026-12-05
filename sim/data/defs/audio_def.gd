@@ -1,0 +1,68 @@
+class_name AudioDef
+extends ContentDef
+## The audio map (T7.2): what each game event sounds like, how loud, how often, and the bus
+## levels the prototype mixes at.
+##
+## One resource, `data/audio/sfx_map.tres`, because there is one mixer. Nothing in `Sfx`
+## names a file or a level: the sound for an event, its gain, its minimum gap between two
+## plays and the music for a context all come from here, so a sound is tuned by editing data
+## (agents.md 1.1) and a new one needs no code.
+##
+## The levels are the prototype's own (`src/audio.ts`): `master_gain` is its `out.gain`, the
+## one knob the mute button moves; `sfx_gain` is `sfxVolume`, the effects fader under it; and
+## `music_gain` is `music.ts`'s `VOLUME`, which goes to the same `out` node. `Sfx` turns each
+## into a bus level, which is how the port keeps the prototype's balance without copying a
+## number into a script.
+##
+## `cues` is keyed by sound id: the id a simulation event names, or the id a screen asks for.
+## Each row is `{file, gain, gap}`: the WAV under `res://assets/audio/sfx/`, the gain the
+## prototype played that sound at, and the minimum time between two plays (the prototype's
+## `MIN_GAP`, which is what keeps thirty towers from clipping). A row with no gap may repeat
+## as fast as the voice pool allows.
+##
+## `events` maps a structured simulation event type to a sound id, for the events that carry
+## no sound name of their own (`boom`, `enemy_died`, `built`, ...). A `sfx` event already
+## carries its sound id and is looked up in `cues` directly.
+##
+## `music` is keyed by context (`menu`, `run`, `boss`): the OGG under
+## `res://assets/audio/music/` and its gain relative to `music_gain`.
+
+## The prototype's `out.gain`: the overall output the mute button takes to zero.
+@export var master_gain: float = 0.5
+## The effects fader, the prototype's `sfxVolume`.
+@export var sfx_gain: float = 1.0
+## The music level, the prototype's `VOLUME`.
+@export var music_gain: float = 0.42
+## Simultaneous voices. The prototype's `MAX_VOICES`, and ARCHITECTURE 12's audio budget.
+@export var max_voices: int = 14
+## How far a world sound carries, in tiles (the prototype's `HEAR_RANGE`). Past it, silence.
+@export var hear_range: float = 14.0
+## Sound id -> {file: String, gain: float, gap: float}.
+@export var cues: Dictionary = {}
+## Event type -> sound id, for the events with no name of their own.
+@export var events: Dictionary = {}
+## Context -> {file: String, gain: float}.
+@export var music: Dictionary = {}
+## Sound id -> music context, for a sound that changes the track (the boss arrival, an end
+## screen). Empty for a sound that leaves the music alone.
+@export var music_cues: Dictionary = {}
+
+
+## The cue row for a sound id, or an empty dictionary.
+func cue(sound_id: StringName) -> Dictionary:
+	return cues.get(sound_id, {})
+
+
+## The sound id a structured event type plays, or `&""`.
+func sound_for(event_type: StringName) -> StringName:
+	return events.get(event_type, &"")
+
+
+## The music context a sound switches to, or `&""`.
+func music_for(sound_id: StringName) -> StringName:
+	return music_cues.get(sound_id, &"")
+
+
+## The music row for a context, or an empty dictionary.
+func track(context: StringName) -> Dictionary:
+	return music.get(context, {})

@@ -27,6 +27,8 @@ var tools: Dictionary = {}
 var threats: Dictionary = {}
 var runs: Dictionary = {}
 var pads: Dictionary = {}
+## The audio map, one resource (T7.2).
+var audio: Dictionary = {}
 
 var problems: Array[String] = []
 var warnings: Array[String] = []
@@ -57,6 +59,7 @@ func load_from(root: String) -> bool:
 	threats = registry.threats
 	runs = registry.runs
 	pads = registry.pads
+	audio = registry.audio
 	_apply_perf()
 	loaded.emit()
 	return true

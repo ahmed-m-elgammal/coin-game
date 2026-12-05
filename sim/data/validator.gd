@@ -1,6 +1,6 @@
 class_name DataValidator
 extends RefCounted
-## The data rules of docs/ARCHITECTURE.md 6.2, V1 to V20.
+## The data rules of docs/ARCHITECTURE.md 6.2, V1 to V21.
 ##
 ## One entry point, because that is the contract tools/check_data.gd and the Data autoload both
 ## call:
@@ -51,6 +51,7 @@ static func validate(reg: DataRegistry) -> Dictionary:
 	_check_v18_name_keys(reg, problems)
 	_check_v19_m_t(reg, problems)
 	_check_v20_schema_version(reg, strings, problems)
+	_check_v21_audio(reg, problems, warnings)
 	return {"problems": problems, "warnings": warnings}
 
 
@@ -760,3 +761,70 @@ static func _csv_fields(line: String) -> Array:
 			cur += c
 	out.append(cur.strip_edges())
 	return out
+
+
+# --- V21 ------------------------------------------------------------------------------
+
+## The audio map: every cue and track points at a file that exists, every level is in range,
+## every structured event names a cue, and no WAV in the folder is orphaned.
+static func _check_v21_audio(reg: DataRegistry, problems: Array[String], warnings: Array[String]) -> void:
+	var entries: Array = reg.entries.get("audio", [])
+	if entries.is_empty():
+		_problem(problems, "data/audio", "V21", "no audio map; nothing in the game can make a sound")
+		return
+	if entries.size() > 1:
+		for e in entries:
+			_problem(problems, String(e["path"]), "V21", "one audio map only; there are %d" % entries.size())
+	var audio := entries[0]["def"] as AudioDef
+	var rel := String(entries[0]["path"])
+	for field in ["master_gain", "sfx_gain", "music_gain"]:
+		var v: float = float(audio.get(field))
+		if v <= 0.0 or v > 1.0:
+			_problem(problems, rel, "V21", "%s %s is outside (0, 1]" % [field, v])
+	if audio.max_voices < 1:
+		_problem(problems, rel, "V21", "max_voices must be at least 1")
+	if audio.hear_range <= 0.0:
+		_problem(problems, rel, "V21", "hear_range must be greater than 0")
+	var used: Array[String] = []
+	for id in audio.cues:
+		var cue: Dictionary = audio.cues[id]
+		var row := "%s cue %s" % [rel, id]
+		var path := String(cue.get("file", ""))
+		if path == "":
+			_problem(problems, row, "V21", "no file")
+			continue
+		if not path.begins_with("res://assets/audio/sfx/") or path.get_extension() != "wav":
+			_problem(problems, row, "V21", "%s is not a WAV under assets/audio/sfx (ASSETS.md 12.1)" % path)
+		elif not FileAccess.file_exists(path):
+			_problem(problems, row, "V21", "%s does not exist" % path)
+		used.append(path)
+		if float(cue.get("gain", 0.0)) <= 0.0:
+			_problem(problems, row, "V21", "gain must be greater than 0")
+		if float(cue.get("gap", 0.0)) < 0.0:
+			_problem(problems, row, "V21", "gap cannot be negative")
+	for type in audio.events:
+		var sound: StringName = audio.events[type]
+		if not audio.cues.has(sound):
+			_problem(problems, rel, "V21", "event %s plays %s, which is not a cue" % [type, sound])
+	for context in audio.music:
+		var track: Dictionary = audio.music[context]
+		var path := String(track.get("file", ""))
+		if not path.begins_with("res://assets/audio/music/") or path.get_extension() != "ogg":
+			_problem(problems, rel, "V21", "music %s: %s is not an OGG under assets/audio/music (ASSETS.md 12.2)" % [context, path])
+		elif not FileAccess.file_exists(path):
+			_problem(problems, rel, "V21", "music %s: %s does not exist" % [context, path])
+	for sound in audio.music_cues:
+		var context: StringName = audio.music_cues[sound]
+		if not audio.music.has(context):
+			_problem(problems, rel, "V21", "sound %s switches to music %s, which is not a track" % [sound, context])
+		elif not audio.cues.has(sound):
+			_problem(problems, rel, "V21", "music cue %s is not a sound" % sound)
+	# a file nothing can play is dead weight in the pck, so it is a warning, not silence
+	var dir := DirAccess.open("res://assets/audio/sfx")
+	if dir != null:
+		for f in dir.get_files():
+			if f.get_extension() != "wav":
+				continue
+			var path := "res://assets/audio/sfx/%s" % f
+			if not used.has(path):
+				_warn(warnings, path, "V21", "no cue plays this file; it ships and never sounds")
