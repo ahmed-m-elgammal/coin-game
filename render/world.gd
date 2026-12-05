@@ -22,6 +22,10 @@ extends Node3D
 @export var autopilot := false
 @export var show_debug := true
 
+## How high a plot's price floats above it. The prototype anchors its label 0.3 tiles up and
+## pushes the block down 18 px, which lands the price just over the top corner of the marker.
+const PAD_LABEL_Y := 0.34
+
 @onready var rig: CameraRig = $CameraRig
 @onready var scenery: Scenery = $Scenery
 @onready var enemies: EnemyPool = $Enemies
@@ -215,7 +219,7 @@ func _process(delta: float) -> void:
 	_sync_player(false)
 	enemies.sync(state.enemies, camera, _t)
 	_sync_buildings()
-	_sync_pads()
+	_sync_pads(delta)
 	_sync_helpers()
 	_sync_shots()
 	_sync_castle()
@@ -282,18 +286,42 @@ func _sync_buildings() -> void:
 			_buildings.erase(id)
 
 
-func _sync_pads() -> void:
-	var bal: Balance = state.bal
+func _sync_pads(delta: float = 0.0) -> void:
+	var coins: float = state.player.coins if state.player != null else 0.0
+	# the affordable pulse is one sine for the whole board, which is what the prototype's
+	# own single clock does: every plot the player can pay breathes together
+	var pulse := (sin(_t * 6.0) + 1.0) * 0.5
+	StandIns.set_pad_frame_pulse(0.75 + pulse * 0.25)
 	for pad in state.pads:
 		var entry: Dictionary = _pads.get(pad.id, {})
 		if entry.is_empty():
-			var node := StandIns.pad(pad.kind, bal.pad_radius)
+			var node := StandIns.pad()
 			node.position = Vector3(pad.x, 0.0, pad.y)
 			board.add_child(node)
-			entry = {"node": node, "fill": node.get_node_or_null("Fill")}
+			entry = {
+				"node": node,
+				"fill": node.get_node_or_null("Fill"),
+				"frame": node.get_node_or_null("Frame"),
+				"pop": 1.0,
+			}
 			_pads[pad.id] = entry
 		var node: Node3D = entry["node"]
 		node.visible = pad.active
+		# a plot pops in over half a second, and an upgrade plot is drawn at 0.72 of a build
+		# plot: both are the prototype's own numbers (view.ts, syncPads)
+		entry["pop"] = maxf(0.0, float(entry["pop"]) - delta * 2.0)
+		var pop: float = entry["pop"]
+		var grow: float = 1.0 + sin(pop * PI * 3.0) * pop * 0.25
+		if pad.small:
+			grow *= StandIns.PAD_SMALL_SCALE
+		node.scale = Vector3(grow, 1.0, grow)
+		var left: float = maxf(0.0, pad.cost - pad.paid)
+		var affordable: bool = pad.active and not pad.done and coins > 0.0 and coins >= left
+		var frame: MeshInstance3D = entry["frame"]
+		if frame != null:
+			frame.material_override = StandIns.pad_frame_material(affordable)
+			# a plot the player can pay lifts off the ground and pulses; the rest float
+			frame.position.y = pulse * 0.06 if affordable else sin(_t * 3.0) * 0.02
 		var fill: MeshInstance3D = entry["fill"]
 		if fill != null:
 			var frac: float = 0.0
@@ -301,7 +329,8 @@ func _sync_pads() -> void:
 				frac = clampf(pad.paid / pad.cost, 0.0, 1.0)
 			fill.visible = pad.active and not pad.done and frac > 0.0
 			if fill.visible:
-				fill.scale = Vector3(frac, 1.0, frac)
+				# the fill grows from the near edge like a bar, not out from the middle
+				fill.scale = Vector3(1.0, 1.0, maxf(frac, 0.001))
 	var live: Dictionary = {}
 	for pad in state.pads:
 		live[pad.id] = true
@@ -319,18 +348,21 @@ func _sync_pad_labels(camera: Camera3D) -> void:
 	var bal: Balance = state.bal
 	var max_d: float = bal.perf.label_max_distance if bal.perf != null else 18.0
 	var focus := Vector3(state.player.x, 0.0, state.player.y)
+	var coins: float = state.player.coins if state.player != null else 0.0
 	var live: Array = []
 	for pad in state.pads:
 		if not pad.active or pad.done:
 			continue
-		var pos := Vector3(pad.x, 0.9, pad.y)
+		var pos := Vector3(pad.x, PAD_LABEL_Y, pad.y)
 		if focus.distance_to(pos) > max_d:
 			continue
 		# a label for a plot off screen is a text reshape nobody sees
 		if camera != null and not camera.is_position_in_frustum(Vector3(pad.x, 0.0, pad.y)):
 			continue
 		var left: float = maxf(0.0, pad.cost - pad.paid)
-		labels.set_pad_label(pad.id, pos, LabelLayer.num(left))
+		# a price the player can pay turns green, the prototype's own cue
+		var colour: Color = LabelLayer.PAD_COLOUR_AFFORDABLE if coins > 0.0 and coins >= left else LabelLayer.PAD_COLOUR
+		labels.set_pad_label(pad.id, pos, LabelLayer.num(left), colour)
 		live.append(pad.id)
 	labels.retain_pads(live)
 

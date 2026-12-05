@@ -28,6 +28,20 @@ const FLOAT_RISE := 1.1
 ## Font size in pixels at `fixed_size`, and the world height of one pixel.
 const FONT_SIZE := 42
 const PIXEL_SIZE := 0.0014
+## How heavy the shadow behind a glyph is. A damage number wants a thick edge; a price is a
+## small glyph and wants a shadow instead, so the two are set apart here.
+const OUTLINE_SIZE := 10
+const PAD_OUTLINE := 6
+## A price is set at the size a damage number is and emboldened, because the prototype's cost
+## is the heaviest thing on a plot: 16 px at weight 800 over an 11 px name.
+const PAD_FONT_SIZE := 42
+## How much the price's glyph is emboldened. The prototype sets the cost at weight 800 and the
+## project's own font is not in the repository yet (docs/ASSETS.md 3.2), so the weight comes
+## from a `FontVariation` on the engine's fallback font until it is.
+const PAD_EMBOLDEN := 0.9
+## The prototype's own pair for a price: gold, and green the moment the player can pay it.
+const PAD_COLOUR := Color(1.0, 0.827451, 0.301961, 1.0)
+const PAD_COLOUR_AFFORDABLE := Color(0.490196, 1.0, 0.478431, 1.0)
 
 ## One entry per pooled label.
 var _entries: Array = []
@@ -38,6 +52,8 @@ var writes_this_frame := 0
 var writes_total := 0
 ## Labels currently visible.
 var visible_count := 0
+## The emboldened font a plot's price is drawn with, built once.
+static var _pad_font: FontVariation = null
 
 
 func _ready() -> void:
@@ -57,7 +73,7 @@ func _ensure() -> void:
 		label.no_depth_test = true
 		label.font_size = FONT_SIZE
 		label.pixel_size = PIXEL_SIZE
-		label.outline_size = 10
+		label.outline_size = OUTLINE_SIZE
 		label.outline_modulate = Color(0.0, 0.0, 0.0, 0.85)
 		label.modulate = Color(1.0, 1.0, 1.0, 1.0)
 		label.visible = false
@@ -72,12 +88,14 @@ func _ensure() -> void:
 			"age": 0.0,
 			"base_y": 0.0,
 			"pos": Vector3.ZERO,
+			"font": FONT_SIZE,
+			"outline": OUTLINE_SIZE,
 		})
 
 
 ## A pad's price, kept on the pad until it is built. The text is the cost left to pay, which
 ## is what the prototype shows on a plot.
-func set_pad_label(pad_id: int, pos: Vector3, text: String) -> void:
+func set_pad_label(pad_id: int, pos: Vector3, text: String, colour: Color = PAD_COLOUR) -> void:
 	_ensure()
 	var entry := _find(&"pad", pad_id)
 	if entry.is_empty():
@@ -86,10 +104,28 @@ func set_pad_label(pad_id: int, pos: Vector3, text: String) -> void:
 			return
 	var node: Label3D = entry["node"]
 	node.visible = true
+	if entry["font"] != PAD_FONT_SIZE:
+		node.font_size = PAD_FONT_SIZE
+		node.outline_size = PAD_OUTLINE
+		node.font = pad_font()
+		entry["font"] = PAD_FONT_SIZE
+		entry["outline"] = PAD_OUTLINE
+	if node.modulate != colour:
+		node.modulate = colour
 	if entry["pos"].distance_squared_to(pos) > 1e-4:
 		node.position = pos
 		entry["pos"] = pos
 	_request(entry, text)
+
+
+## The weight a price is drawn at: the fallback font, emboldened. One instance for the whole
+## layer, so a ring of plots shares it.
+static func pad_font() -> FontVariation:
+	if _pad_font == null:
+		_pad_font = FontVariation.new()
+		_pad_font.base_font = ThemeDB.fallback_font
+		_pad_font.variation_embolden = PAD_EMBOLDEN
+	return _pad_font
 
 
 ## A damage number: it rises, fades and is released.
@@ -102,6 +138,12 @@ func show_float(pos: Vector3, text: String, colour: Color) -> void:
 	node.position = pos
 	node.modulate = colour
 	node.visible = true
+	if entry["font"] != FONT_SIZE:
+		node.font_size = FONT_SIZE
+		node.outline_size = OUTLINE_SIZE
+		node.font = null
+		entry["font"] = FONT_SIZE
+		entry["outline"] = OUTLINE_SIZE
 	entry["pos"] = pos
 	entry["base_y"] = pos.y
 	entry["life"] = FLOAT_LIFE
@@ -191,6 +233,7 @@ func _release(entry: Dictionary) -> void:
 	var node: Label3D = entry["node"]
 	node.visible = false
 	node.text = ""
+	node.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	entry["kind"] = &""
 	entry["key"] = -1
 	entry["want"] = ""
