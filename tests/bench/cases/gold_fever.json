@@ -13,5 +13,13 @@
     2,
     3
   ],
-  "assert": "the run plays, goldFever reaches the wave log at level 1 and 7, and median waves cleared stays within 2 of the reference deck"
+  "l1": {
+    "loot": 0.25,
+    "enemy_count": 0.25
+  },
+  "l7": {
+    "loot": 0.4,
+    "enemy_count": 0.4
+  },
+  "assert": "coins per kill rise and so does the wave count, both held by caps.loot_mult and caps.enemy_count_mult"
 }

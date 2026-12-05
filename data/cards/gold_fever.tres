@@ -27,6 +27,6 @@ unlock_tier = 9
 name_key = "card.gold_fever.name"
 desc_key = "card.gold_fever.desc"
 icon_path = "res://assets/icons/cards/card_gold_fever.png"
-level_scaling = 0
+level_scaling = 1
 bench_case = "tests/bench/cases/gold_fever.json"
 effects = Array[ExtResource("2")]([SubResource("CardEffect_1"), SubResource("CardEffect_2")])

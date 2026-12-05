@@ -13,5 +13,13 @@
     2,
     3
   ],
-  "assert": "the run plays, bloodPact reaches the wave log at level 1 and 7, and median waves cleared stays within 2 of the reference deck"
+  "l1": {
+    "all_dmg": 0.35,
+    "castle_max_hp": -20
+  },
+  "l7": {
+    "all_dmg": 0.56,
+    "castle_max_hp": -32
+  },
+  "assert": "all damage rises by the stated share and the castle starts the stated health short, and caps.blood_pact_cap holds the field at 2.1 whatever else the deck carries"
 }

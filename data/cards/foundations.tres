@@ -20,6 +20,6 @@ unlock_tier = 1
 name_key = "card.foundations.name"
 desc_key = "card.foundations.desc"
 icon_path = "res://assets/icons/cards/card_foundations.png"
-level_scaling = 0
+level_scaling = 1
 bench_case = "tests/bench/cases/foundations.json"
 effects = Array[ExtResource("2")]([SubResource("CardEffect_1")])

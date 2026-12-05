@@ -13,5 +13,11 @@
     2,
     3
   ],
-  "assert": "the run plays, foundations reaches the wave log at level 1 and 7, and median waves cleared stays within 2 of the reference deck"
+  "l1": {
+    "upgrade_cost": -0.5
+  },
+  "l7": {
+    "upgrade_cost": -0.8
+  },
+  "assert": "an upgrade costs the stated share less, and caps.cost_floor holds a fully discounted upgrade at a quarter of its list price"
 }

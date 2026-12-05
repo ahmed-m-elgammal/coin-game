@@ -13,5 +13,11 @@
     2,
     3
   ],
-  "assert": "the run plays, siegeShot reaches the wave log at level 1 and 7, and median waves cleared stays within 2 of the reference deck"
+  "l1": {
+    "cannon_boss": 2.0
+  },
+  "l7": {
+    "cannon_boss": 2.6
+  },
+  "assert": "a cannon shot on a boss deals exactly the stated multiple at level 1 and 2.6 at level 7, two stacks land on x4.2 rather than x5, and caps.cannon_boss holds at 4.5"
 }

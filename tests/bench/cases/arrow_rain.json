@@ -13,5 +13,13 @@
     2,
     3
   ],
-  "assert": "the run plays, arrowRain reaches the wave log at level 1 and 7, and median waves cleared stays within 2 of the reference deck"
+  "l1": {
+    "arrow_rain_shots": 3,
+    "arrow_rain_every": 4
+  },
+  "l7": {
+    "arrow_rain_shots": 5,
+    "arrow_rain_every": 3
+  },
+  "assert": "the volley fires three arrows on every fourth shot at level 1 and five on every third at level 7, so the arrows per shot rise by the bible's 1.11 ratio and median waves cleared stays within 2 of the reference deck"
 }

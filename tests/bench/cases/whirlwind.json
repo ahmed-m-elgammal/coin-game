@@ -13,5 +13,13 @@
     2,
     3
   ],
-  "assert": "the run plays, whirlwind reaches the wave log at level 1 and 7, and median waves cleared stays within 2 of the reference deck"
+  "l1": {
+    "whirlwind": 1.0,
+    "whirlwind_reach": 0.0
+  },
+  "l7": {
+    "whirlwind": 1.25,
+    "whirlwind_reach": 0.6
+  },
+  "assert": "every enemy in reach takes a share of the sword hit, a quarter more at level 7, and the cleave circle grows by 0.6 tiles without passing the registry ceiling of 2.0"
 }
