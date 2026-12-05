@@ -98,6 +98,18 @@ func bank(run_key: String, gold_paid: int, copy_split: Dictionary, won: bool, ti
 	return payout
 
 
+## Pay for one level of `id`: take the gold and the copies and raise the level. The caller has
+## already checked (`Leveling.check`); this refuses, and changes nothing, if the wallet is short.
+func level_up(id: StringName, gold_cost: int, copy_cost: int) -> bool:
+	if gold < gold_cost or copies_of(id) < copy_cost:
+		return false
+	gold -= gold_cost
+	copies[String(id)] = copies_of(id) - copy_cost
+	levels[String(id)] = level_of(id) + 1
+	pristine = false
+	return true
+
+
 func to_dict() -> Dictionary:
 	return {
 		"schema_version": DataSchema.SCHEMA_VERSION,

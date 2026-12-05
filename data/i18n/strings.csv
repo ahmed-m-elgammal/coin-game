@@ -238,3 +238,8 @@ tool.conscription.name,Conscription,
 tool.conscription.desc,Presses villagers into service on the spot for the rest of the run,
 tool.truce.name,Truce,
 tool.truce.desc,For a few breaths nothing spawns and nothing swings at the castle,
+leveling.unknown,That card or hero does not exist,Esa carta o héroe no existe
+leveling.locked,Locked: clear threat {n} to open it,Bloqueado: supera la amenaza {n} para abrirlo
+leveling.max,Already at the top level,Ya está en el nivel máximo
+leveling.gold,Needs {n} more gold,Faltan {n} de oro
+leveling.copies,Needs {n} more copies,Faltan {n} copias

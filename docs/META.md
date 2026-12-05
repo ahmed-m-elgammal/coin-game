@@ -44,6 +44,18 @@ levels could never progress. Consequence to watch: with 8 cards and a few heroes
 gets about 1 copy in 10 of the random share, so hero levels are slower than card levels. The split
 is one function, `Rewards.split_copies`, so a playtest can change it in one place.
 
+**Bench evidence for the power index (slice 4).** `PowerIndex` reproduces the bible's 3.14 table
+within 0.001 on the starting deck, cards only: 1.030, 1.060, 1.091, 1.121, 1.153, 1.184 for levels
+2 to 7; with the hero at the same level the index is 1.049 to 1.313. Case
+`tests/bench/cases/loadout_levels.json` (starting deck and hero at level 7, tier 0, seeds 1 to 3,
+60,000 steps): 3 of 3 wins, median 20 waves, against 20 for level 1, and the castle ends at 100 of
+100 health with levels against 85 of 85 at level 1 with the index on, and the same with it off.
+**Limit of that evidence:** tier 0 is a tutorial the autopilot wins at every level, so the clear
+rate cannot show the index doing its job. The index is proved by the table and by the tests on
+how health follows it, not by a clear-rate change. It needs the harder threat tiers to be measured
+for real, and the tier workstream should re-run this case on each new tier. No level cap is
+needed on this evidence: a level 7 deck is not a broken run, and the index returns about 5% net.
+
 ## 4. What unlocks when
 
 Content already carries `unlock_tier` (starting 8 cards and Rogue at -1; Tinker and 5 cards at 1;

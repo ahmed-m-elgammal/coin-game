@@ -227,3 +227,19 @@ func loadout() -> Dictionary:
 		out["hero_level"] = profile.level_of(profile.hero)
 	out["levels"] = profile.levels.duplicate()
 	return out
+
+
+## Level `id` up one step. Returns the reasons it was refused (`Leveling.check`), or an empty
+## array when it was paid for and saved. A refusal takes nothing.
+func level_up(id: StringName) -> Array[Dictionary]:
+	var reg: DataRegistry = Sim.catalog()
+	if profile == null or reg == null:
+		return []
+	var reasons := Leveling.check(profile, id, reg)
+	if not reasons.is_empty():
+		return reasons
+	var price := Leveling.cost(reg.balance, Leveling.def_of(reg, id), profile.level_of(id))
+	if profile.level_up(id, int(price["gold"]), int(price["copies"])):
+		save_profile()
+		profile_changed.emit()
+	return reasons
