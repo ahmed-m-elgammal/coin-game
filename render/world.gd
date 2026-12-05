@@ -30,8 +30,14 @@ var showcase := false
 ## Drawing choices for the backdrop: which seed it replays, how many steps it is played ahead
 ## so the board already has towers on it, how tight the camera sits and how fast it orbits.
 const SHOWCASE_SEED := 2026
-const SHOWCASE_WARMUP_STEPS := 5400
-const SHOWCASE_ZOOM := 1.0
+const SHOWCASE_MAX_WARMUP_STEPS := 40000
+const SHOWCASE_WAVE := 5
+const SHOWCASE_TOWERS := 4
+const SHOWCASE_ENEMIES := 5
+## The castle sits this far below the screen's middle, in half-heights, so it centres in the
+## room between the logo and the Play button instead of in the whole screen.
+const SHOWCASE_LOWER := 0.08
+const SHOWCASE_ZOOM := 1.12
 const SHOWCASE_ORBIT_RATE := 0.12
 
 ## How high a plot's price floats above it. The prototype anchors its label 0.3 tiles up and
@@ -142,18 +148,24 @@ func start_showcase() -> void:
 		return
 	var dt: float = Sim.step_dt(run)
 	var steer := PackedFloat64Array([0.0, 0.0])
-	for i in SHOWCASE_WARMUP_STEPS:
+	# play ahead until the board has towers up and enemies walking in, so the first frame
+	# of the title already looks like a game in progress
+	for i in SHOWCASE_MAX_WARMUP_STEPS:
 		SimAutopilot.steer(run, steer)
 		Sim.step(run, dt, steer[0], steer[1])
 		SimAutopilot.economy(run)
 		SimAutopilot.resolve_offer(run)
 		if run.over:
 			break
+		if run.wave >= SHOWCASE_WAVE and run.buildings.size() >= SHOWCASE_TOWERS and run.enemies.size() >= SHOWCASE_ENEMIES and not run.offer_active:
+			break
 	attach(run)
 	showcase = true
 	labels.visible = false
 	rig.follow = false
 	rig.zoom = SHOWCASE_ZOOM
+	rig.camera.size = CameraRig.size_for_viewport(get_viewport().get_visible_rect().size) / rig.zoom
+	rig.camera.v_offset = -SHOWCASE_LOWER * rig.camera.size
 	rig.global_position = Vector3(run.bal.base_x, 0.0, run.bal.base_y)
 
 
@@ -166,6 +178,9 @@ func attach(run: SimState) -> void:
 		labels.visible = true
 		rig.follow = true
 		rig.rotation = Vector3.ZERO
+		# the showcase lowers the camera under the logo; a real run frames itself below the HUD
+		# bar instead, and its zoom is data (Balance.run_camera_zoom), set just below
+		rig.camera.v_offset = 0.0
 	state = run
 	_clear_board()
 	_accum = 0.0

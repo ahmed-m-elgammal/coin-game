@@ -44,6 +44,10 @@ func is_shown() -> bool:
 # --- build ------------------------------------------------------------------------------
 
 func _build() -> void:
+	var ambience := TitleAmbience.new()
+	ambience.name = "Ambience"
+	add_child(ambience)
+
 	var margin := MarginContainer.new()
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_theme_constant_override("margin_top", 28)
