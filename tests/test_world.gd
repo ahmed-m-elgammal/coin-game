@@ -1,0 +1,330 @@
+extends SceneTree
+## Proves E5's render layer against a real `SimState`: the board is at the data's positions,
+## the forest is bucketed into sectors that contain their own props, the enemy pool culls and
+## reuses, the labels write on change and within a budget, and a tower or castle level swap is
+## a different mesh.
+##
+##   godot --headless --script tests/test_world.gd
+##
+## Nothing here needs a GPU: the nodes exist, the transforms are set, the counters are real.
+## The pixels are in tools/world_shot.gd.
+##
+## Exit: 0 pass, 1 failure.
+
+const WORLD := preload("res://scenes/world.tscn")
+const Stand = preload("res://render/stand_ins.gd")
+const Merge = preload("res://render/merge_static.gd")
+
+var failures := 0
+var checks := 0
+var world: Node = null
+var st: SimState = null
+
+
+func _initialize() -> void:
+	st = Sim.create(7)
+	world = WORLD.instantiate()
+	world.autostart = false
+	world.show_debug = false
+	get_root().add_child(world)
+	world.attach(st)
+	# the test drives the frame itself, so the engine's own tick cannot race the checks
+	world.set_process(false)
+	world.set_physics_process(false)
+
+
+func _process(_delta: float) -> bool:
+	# one frame first: CameraRig builds its Camera3D in _ready, and every cull check needs it
+	_run()
+	return true
+
+
+func _run() -> void:
+	# the camera rig follows the player by lerping; a test that runs one frame has to stop the
+	# follow and place it, or the rig is still on its way from the origin
+	world.rig.follow = false
+	world.rig.global_position = Vector3(st.player.x, 0.0, st.player.y)
+	_check_ground()
+	_check_pads()
+	_check_scenery()
+	_check_pool()
+	_check_labels()
+	_check_tower_levels()
+	_check_castle()
+	_check_coins()
+	_finish()
+
+
+# =====================================================================================
+
+func _check_ground() -> void:
+	var ground: Node = world.board.get_node_or_null("Ground")
+	_check(ground != null, "the board has ground")
+	if ground == null:
+		return
+	_check(ground.get_child_count() == 4, "the ground is four discs (forest, meadow, dirt, clearing), not %d" % ground.get_child_count())
+	_check(ground.position.distance_to(Vector3(st.bal.base_x, 0.0, st.bal.base_y)) < 0.001, "the ground is centred on the castle")
+
+
+func _check_pads() -> void:
+	_check(world._pads.size() == st.pads.size(), "every pad has a node (%d of %d)" % [world._pads.size(), st.pads.size()])
+	var placed := true
+	for pad in st.pads:
+		var entry: Dictionary = world._pads.get(pad.id, {})
+		if entry.is_empty():
+			placed = false
+			continue
+		var node: Node3D = entry["node"]
+		if node.position.distance_to(Vector3(pad.x, 0.0, pad.y)) > 0.001:
+			placed = false
+	_check(placed, "every pad node sits at its data position")
+	var visible := 0
+	for pad in st.pads:
+		if (world._pads[pad.id]["node"] as Node3D).visible:
+			visible += 1
+	var unlocked := 0
+	for pad in st.pads:
+		if pad.active:
+			unlocked += 1
+	_check(visible == unlocked, "a pad is drawn only once it is unlocked (%d drawn, %d unlocked)" % [visible, unlocked])
+
+
+func _check_scenery() -> void:
+	var scenery: Scenery = world.scenery
+	_check(scenery.instance_count() == st.props.size(), "every prop is instanced once (%d of %d)" % [scenery.instance_count(), st.props.size()])
+	_check(scenery.sector_count() == st.bal.perf.scenery_sectors, "the forest uses the sector count from Perf")
+	_check(scenery.mesh_node_count() <= scenery.sector_count() * scenery.species_count(), "at most one MultiMesh per species per sector (%d nodes)" % scenery.mesh_node_count())
+	# every prop's position is inside the sector box it was bucketed into
+	var contained := true
+	for prop in st.props:
+		var angle := atan2(prop.y - st.bal.base_y, prop.x - st.bal.base_x)
+		var sector: int = int(floor((angle + PI) / (PI * 2.0) * float(scenery.sector_count()))) % scenery.sector_count()
+		var box: AABB = scenery.sector_box(sector)
+		var p := Vector3(prop.x, 0.0, prop.y)
+		if not box.has_point(p) and not _near_box(box, p):
+			contained = false
+	_check(contained, "every prop is inside the sector box it was bucketed into")
+	# the frustum test drops sectors: stand at the meadow edge looking into the forest ring
+	var camera: Camera3D = world.rig.camera
+	world.rig.global_position = Vector3(st.bal.base_x, 0.0, st.bal.base_y + 10.0)
+	var visible: Array = scenery.visible_sectors(camera)
+	_check(visible.size() > 0 and visible.size() < scenery.sector_count(), "the camera sees some sectors and not all (%d of %d)" % [visible.size(), scenery.sector_count()])
+	world.rig.global_position = Vector3(st.player.x, 0.0, st.player.y)
+
+
+func _near_box(box: AABB, p: Vector3) -> bool:
+	var grown := box.grow(0.001)
+	return grown.has_point(p)
+
+
+func _check_pool() -> void:
+	var pool: EnemyPool = world.enemies
+	var camera: Camera3D = world.rig.camera
+	# 90 enemies in front of the camera: the frame T5.4 is about
+	_spawn(90, true)
+	world._process(1.0 / 60.0)
+	_check(pool.on_screen + pool.off_screen == 90, "every enemy is either on screen or culled (%d + %d)" % [pool.on_screen, pool.off_screen])
+	_check(pool.on_screen >= 60, "at least 60 of 90 are on screen (%d)" % pool.on_screen)
+	_check(pool.animated == pool.on_screen, "only on screen enemies animate (%d animated, %d on screen)" % [pool.animated, pool.on_screen])
+	_check(pool.created_count() <= st.bal.perf.max_pooled_enemies, "the pool respects Perf.max_pooled_enemies")
+	# every view of a culled enemy is hidden
+	var hidden := true
+	var planes := camera.get_frustum()
+	for id in pool._live:
+		var view: Dictionary = pool._live[id]
+		var e: SimState.EnemyState = _enemy_by_id(id)
+		if e == null:
+			continue
+		if not EnemyPool._on_screen(planes, Vector3(e.x, 0.0, e.y), e.fly) and (view["node"] as Node3D).visible:
+			hidden = false
+	_check(hidden, "a culled enemy's node is not visible")
+	# everything off screen: no animation work at all
+	for e in st.enemies:
+		e.x += 200.0
+	world._process(1.0 / 60.0)
+	_check(pool.on_screen == 0, "nothing is on screen 200 tiles away (%d)" % pool.on_screen)
+	_check(pool.animated == 0, "off screen enemies cost no animation (%d animated)" % pool.animated)
+	# the cull's own test agrees with the engine's, which is the one the renderer applies
+	var agree := true
+	for e in st.enemies:
+		var pos := Vector3(e.x - 200.0, 0.0, e.y)
+		var mine: bool = EnemyPool._on_screen(planes, pos, e.fly)
+		var engine := camera.is_position_in_frustum(pos + Vector3(0.0, 0.4 + e.fly, 0.0)) \
+			or camera.is_position_in_frustum(pos + Vector3(0.0, 1.6 + e.fly, 0.0))
+		if mine != engine:
+			agree = false
+	_check(agree, "the pooled cull agrees with Camera3D.is_position_in_frustum on every enemy")
+	# the pool is a pool: a second wave reuses the first wave's views
+	var built := pool.created_count()
+	_release_all()
+	world._process(1.0 / 60.0)
+	_spawn(90, true)
+	world._process(1.0 / 60.0)
+	_check(pool.created_count() == built, "a second wave builds no new views (%d then %d)" % [built, pool.created_count()])
+	# a death leaves a corpse that the pool owns, not the simulation
+	pool.spawn_death(&"warrior", st.bal.base_x, st.bal.base_y, false, 1.0)
+	_check(pool.death_count() == 1, "an enemy death puts one corpse in the pool")
+	_release_all()
+	world._process(1.0 / 60.0)
+
+
+func _check_labels() -> void:
+	var labels: LabelLayer = world.labels
+	_check(labels.writes_this_frame <= LabelLayer.MAX_WRITES_PER_FRAME, "the label layer wrote at most its budget (%d)" % labels.writes_this_frame)
+	# every pooled label is a billboard, fixed size and drawn over the world
+	var flags := true
+	for entry in labels._entries:
+		var node: Label3D = entry["node"]
+		if node.billboard != BaseMaterial3D.BILLBOARD_ENABLED or not node.fixed_size or not node.no_depth_test:
+			flags = false
+	_check(flags, "every label is a fixed size billboard that ignores depth")
+	# a pad label is written once and then left alone
+	labels.set_pad_label(9999, Vector3(0.0, 1.0, 0.0), "42")
+	labels._process(1.0 / 60.0)
+	_check(labels.writes_total >= 1, "a new pad label writes once")
+	var before := labels.writes_total
+	labels._process(1.0 / 60.0)
+	labels._process(1.0 / 60.0)
+	_check(labels.writes_total == before, "an unchanged label writes nothing (%d then %d)" % [before, labels.writes_total])
+	# the budget: 40 new labels in one frame cannot all write in that frame
+	labels._process(1.0 / 60.0)
+	for i in range(40):
+		labels.show_float(Vector3(0.0, 1.0, 0.0), str(i), Color.WHITE)
+	labels._process(1.0 / 60.0)
+	_check(labels.writes_this_frame <= LabelLayer.MAX_WRITES_PER_FRAME, "40 labels in one frame stay inside the write budget (%d)" % labels.writes_this_frame)
+	# the damage number is a key and a number, not a literal
+	var text := LabelLayer.damage_text(3.0)
+	_check(text.contains("3"), "a damage number formats its number (\"%s\")" % text)
+	_check(LabelLayer.num(3.0) == "3" and LabelLayer.num(2.5) == "2.5", "the number format drops a whole number's decimal tail")
+
+
+func _check_tower_levels() -> void:
+	# build the first free plot the way the game does, then level it up
+	var pad: SimState.PadState = null
+	for candidate in st.pads:
+		if candidate.active and not candidate.done and candidate.kind == &"build":
+			pad = candidate
+			break
+	_check(pad != null, "the run has a build plot to raise")
+	if pad == null:
+		return
+	st.player.coins = pad.cost
+	pad.paid = pad.cost
+	PlayerSim.complete_pad(st, pad)
+	world._process(1.0 / 60.0)
+	_check(st.buildings.size() == 1, "finishing the plot raises one tower")
+	if st.buildings.is_empty():
+		return
+	var b: SimState.BuildingState = st.buildings[0]
+	var entry: Dictionary = world._buildings.get(b.id, {})
+	_check(not entry.is_empty(), "the tower has a node")
+	var node: MeshInstance3D = entry["node"]
+	_check(node.position.distance_to(Vector3(b.x, 0.0, b.y)) < 0.001, "the tower stands on its plot")
+	var level_one: String = Merge.mesh_signature(node.mesh)
+	b.level = 3
+	world._process(1.0 / 60.0)
+	var level_three: String = Merge.mesh_signature((world._buildings[b.id]["node"] as MeshInstance3D).mesh)
+	_check(level_one != level_three, "a level 3 tower is a different mesh from a level 1")
+	_check((world._buildings[b.id]["node"] as MeshInstance3D).mesh.get_surface_count() == 1, "a built tower is one surface")
+	# and it is one draw call: one MeshInstance3D per tower, one surface each
+	var towers := 0
+	for child in world.board.get_children():
+		if child is MeshInstance3D and child.name == "Tower":
+			towers += 1
+	_check(towers == st.buildings.size(), "one MeshInstance3D per built tower (%d for %d)" % [towers, st.buildings.size()])
+
+
+func _check_castle() -> void:
+	var one: String = Merge.mesh_signature(_merge(Stand.castle(1, false)))
+	var three: String = Merge.mesh_signature(_merge(Stand.castle(3, false)))
+	var damaged: String = Merge.mesh_signature(_merge(Stand.castle(3, true)))
+	_check(one != three, "castle level 3 is not castle level 1")
+	_check(three != damaged, "a damaged castle is not an undamaged one")
+	st.castle_level = 3
+	st.base_hp = st.base_max * 0.5
+	world._process(1.0 / 60.0)
+	_check(world._castle != null and world._castle_key == "3:true", "the world swaps the castle when its level or health changes")
+	# the kennel and the hut are at the helper plots and follow the helper level
+	var kennel_found := false
+	for pad in st.pads:
+		if pad.helper_kind == &"dog":
+			kennel_found = true
+	_check(world._kennel != null and kennel_found, "the kennel stands at its plot")
+	if world._kennel != null:
+		var want := Vector3(_helper_pad_x(&"dog") + st.bal.dog_home_offset_x, 0.0, _helper_pad_y(&"dog"))
+		_check(world._kennel.position.distance_to(want) < 0.001, "the kennel is at the dog's home offset")
+
+
+func _check_coins() -> void:
+	var c := SimState.DropState.new()
+	c.id = SimState.take_id(st)
+	c.x = st.bal.base_x + 1.0
+	c.y = st.bal.base_y
+	c.z = 0.0
+	c.worth = 5.0
+	st.drops.append(c)
+	world._process(1.0 / 60.0)
+	_check(world.coins.drawn >= 1, "a coin on the ground is drawn")
+	_check(world.coins.drawn <= st.bal.perf.coin_visible_cap, "the coin field respects its visible cap")
+	_check(world.coins._mm.visible_instance_count == world.coins.drawn, "the MultiMesh draws exactly what was written")
+
+
+# =====================================================================================
+
+func _spawn(count: int, around_player: bool) -> void:
+	for i in range(count):
+		var e: SimState.EnemyState = Waves.spawn_enemy(st)
+		if around_player:
+			var a: float = PI * 2.0 * float(i) / float(count)
+			var r: float = 2.5 + 1.5 * float(i % 3)
+			e.x = st.player.x + cos(a) * r
+			e.y = st.player.y + sin(a) * r
+	st.events.clear()
+
+
+func _release_all() -> void:
+	for e in st.enemies:
+		st.release_enemy(e)
+	st.enemies.clear()
+
+
+func _enemy_by_id(id: int) -> SimState.EnemyState:
+	for e in st.enemies:
+		if e.id == id:
+			return e
+	return null
+
+
+func _helper_pad_x(kind: StringName) -> float:
+	for pad in st.pads:
+		if pad.helper_kind == kind:
+			return pad.x
+	return 0.0
+
+
+func _helper_pad_y(kind: StringName) -> float:
+	for pad in st.pads:
+		if pad.helper_kind == kind:
+			return pad.y
+	return 0.0
+
+
+func _merge(node: Node3D) -> ArrayMesh:
+	var mesh := Merge.bake_uncached(node)
+	node.free()
+	return mesh
+
+
+func _check(condition: bool, what: String) -> void:
+	checks += 1
+	if condition:
+		print("  ok   %s" % what)
+	else:
+		failures += 1
+		printerr("  FAIL %s" % what)
+
+
+func _finish() -> void:
+	print("test_world: %d checks, %d failures" % [checks, failures])
+	print("test_world: RESULT: %s" % ("PASS" if failures == 0 else "FAIL"))
+	quit(0 if failures == 0 else 1)
