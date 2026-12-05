@@ -59,15 +59,28 @@ func _build() -> void:
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(spacer)
-	_play = UiKit.button("title.play", true, UiKit.SIZE_HEAD)
+	var play_row := MarginContainer.new()
+	play_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	play_row.add_theme_constant_override("margin_left", 6)
+	play_row.add_theme_constant_override("margin_right", 6)
+	_play = GameButton.make("title.play", true, 40, GameButton.Mark.PLAY)
 	_play.name = "Play"
-	_play.custom_minimum_size = Vector2(0.0, UiKit.TOUCH + 8.0)
+	_play.custom_minimum_size = Vector2(0.0, 92.0)
 	_play.pressed.connect(_on_play)
-	column.add_child(_play)
-	_settings = UiKit.button("title.settings", false, UiKit.SIZE_BODY)
+	play_row.add_child(_play)
+	column.add_child(play_row)
+
+	# settings is a gear in the corner of the world, not a row of the menu
+	_settings = GameButton.make("", false, 20, GameButton.Mark.GEAR)
 	_settings.name = "Settings"
+	_settings.custom_minimum_size = Vector2(52.0, 52.0)
+	_settings.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_settings.offset_left = -52.0
+	_settings.offset_bottom = 52.0
+	_settings.offset_top = 0.0
+	_settings.offset_right = 0.0
 	_settings.pressed.connect(_on_settings)
-	column.add_child(_settings)
+	add_child(_settings)
 
 
 ## The tier is chosen in data: with one threat tier in the content there is nothing to pick,
