@@ -167,6 +167,41 @@ func _check_pool() -> void:
 	_check(pool.death_count() == 1, "an enemy death puts one corpse in the pool")
 	_release_all()
 	world._process(1.0 / 60.0)
+	_check_hit_flash()
+
+
+func _check_hit_flash() -> void:
+	var pool: EnemyPool = world.enemies
+	_spawn(90, true)
+	world._process(1.0 / 60.0)
+	# a hit lights the enemy white: one shared overlay per part, at full strength
+	var target: SimState.EnemyState = null
+	for e in st.enemies:
+		var view: Dictionary = pool._live.get(e.id, {})
+		if not view.is_empty() and (view["node"] as Node3D).visible:
+			target = e
+			break
+	_check(target != null, "an on screen enemy exists to flash")
+	if target == null:
+		return
+	target.hit = st.bal.enemy_hit_flash
+	world._process(1.0 / 60.0)
+	var view: Dictionary = pool._live[target.id]
+	var lit: int = 0
+	for mesh: GeometryInstance3D in view["meshes"]:
+		if mesh.material_overlay != null:
+			lit += 1
+	_check(lit == view["meshes"].size() and lit > 0, "a hit flashes every part of the enemy (%d of %d)" % [lit, view["meshes"].size()])
+	# the flash clears when the hit has decayed, and a released view carries none into reuse
+	target.hit = 0.0
+	world._process(1.0 / 60.0)
+	var cleared: int = 0
+	for mesh: GeometryInstance3D in view["meshes"]:
+		if mesh.material_overlay == null:
+			cleared += 1
+	_check(cleared == view["meshes"].size(), "the flash clears when the hit decays")
+	_release_all()
+	world._process(1.0 / 60.0)
 
 
 func _check_labels() -> void:

@@ -118,7 +118,7 @@ func attach(run: SimState) -> void:
 	_ground.position = Vector3(bal.base_x, 0.0, bal.base_y)
 	board.add_child(_ground)
 	scenery.build(state.props, bal, perf)
-	enemies.setup(perf, state.enemy_defs)
+	enemies.setup(perf, state.enemy_defs, state.bal.enemy_hit_flash)
 	coins.setup(perf)
 	_build_castle()
 	_build_homes()

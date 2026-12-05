@@ -282,6 +282,22 @@ and it folds a weapon (or the bat's eyes) into the mesh weighted to the bone it 
 sword is not a draw call per enemy. That is 6.1's bake, done. The 90 character frame in section
 4's table, 1,260 draw calls for enemies alone, is now 360 for the same 90.
 
+### 5.6 The hit flash's draw calls (feat/ui-feel)
+
+A hit flashes the enemy white for `Balance.enemy_hit_flash` seconds (0.12). The flash is a
+`material_overlay` from a set of four shared materials, one per alpha step, so there is no per
+enemy material clone (port plan 2.5, trap 5), and it re-renders each lit mesh while it is lit:
+one extra draw call per surface, colour and shadow, for up to 0.12 s after each hit.
+
+Not separately measured; the method is the count. The worst realistic case is the busiest
+0.12 s of a wave: the wave 3 frame in 5.5 has two towers and the hero striking, which lights a
+handful of enemies at once. At two surfaces per skeleton that is 4 extra calls per lit enemy,
+so a dozen simultaneous flashes add about 50 against the 52 of headroom the 5.5 frame has.
+That is the whole band's margin in the worst 0.12 s of a wave, so if D10 lands on a 2019 phone
+the flash joins the lever list above: quantize harder (fewer steps), skip the overlay in the
+shadow pass, or flash only the nearest N lit enemies. On anything newer it is noise: the same
+12 enemies without the flash are already 48 draw calls.
+
 ## 6. Deliberately deferred, with the decision each one needs
 
 ### 6.1 Merge each character's seven mesh parts into one. Landed with the art drop.

@@ -27,6 +27,12 @@ const BAR_HEIGHT := 0.13
 ## its dying list at 40).
 const DEATH_LIFE := 1.2
 const MAX_DEATHS := 40
+## The white pop a hit lands with. The prototype clones a material per enemy to flash; the
+## port plan (2.5, trap 5) forbids that, so the flash is four shared overlay materials and a
+## quantized alpha. Four steps at `Balance.enemy_hit_flash` seconds (0.12) read as a smooth
+## fade, and a flashing enemy costs one extra draw call per part only while it is lit.
+const FLASH_STEPS := 4
+const FLASH_ALPHA := 0.85
 
 ## The on-screen cull. Tools only: the perf probe turns it off so the same frame can be
 ## measured with it on and off. Nothing in the shipped scene sets it.
@@ -50,11 +56,25 @@ var on_screen := 0
 var off_screen := 0
 var animated := 0
 var bars_shown := 0
+## How long `EnemyState.hit` takes to decay, read from the balance data at setup, so the
+## flash and the squash are normalized against the number the designer tunes.
+var _flash_time := 0.12
+## Index 0 is "no flash"; 1 to FLASH_STEPS are the shared overlays, weakest to strongest.
+var _flash_materials: Array = [null]
 
 
-func setup(perf: Perf, defs: Dictionary) -> void:
+func setup(perf: Perf, defs: Dictionary, flash_time: float = 0.12) -> void:
 	_cap = maxi(1, perf.max_pooled_enemies if perf != null else 120)
 	_defs = defs
+	_flash_time = maxf(0.001, flash_time)
+	_flash_materials = [null]
+	for step in range(1, FLASH_STEPS + 1):
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(1.0, 1.0, 1.0, FLASH_ALPHA * float(step) / FLASH_STEPS)
+		mat.disable_receive_shadows = true
+		_flash_materials.append(mat)
 	_bar_back_material = StandardMaterial3D.new()
 	_bar_back_material.albedo_color = Color(0.05, 0.05, 0.05, 0.75)
 	_bar_back_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -99,6 +119,7 @@ func sync(enemies: Array, camera: Camera3D, t: float) -> void:
 		if not on:
 			off_screen += 1
 			(bar["root"] as Node3D).visible = false
+			_set_flash(view, 0.0)
 			continue
 		on_screen += 1
 		animated += 1
@@ -123,12 +144,14 @@ func sync(enemies: Array, camera: Camera3D, t: float) -> void:
 			var amp: float = 0.07 if e.fly == 0.0 else 0.16
 			body.position.y = absf(sin(t * 9.0 + phase)) * amp
 			body.rotation.x = (sin(t * 9.0 + phase) * 0.06) if view["moving"] else 0.0
-		# hit feedback: a squash that decays, no extra material
-		if e.hit > 0.0 and body != null:
-			var squash: float = clampf(e.hit * 4.0, 0.0, 1.0)
-			body.scale = Vector3(1.0 + 0.18 * squash, 1.0 - 0.14 * squash, 1.0 + 0.18 * squash)
+		# hit feedback: a white flash and a squash, both full strength the instant the hit
+		# lands and decaying with the balance number (`hit * 4.0` peaked the squash at 0.48)
+		var flash: float = clampf(e.hit / _flash_time, 0.0, 1.0) if e.hit > 0.0 else 0.0
+		if flash > 0.0 and body != null:
+			body.scale = Vector3(1.0 + 0.18 * flash, 1.0 - 0.14 * flash, 1.0 + 0.18 * flash)
 		elif body != null:
 			body.scale = Vector3.ONE
+		_set_flash(view, flash)
 		# the bar, only while damaged
 		var frac: float = 0.0 if e.max_hp <= 0.0 else clampf(e.hp / e.max_hp, 0.0, 1.0)
 		var show: bool = frac < 0.999 and not e.dead
@@ -233,6 +256,8 @@ func _build_view(kind: StringName, camera: Camera3D) -> Dictionary:
 		"kind": kind,
 		"body": body,
 		"bar": bar,
+		"meshes": _collect_meshes(node),
+		"flash": 0,
 		"has_clips": has_clips,
 		"phase": float(_created) * 0.7,
 		"last_x": 0.0,
@@ -242,6 +267,32 @@ func _build_view(kind: StringName, camera: Camera3D) -> Dictionary:
 		"age": 0.0,
 		"life": 0.0,
 	}
+
+
+## Every mesh under the view, once at build: the flash paints these, not the root, so a
+## merged character is lit in one assignment per part and a stand-in in one.
+static func _collect_meshes(node: Node) -> Array:
+	var out: Array = []
+	_collect_meshes_into(node, out)
+	return out
+
+
+static func _collect_meshes_into(node: Node, out: Array) -> void:
+	if node is GeometryInstance3D:
+		out.append(node)
+	for child in node.get_children():
+		_collect_meshes_into(child, out)
+
+
+## Paint or clear the white pop. The step count is the write guard: a decaying flash crosses
+## four materials in 0.12 s, so the per frame cost is zero except on the frames it changes.
+func _set_flash(view: Dictionary, flash: float) -> void:
+	var step: int = mini(int(ceil(flash * FLASH_STEPS)), FLASH_STEPS) if flash > 0.0 else 0
+	if int(view["flash"]) == step:
+		return
+	view["flash"] = step
+	for mesh: GeometryInstance3D in view["meshes"]:
+		mesh.material_overlay = _flash_materials[step]
 
 
 func _build_bar() -> Dictionary:
@@ -279,6 +330,7 @@ func _release(id: int) -> void:
 	_live.erase(id)
 	var node: Node3D = view["node"]
 	node.visible = false
+	_set_flash(view, 0.0)
 	(view["bar"]["root"] as Node3D).visible = false
 	# the kind lives on the view, so the free list stays per kind and a wave of one kind
 	# never rebuilds a mesh
