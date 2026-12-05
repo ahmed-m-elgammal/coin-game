@@ -1,4 +1,6 @@
 {
+  "name": "knockback",
+  "single_level": "knockback is one rule measured over eight seeds; the case compares seeds, not card levels",
   "card": "",
   "deck": [],
   "reference_deck": [],

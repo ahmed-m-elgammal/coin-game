@@ -859,6 +859,15 @@ is the same block with the tool's own field once the five tools land (T10.2). A 
 `tools`, the only tool ids its runs may buy: five tools in one run cannot each sit inside a band
 the whole lot has to share under one 8% ceiling, so the bench reads one tool's price at a time.
 
+A case says what it measured. It names itself by its `card`, else by the `tools` it holds, else by
+its own `name`, and a case that states none of the three is refused with exit 2 rather than printed
+green under an empty name. A case that runs one level never compares anything, so a single-level
+case must state a `single_level` reason: that is right for a tool's price band and for a mechanic
+and wrong for a card, and the case says which it is instead of the runner guessing. `--check-cases`
+reads every file in `tests/bench/cases/` against those two rules and exits non-zero on the first
+one that breaks them; it is the check to run before a sweep, because a case that prints green
+without naming itself or without a second level is worse than a case that is missing.
+
 Every case can also be played once, on its own, to see that it runs at all: `bench_smoke.gd --case
 <id|path> [--steps N]` loads the case, plays its deck at each level it names with the case's first
 seed, and exits 0 when every level played, 2 when the case cannot run (no ThreatDef for its tier,

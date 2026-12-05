@@ -1,5 +1,6 @@
 {
-  "card": "sharpArrows",
+  "name": "toolSpend",
+  "card": "",
   "deck": [
     "sharpArrows"
   ],
@@ -14,5 +15,6 @@
     "field": "tool",
     "max": 0.08
   },
+  "single_level": "a whole run's tool spend is one figure and the deck plays at its own level; there is no card level to compare",
   "assert": "the run plays, and what it spends on tools stays inside 8% of what it earned (ARCHITECTURE 5.9); the figure reads 0% until data/tools holds a tool, and the band check that follows it is T10.2's"
 }

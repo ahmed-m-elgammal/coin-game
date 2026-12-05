@@ -13,6 +13,10 @@ extends SceneTree
 ##
 ## `--case <id|path>` runs one case out of `tests/bench/cases/` instead: its deck at each of its
 ## levels and every seed, with the reference run beside it (see `_run_case`).
+##
+## `--check-cases` reads every case in `tests/bench/cases/` and exits non-zero when one cannot
+## say what it measured: a case that names no card, tool or `name`, or that runs one level
+## without stating a `single_level` reason, is refused rather than printed green.
 
 const Autopilot = preload("res://sim/autopilot.gd")
 
@@ -37,6 +41,9 @@ var _boss_mechanic: Mechanic = null
 
 func _init() -> void:
 	_parse(OS.get_cmdline_user_args())
+	if _args.has("check-cases"):
+		quit(_check_cases())
+		return
 	if _args.has("case"):
 		quit(_run_case(String(_args["case"])))
 		return
@@ -125,6 +132,21 @@ func _run_case(path_or_id: String) -> int:
 	var reference_deck: Array = case.get("reference_deck", [])
 	var within: int = int(case.get("within", 2))
 	var level_deck: bool = bool(case.get("level_deck", false))
+	# A case says what it measured: its card, else the tools it holds, else its own `name`. A
+	# green line that reads "case  level 1: PASS" tells a reader nothing, so a case that names
+	# none of the three is refused here rather than run (main, 5 December 2026).
+	var case_name: String = _case_name(card, tool_ids, case)
+	if case_name == "":
+		push_error("bench_runner: %s names no card, no tools and no name" % case_path)
+		print("bench_runner: case %s: cannot run, the case names nothing it measured" % case_path.get_file())
+		return 2
+	# A case that runs one level never compares anything, so a PASS from it is a green line about
+	# one number. That is right for a tool's price band and for a mechanic and wrong for a card,
+	# and the case has to say which it is instead of the runner guessing.
+	if levels.size() < 2 and String(case.get("single_level", "")).strip_edges() == "":
+		push_error("bench_runner: %s runs one level and states no single_level reason" % case_path)
+		print("bench_runner: case %s: cannot run, one level and no single_level reason" % case_name)
+		return 2
 	# "balance": numbers the case sets on the deck's runs only, so the reference beside it is the
 	# shipped Balance and the delta is that number's own effect (agents.md 2.2, step 5)
 	var override_bal: Balance = null
@@ -142,7 +164,7 @@ func _run_case(path_or_id: String) -> int:
 	var catalog: DataRegistry = Sim.catalog()
 	if catalog == null or not catalog.threats.has(threat):
 		push_error("bench_runner: case %s names threat tier %d, which has no ThreatDef in data/threats" % [case_path, threat])
-		print("bench_runner: case %s: cannot run, no ThreatDef for tier %d" % [card, threat])
+		print("bench_runner: case %s: cannot run, no ThreatDef for tier %d" % [case_name, threat])
 		return 2
 
 	var mech_spec: Dictionary = case.get("boss_mechanic", {})
@@ -187,7 +209,7 @@ func _run_case(path_or_id: String) -> int:
 		})
 		checks.append({"check": "median waves within %d of the reference" % within, "level": int(level), "value": delta, "pass": ok})
 		print("bench_runner: case %s level %d: median %d waves cleared, reference %d (%+d), %s" % [
-			card, int(level), waves, reference_waves, delta, "ok" if ok else "OUT"])
+			case_name, int(level), waves, reference_waves, delta, "ok" if ok else "OUT"])
 
 	# A case may also hold a run to a share of its income. The bible caps all tool spend at 8% of
 	# what the run earned, and every tool's own price inside a 3.5%-7% band (ARCHITECTURE 5.9);
@@ -214,26 +236,90 @@ func _run_case(path_or_id: String) -> int:
 		all_pass = all_pass and ok_max
 		checks.append({"check": "%s spend at most %.2f%% of run income" % [field, max_share * 100.0], "value": snappedf(worst * 100.0, 0.001), "pass": ok_max})
 		print("bench_runner: case %s: %s spend %.3f%% of income at worst (cap %.2f%%), %.3f%% at least, %s" % [
-			card, field, worst * 100.0, max_share * 100.0, lowest * 100.0, "ok" if ok_max else "OVER"])
+			case_name, field, worst * 100.0, max_share * 100.0, lowest * 100.0, "ok" if ok_max else "OVER"])
 		if min_share > 0.0:
 			var ok_min: bool = lowest >= min_share
 			all_pass = all_pass and ok_min
 			checks.append({"check": "%s spend at least %.2f%% of run income" % [field, min_share * 100.0], "value": snappedf(lowest * 100.0, 0.001), "pass": ok_min})
 			print("bench_runner: case %s: %s spend %.3f%% of income at least (floor %.2f%%), %s" % [
-				card, field, lowest * 100.0, min_share * 100.0, "ok" if ok_min else "UNDER"])
+				case_name, field, lowest * 100.0, min_share * 100.0, "ok" if ok_min else "UNDER"])
 		share_row = {"field": field, "max": max_share, "min": min_share, "worst": snappedf(worst, 0.000001), "lowest": snappedf(lowest, 0.000001)}
 
 	var payload: Dictionary = {
 		"generated_at": Time.get_datetime_string_from_system(true),
-		"case": case_path, "card": card, "deck": _names(deck), "reference_deck": _names(reference_deck),
+		"case": case_path, "name": case_name, "card": card, "deck": _names(deck), "reference_deck": _names(reference_deck),
 		"levels": levels, "seeds": seeds, "threat_tier": threat, "difficulty": difficulty,
 		"run_id": run_id, "hero": String(hero_id), "hero_level": hero_level, "tools": _names(tool_ids),
 		"checks": checks, "pass": all_pass, "rows": rows, "share": share_row,
 	}
 	var path: String = _write(payload, String(_args.get("out", OUT_DIR)))
-	print("bench_runner: case %s: %s" % [card, "PASS" if all_pass else "FAIL"])
+	print("bench_runner: case %s: %s" % [case_name, "PASS" if all_pass else "FAIL"])
 	print("bench_runner: wrote %s" % path)
 	return 0 if all_pass else 1
+
+
+## What a case calls itself in its own output: its card, else the tools it holds, else the
+## `name` it states. Empty when it states none of the three, which is a case the runner refuses.
+static func _case_name(card: String, tool_ids: Array, case: Dictionary) -> String:
+	if card != "":
+		return card
+	if not tool_ids.is_empty():
+		var parts: Array = []
+		for t in tool_ids:
+			parts.append(String(t))
+		return "+".join(parts)
+	return String(case.get("name", "")).strip_edges()
+
+
+## Reads every case and refuses the ones that cannot say what they measured. This is the check
+## the sweep runs first: a case that would print green without naming itself, or without a
+## second level, fails here instead of in a table somebody is trusting.
+func _check_cases() -> int:
+	var dir: DirAccess = DirAccess.open("res://tests/bench/cases")
+	if dir == null:
+		push_error("bench_runner: cannot open res://tests/bench/cases")
+		return 2
+	var problems: int = 0
+	var seen: int = 0
+	var names: Dictionary = {}
+	for f in dir.get_files():
+		if not f.ends_with(".json"):
+			continue
+		seen += 1
+		var path: String = "res://tests/bench/cases/%s" % f
+		var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+		if file == null:
+			print("bench_runner: %s: cannot open" % f)
+			problems += 1
+			continue
+		var parsed = JSON.parse_string(file.get_as_text())
+		file.close()
+		if typeof(parsed) != TYPE_DICTIONARY:
+			print("bench_runner: %s: not a case object" % f)
+			problems += 1
+			continue
+		var case: Dictionary = parsed
+		var card: String = String(case.get("card", ""))
+		var tool_ids: Array = []
+		for t in case.get("tools", []):
+			tool_ids.append(StringName(String(t)))
+		var case_name: String = _case_name(card, tool_ids, case)
+		if case_name == "":
+			print("bench_runner: %s: names no card, no tools and no name" % f)
+			problems += 1
+			continue
+		if names.has(case_name):
+			print("bench_runner: %s: calls itself %s, and %s already does" % [f, case_name, names[case_name]])
+			problems += 1
+		names[case_name] = f
+		var levels: Array = case.get("levels", [1])
+		if levels.size() < 2 and String(case.get("single_level", "")).strip_edges() == "":
+			print("bench_runner: %s: runs one level and states no single_level reason" % f)
+			problems += 1
+		if levels.size() < 2 and String(case.get("single_level", "")).strip_edges() != "":
+			print("bench_runner: %s: %s, one level (%s)" % [f, case_name, String(case.get("single_level", ""))])
+	print("bench_runner: %d cases, %d problems" % [seen, problems])
+	return 0 if problems == 0 else 1
 
 
 ## The median waves a set of runs logged. Even counts take the lower middle rounded towards it,

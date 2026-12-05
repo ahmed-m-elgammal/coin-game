@@ -1,4 +1,6 @@
 {
+  "name": "bossPhases",
+  "single_level": "a boss mechanic is one fight at one level; the case compares the mechanic, not card levels",
   "card": "",
   "deck": [],
   "reference_deck": [],
