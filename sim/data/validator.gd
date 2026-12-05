@@ -54,6 +54,7 @@ static func validate(reg: DataRegistry) -> Dictionary:
 	_check_v21_audio(reg, problems, warnings)
 	_check_v22_threat_modifiers(reg, problems)
 	_check_v23_boss_mechanics(reg, problems)
+	_check_v24_wild_offer(reg, problems)
 	return {"problems": problems, "warnings": warnings}
 
 
@@ -1080,3 +1081,19 @@ static func _check_modifier(reg: DataRegistry, problems: Array[String], rel: Str
 static func _positive_modifier(problems: Array[String], rel: String, kind: String, value: float) -> void:
 	if value <= 0.0:
 		_problem(problems, rel, "V22", "%s modifier needs a value above 0, got %s" % [kind, value])
+
+
+# --- V24 ------------------------------------------------------------------------------
+
+## A run's wild offer names one of its offers: 0 for none, else 1 up to how many offers the
+## run holds (its own offer_waves, or the balance's when it states none).
+static func _check_v24_wild_offer(reg: DataRegistry, problems: Array[String]) -> void:
+	for e in _entries(reg, "runs"):
+		var run := e["def"] as RunDef
+		if run == null:
+			continue
+		var offers: int = run.offer_waves.size()
+		if offers == 0 and reg.balance != null:
+			offers = reg.balance.offer_waves.size()
+		if run.wild_offer < 0 or run.wild_offer > offers:
+			_problem(problems, str(e["path"]), "V24", "wild_offer %d is not 0 or one of the run's %d offers" % [run.wild_offer, offers])

@@ -128,9 +128,10 @@ hero, `cleared_tier`, `loss_bonus`, quest state. No run state; mid-run save is T
    a levelled deck changes a run's state hash.
 3. **Loadout.** Deck of `Balance.deck_size` (8), legality with a reason per refusal, hero pick,
    unlock gate from `cleared_tier`, the saved loadout reaching `Game.start_run`. The sim already
-   offers only from the deck. The wild sixth offer is slice 3b: it needs a field on `RunDef`
-   and the owned set passed into `Sim.create`, which is a sim signature change, so it is its
-   own reviewed patch.
+   offers only from the deck. The wild sixth offer (slice 3b, landed): `RunDef.wild_offer = 6` on the
+   threat run and `Sim.create(..., owned)`. That offer swaps its last slot for an owned card
+   outside the deck, drawn in `Cards._add_wild`. With no such card, or `wild_offer = 0`, the
+   run is bit-identical to before. `Game.start_run` passes the saved collection.
 4. **Power index.** `PI(L)` and `hp * PI^0.7` in one sim function; bench before and after, tier 0
    clear rate within the bible's target.
 5. **Screens.** Heroes, Cards, Home. Test: `test_ui` checks, no literal text, size sweep shots.

@@ -56,7 +56,7 @@ static func step_dt(st: SimState) -> float:
 ## that tier's `BossDef` the thing standing on the last wave. A field a `RunDef` leaves at
 ## its empty default inherits the matching `Balance` value, so a mode only states what it
 ## changes.
-static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal: Balance = null, difficulty: StringName = &"normal", run_id: StringName = &"threat", reg: DataRegistry = null, levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1, tools: Array = []) -> SimState:
+static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal: Balance = null, difficulty: StringName = &"normal", run_id: StringName = &"threat", reg: DataRegistry = null, levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1, tools: Array = [], owned: Array = []) -> SimState:
 	var st := SimState.new()
 	var data: DataRegistry = reg if reg != null else catalog()
 	st.bal = bal if bal != null else balance()
@@ -75,6 +75,7 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 	st.seed_value = seed_value
 	st.difficulty = difficulty
 	st.deck = deck.duplicate()
+	st.owned = owned.duplicate()
 	st.card_counts = CardMods.counts_of(st.deck)
 	st.card_picks = {}
 	st.card_levels = levels.duplicate()
@@ -225,6 +226,7 @@ static func _apply_run(st: SimState, data: DataRegistry) -> void:
 			st.boss_wave = run.boss_wave
 		if not run.offer_waves.is_empty():
 			st.offer_waves = run.offer_waves.duplicate()
+		st.wild_offer = run.wild_offer
 	st.m_t = 1.0
 	st.boss_def = null
 	if st.threat_def != null:

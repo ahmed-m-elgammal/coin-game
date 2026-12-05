@@ -217,7 +217,7 @@ func set_hero(hero: StringName) -> Array[Dictionary]:
 ## open, else empty so the run uses its default; and the saved levels. One read for `Game`.
 func loadout() -> Dictionary:
 	var reg: DataRegistry = Sim.catalog()
-	var out := {"deck": [], "hero": &"", "hero_level": 1, "levels": {}}
+	var out := {"deck": [], "hero": &"", "hero_level": 1, "levels": {}, "owned": []}
 	if profile == null or reg == null:
 		return out
 	if not profile.deck.is_empty() and Loadout.check_deck(profile.deck, reg, profile.cleared_tier).is_empty():
@@ -226,6 +226,7 @@ func loadout() -> Dictionary:
 		out["hero"] = profile.hero
 		out["hero_level"] = profile.level_of(profile.hero)
 	out["levels"] = profile.levels.duplicate()
+	out["owned"] = Loadout.owned_ids(reg, profile.cleared_tier)
 	return out
 
 

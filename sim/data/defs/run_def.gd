@@ -14,6 +14,9 @@ enum ModifierSource {
 @export var mini_boss_waves: Array[int] = []
 @export var boss_wave: int = 20
 @export var offer_waves: Array[int] = []
+## Which offer (1 is the first) may draw one card from outside the deck, out of the cards the
+## player owns. 0 means none: every offer comes from the deck (docs/META.md 3, slice 3b).
+@export var wild_offer: int = 0
 @export var threat_tiers: Array[int] = []
 ## The pad ring this run builds on.
 @export var pad_layout: StringName = &""

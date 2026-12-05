@@ -40,7 +40,7 @@ var next_hero: StringName = &""
 var next_hero_level: int = 1
 
 
-func start_run(run_id: StringName = &"threat", threat_tier: int = 0, seed_value: int = 0, deck: Array = [], difficulty: StringName = &"normal", levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1) -> bool:
+func start_run(run_id: StringName = &"threat", threat_tier: int = 0, seed_value: int = 0, deck: Array = [], difficulty: StringName = &"normal", levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1, owned: Array = []) -> bool:
 	var reg: DataRegistry = Sim.catalog()
 	if reg == null or not reg.is_frozen():
 		push_error("game: the data set is not playable; a run cannot start (ARCHITECTURE 6.3)")
@@ -54,6 +54,7 @@ func start_run(run_id: StringName = &"threat", threat_tier: int = 0, seed_value:
 		hero_id = saved["hero"]
 		hero_level = maxi(hero_level, int(saved["hero_level"]))
 		levels = saved["levels"]
+		owned = saved["owned"]
 	if hero_id == &"":
 		hero_id = next_hero
 	hero_level = maxi(hero_level, next_hero_level)
@@ -72,7 +73,7 @@ func start_run(run_id: StringName = &"threat", threat_tier: int = 0, seed_value:
 	var run_deck: Array = deck
 	if run_deck.is_empty():
 		run_deck = Cards.starter_deck(reg.cards)
-	state = Sim.create(seed_value, threat_tier, run_deck, null, difficulty, run_id, reg, levels, hero_id, hero_level)
+	state = Sim.create(seed_value, threat_tier, run_deck, null, difficulty, run_id, reg, levels, hero_id, hero_level, [], owned)
 	_offer_shown = false
 	run_started.emit(state)
 	if state.offer_active:

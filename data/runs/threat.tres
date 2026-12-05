@@ -19,6 +19,7 @@ waves = 20
 mini_boss_waves = Array[int]([5, 10, 15])
 boss_wave = 20
 offer_waves = Array[int]([3, 6, 9, 12, 15, 18])
+wild_offer = 6
 threat_tiers = Array[int]([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 pad_layout = &"defaultRing"
 starting_coins = 0

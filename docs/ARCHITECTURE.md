@@ -624,6 +624,7 @@ can override them without a code change.
 | V21 | the audio map: one `AudioDef`, every cue and music track points at a file that exists with the right extension, every level is in `(0, 1]`, every structured event names a cue, and no WAV in `assets/audio/sfx/` is orphaned |
 | V22 | a threat tier's modifiers: every kind is known, every multiplier positive, `value2` and `at_waves` present where the kind needs them |
 | V23 | a boss mechanic: aura needs a reach, shield_while a value in (0, 1], raise and disable_towers an interval, submerge `0 < duration < interval`; phases descend from `at` <= 1, carry no nested phases, and only a phases mechanic carries them |
+| V24 | a run's `wild_offer` is 0 or names one of its offers, 1 to the number of its `offer_waves` |
 
 ### 6.3 What failure looks like
 
@@ -688,6 +689,7 @@ a diff. `Data.ids()` is sorted at load because dictionary order is not part of t
 | 2 (no bump) | `Balance` gains `deck_size` (default 8, V3 holds it at or above `hand_size`). Consumer: `services/loadout.gd:check_deck`. Test: `tests/test_loadout.gd` (meta slice 3) | none: the default is the size of the starting deck, so every existing file and run is unchanged, and the field is not saved into a profile |
 | 2 (no bump) | `Balance` gains `hit_tint_strength` (V3 0..0.6), `shake_castle_hit`, `shake_boss_death`, `shake_decay`, `shake_reach` (V3 ranges in the validator). Render only: the tint replaces the white pop when Accessibility.flash_scale() is 0, trauma comes from `base_hit` and boss `enemy_died` and is multiplied by Accessibility.shake_scale() | none: new defaults, nothing saved |
 | 2 (no bump) | `Balance` gains `pi_weight_archer`, `pi_weight_cannon`, `pi_weight_hero`, `pi_splash_share` (V3: the three weights add to 1) next to the existing `pi_exponent` (V3: 0..1). `SimState` gains `pi`. Consumer: `sim/power_index.gd:compute`, applied once in `Sim.create` (and `Sim.set_hero`) as `m_t *= PI^pi_exponent`; `PlayerSim.level_mult` is the shared hero level curve. Bench: `tests/bench/cases/loadout_levels.json`, `tests/test_power_index.gd` (meta slice 4) | none: at level 1 PI is exactly 1.0, so every existing run and fixture is unchanged, and `pi` is not saved into a profile |
+| 2 (no bump) | `RunDef` gains `wild_offer` (default 0, V24 holds it to 0 or one of the run's offers); `Sim.create` gains `owned`, `SimState` gains `owned` and `wild_offer`. Consumer: `Cards._add_wild`, reached from `Cards.draw`. The run's Nth offer swaps its last slot for an owned card outside the deck; the generator is touched only when that applies, so a run with no such card is unchanged | none: zero is neutral and the field is not saved |
 | | *append new rows here* | |
 
 A saved profile records `schema_version`. A save from a newer version is refused with a

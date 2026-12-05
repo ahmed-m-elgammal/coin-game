@@ -54,6 +54,8 @@ var waves_total: int = 0
 var mini_boss_waves: Array[int] = []
 var boss_wave: int = 0
 var offer_waves: Array[int] = []
+## Which offer may draw outside the deck, 1 based, 0 for none (RunDef.wild_offer).
+var wild_offer: int = 0
 ## The last wave whose log row was written, so a card offer that pauses the run at a wave
 ## boundary cannot log the same wave twice when it resumes.
 var wave_logged: int = -1
@@ -140,6 +142,8 @@ var pad_dwell: float = 0.0
 
 # --- loadout (E4: the deck, the counts, and the offer sheet) ---
 var deck: Array = []
+## Every card the player owns, deck or not. Only the run's wild offer reads it (Cards.draw).
+var owned: Array = []
 ## How many stacks of each card the run holds, keyed by card id: the deck's copies plus
 ## everything the offers added. This is what the mods are built from.
 var card_counts: Dictionary = {}

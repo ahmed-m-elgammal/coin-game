@@ -133,6 +133,33 @@ static func draw(st: SimState) -> void:
 		if rest.is_empty():
 			break
 		st.offer_cards.append(_weighted_pick(st, rest))
+	_add_wild(st, hand)
+
+
+## The run's wild offer: the last slot of that hand is a card the player owns but did not
+## bring, so a collection is worth having beyond the eight in the deck. It draws through the
+## run's generator only when it applies, so a run with nothing owned outside the deck, or no
+## wild offer, plays exactly as before. A reroll keeps the wild slot.
+static func _add_wild(st: SimState, hand: int) -> void:
+	if st.wild_offer <= 0 or st.offer_index != st.wild_offer or st.offer_cards.is_empty():
+		return
+	var outside: Array[StringName] = []
+	for id in st.owned:
+		var key := StringName(id)
+		var card := st.card_defs.get(key) as CardDef
+		if card == null or st.deck.has(key) or st.offer_cards.has(key) or outside.has(key):
+			continue
+		if int(st.card_counts.get(key, 0)) >= maxi(1, card.max_stacks):
+			continue
+		outside.append(key)
+	if outside.is_empty():
+		return
+	outside.sort()
+	var pick: StringName = _weighted_pick(st, outside)
+	if st.offer_cards.size() >= hand:
+		st.offer_cards[st.offer_cards.size() - 1] = pick
+	else:
+		st.offer_cards.append(pick)
 
 
 ## The deck cards this run can still be offered: they exist in the registry, and the run is
