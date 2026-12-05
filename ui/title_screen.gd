@@ -16,7 +16,7 @@ var _settings: Button = null
 var _logo: TitleLogo = null
 var _crest: Control = null
 var _side: BoxContainer = null
-var _bottom: HBoxContainer = null
+var _bottom: BoxContainer = null
 var _prompt: Label = null
 var _t := 0.0
 
@@ -85,7 +85,7 @@ func _build() -> void:
 	add_child(_side)
 
 	# the bottom menu
-	_bottom = HBoxContainer.new()
+	_bottom = BoxContainer.new()
 	_bottom.name = "Bottom"
 	_bottom.add_theme_constant_override("separation", 10)
 	_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -124,15 +124,15 @@ func _layout() -> void:
 	var wide := w >= h * 1.15
 	var gap := 10.0
 	var unit := clampf(minf(w, h * 1.7) / 812.0, 0.7, 1.6)
-	var tile_h := (MenuTile.TILE + 22.0)
+	var tile_h := (MenuTile.TILE + 20.0)
 	# the gear, top right
 	var gear := SIDE_TILE * 0.8
 	_set_box(_settings, Vector2(w - gear, 0.0), Vector2(gear, gear))
 	# the crest, top left
-	var crest_size := Vector2(minf(230.0, w * 0.4), 64.0)
+	var crest_size := Vector2(minf(200.0, w * 0.4), 52.0)
 	_set_box(_crest, Vector2.ZERO, crest_size)
 	# Play
-	var play_size := Vector2(clampf(w * 0.34, 230.0, 360.0), clampf(h * 0.24, 76.0, 116.0))
+	var play_size := Vector2(clampf(w * 0.30, 200.0, 330.0), clampf(h * 0.22, 66.0, 104.0))
 	if not wide:
 		play_size = Vector2(w, 88.0)
 	_set_box(_play, Vector2(w - play_size.x, h - play_size.y), play_size)
@@ -140,27 +140,29 @@ func _layout() -> void:
 	var row_w := 4.0 * MenuTile.TILE + 3.0 * gap
 	if wide:
 		_bottom.vertical = false
-		_set_box(_bottom, Vector2(0.0, h - tile_h), Vector2(row_w, tile_h))
+		_set_box(_bottom, Vector2(MenuTile.TILE + 3.0 * gap, h - tile_h), Vector2(row_w, tile_h))
 	else:
 		_set_box(_bottom, Vector2(0.0, h - play_size.y - gap - tile_h), Vector2(row_w, tile_h))
 	# the side menu
 	if wide:
 		_side.vertical = true
 		var col_h := 3.0 * tile_h + 2.0 * gap
-		_set_box(_side, Vector2(0.0, maxf(crest_size.y + gap, (h - col_h) * 0.5 - tile_h * 0.35)), Vector2(MenuTile.TILE, col_h))
+		_set_box(_side, Vector2(0.0, minf(h - col_h - gap, maxf(crest_size.y + gap, (h - col_h) * 0.5))), Vector2(MenuTile.TILE, col_h))
 	else:
 		_side.vertical = false
 		var rw := 3.0 * MenuTile.TILE + 2.0 * gap
 		_set_box(_side, Vector2(0.0, _bottom.position.y - gap - tile_h), Vector2(rw, tile_h))
 	# the logo: centred, between the crest and the gear
-	var logo_w := clampf(w * (0.40 if wide else 0.92), 260.0, 560.0)
+	var logo_w := clampf(w * (0.38 if wide else 0.92), 240.0, 520.0)
 	var logo_h := logo_w * (150.0 / 340.0)
 	var logo_y := 4.0 if wide else crest_size.y + gap
 	_set_box(_logo, Vector2((w - logo_w) * 0.5, logo_y), Vector2(logo_w, logo_h))
 	# the prompt, over the board's lower middle
-	var prompt_w := minf(w * 0.5, 420.0)
-	var prompt_y := h - tile_h - 4.0 if wide else _side.position.y - 36.0
-	_set_box(_prompt, Vector2((w - prompt_w) * 0.5 + (0.0 if wide else 0.0), prompt_y), Vector2(prompt_w, 30.0))
+	var prompt_w := play_size.x
+	if wide:
+		_set_box(_prompt, Vector2(w - prompt_w, _play.position.y - 30.0), Vector2(prompt_w, 26.0))
+	else:
+		_set_box(_prompt, Vector2(w * 0.5 - prompt_w * 0.5, _side.position.y - 30.0), Vector2(prompt_w, 26.0))
 	if unit < 0.0:
 		return
 

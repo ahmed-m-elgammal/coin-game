@@ -17,8 +17,8 @@ const GOLD := Color(1.0, 0.78, 0.22)
 const RED := Color(0.86, 0.22, 0.2)
 const BLUE := Color(0.30, 0.50, 0.85)
 const GREEN := Color(0.45, 0.78, 0.35)
-const TILE := 74.0
-const CAPTION := 13
+const TILE := 58.0
+const CAPTION := 12
 
 var glyph: Icon = Icon.GIFT
 var locked := false
@@ -39,8 +39,19 @@ static func make(text_key: String, icon_kind: Icon, is_locked: bool) -> MenuTile
 		t.disabled = true
 	t.focus_mode = Control.FOCUS_NONE
 	t.flat = true
-	t.custom_minimum_size = Vector2(TILE, TILE + 22.0)
+	t.custom_minimum_size = Vector2(TILE, TILE + 20.0)
 	return t
+
+
+## Switch a tile between locked and live. A system that lands behind a tile calls this with
+## false: the tile then draws without the dim, the lock and the Soon tag, and takes presses.
+func set_locked(value: bool) -> void:
+	locked = value
+	disabled = value
+	if value and _soon == "":
+		UiKit.used_keys.append("title.soon")
+		_soon = Loc.key("title.soon")
+	queue_redraw()
 
 
 func _ready() -> void:
@@ -51,7 +62,7 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	var side := minf(size.x, size.y - 22.0)
+	var side := minf(size.x, size.y - 20.0)
 	var x0 := (size.x - side) * 0.5
 	var pressed_dy := 3.0 if button_pressed else 0.0
 	var face := Rect2(x0, 0.0 + pressed_dy, side, side - 6.0)
