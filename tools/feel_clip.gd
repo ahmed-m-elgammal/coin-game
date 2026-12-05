@@ -138,6 +138,7 @@ func _initialize() -> void:
 
 func _process(_delta: float) -> bool:
 	if _taken >= _frames:
+		print("feel_clip: at capture zoom %.2f, view %.1f world units tall" % [_world.rig.zoom, _world.rig.camera.size])
 		print("feel_clip: %d frames at %s" % [_taken, _prefix])
 		quit(0)
 		return true
