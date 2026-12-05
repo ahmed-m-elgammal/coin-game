@@ -144,6 +144,8 @@ static func _check_balance(reg: DataRegistry, problems: Array[String], warnings:
 	for field in ["hp_growth", "loot_growth", "loot_flat_growth", "count_mult", "level_step"]:
 		if _num(bal, field) <= 0.0:
 			_problem(problems, rel, "V3", "%s must be greater than 0, got %s" % [field, _num(bal, field)])
+	if bal.enemy_knockback < 0.0 or bal.enemy_knockback > 0.6:
+		_problem(problems, rel, "V3", "enemy_knockback %.2f is outside 0..0.6 tiles" % bal.enemy_knockback)
 	if bal.boss_wave < 1 or bal.boss_wave > bal.waves_per_run:
 		_problem(problems, rel, "V3", "boss_wave %d is outside 1..%d" % [bal.boss_wave, bal.waves_per_run])
 	if bal.caps != null:

@@ -271,3 +271,23 @@ allowance, so all three ship at one stack (T8.2).
 **Recommendation:** A until the bench says otherwise. B needs the clear-rate table in bible
 6.4 re-measured, because a two-stack `bloodPact` multiplies every damage source in the run.
 
+
+## Proposal (agents.md 2.2): a hit that does not kill shoves the enemy back
+
+**Blocks:** nothing. It is off by default; the question is the number to ship.
+
+`Balance.enemy_knockback` is how far, in tiles, a surviving hit pushes a non-boss enemy away from
+the castle, delivered over `enemy_hit_flash` (0.12 s) so the shove and the white flash are one beat.
+It touches two simulation functions (`damage_enemy` queues it, `update_enemies` delivers it), under
+the three-function line. `tests/test_knockback.gd` pins the behaviour; the validator refuses a value
+outside 0..0.6.
+
+| | A: ship 0.0 (off) | B: ship 0.3 |
+|---|---|---|
+| Content | The sim is the prototype's, and hits read through the flash and squash alone | Hits visibly push the enemy back, which is the weight the feel pass wants |
+| Measure | the reference | `tests/bench/cases/knockback.json`, 8 seeds, full run, threat 0: median waves cleared 20 against 20 (+0), 8 of 8 wins in both, mean castle health at the end 56.5 against 56.25 |
+| Risk | None | It slows what it hits for a moment, which helps the defence a little. The bench sees no change at tier 0; tiers 9 and 10 are not measured |
+
+**Recommendation:** B at 0.3 once tier 9 and 10 are benched and the recorded-run tests
+(`test_determinism`, `test_sim_timeline`) have been re-run with it, since I have not run them at 0.3. Until then the field
+ships at 0.0 and the render-only shove on a kill is the visible part.

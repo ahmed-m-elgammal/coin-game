@@ -155,6 +155,9 @@ static func damage_enemy(st: SimState, e: SimState.EnemyState, dmg: float, tower
 	e.hit = st.bal.enemy_hit_flash
 	if e.hp <= 0.0:
 		kill_enemy(st, e, tower, source)
+	elif not e.boss:
+		# the shove the flash comes with; update_enemies delivers it (Balance.enemy_knockback)
+		e.kick = st.bal.enemy_knockback
 
 
 ## The mage: every few seconds it heals the enemies near it, itself included.
@@ -245,6 +248,14 @@ static func update_enemies(st: SimState, dt: float) -> void:
 		if e.dead:
 			continue
 		e.hit = maxf(0.0, e.hit - dt)
+		if e.kick > 0.0:
+			# delivered evenly over the flash, away from the castle, then it walks on
+			var shove: float = minf(e.kick, bal.enemy_knockback * dt / maxf(0.001, bal.enemy_hit_flash))
+			var kd: float = SimCollision.hypot(bal.base_x - e.x, bal.base_y - e.y)
+			if kd > 0.0:
+				e.x -= (bal.base_x - e.x) / kd * shove
+				e.y -= (bal.base_y - e.y) / kd * shove
+			e.kick -= shove
 		e.lunge = maxf(0.0, e.lunge - dt)
 		e.healed = maxf(0.0, e.healed - dt)
 		# the card timers a hit left on this enemy (T8.1)

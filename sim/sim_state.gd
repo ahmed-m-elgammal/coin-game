@@ -247,6 +247,8 @@ class EnemyState extends RefCounted:
 	var attacking: bool = false
 	var lunge: float = 0.0
 	var hit: float = 0.0
+	## Knockback left to deliver, in tiles, shoved away from the castle (Balance.enemy_knockback).
+	var kick: float = 0.0
 	## Behaviour read from the enemy's data row at spawn, so the systems branch on a field,
 	## never on a kind id (agents.md 1.2).
 	var casts_heal: bool = false

@@ -167,6 +167,11 @@ extends Resource
 @export var kennel_home_radius: float = 0.4
 @export var hut_home_radius: float = 0.55
 @export var enemy_hit_flash: float = 0.12
+## How far a hit that does not kill shoves a walking enemy back along its path, in tiles. It is
+## delivered over `enemy_hit_flash` seconds, so the shove and the flash are one beat. 0.0 is no
+## knockback, which is the prototype's behaviour and the default (agents.md 2.2, DECISIONS.md).
+## Bosses are not shoved. V3 holds it to 0..0.6 tiles.
+@export var enemy_knockback: float = 0.0
 @export var enemy_heal_flash: float = 0.45
 @export var enemy_lunge_cast: float = 0.6
 @export var enemy_lunge_attack: float = 0.25

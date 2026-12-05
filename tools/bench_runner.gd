@@ -116,6 +116,17 @@ func _run_case(path_or_id: String) -> int:
 	var hero_level: int = int(case.get("hero_level", 1))
 	var reference_deck: Array = case.get("reference_deck", [])
 	var within: int = int(case.get("within", 2))
+	# "balance": numbers the case sets on the deck's runs only, so the reference beside it is the
+	# shipped Balance and the delta is that number's own effect (agents.md 2.2, step 5)
+	var override_bal: Balance = null
+	var overrides: Dictionary = case.get("balance", {})
+	if not overrides.is_empty():
+		override_bal = Sim.balance().duplicate()
+		for key in overrides:
+			if not (key in override_bal):
+				push_error("bench_runner: case %s sets balance.%s, which Balance does not have" % [case_path, key])
+				return 2
+			override_bal.set(key, float(overrides[key]))
 
 	# A case names the tier it is judged at, and a tier with no ThreatDef cannot be played: the
 	# bench says so rather than quietly running the fallback the simulation logs and then uses.
@@ -139,7 +150,7 @@ func _run_case(path_or_id: String) -> int:
 			level_map[StringName(card)] = int(level)
 		var runs: Array = []
 		for s in seeds:
-			runs.append(_run(0, int(s), threat, deck, steps, difficulty, run_id, level_map, hero_id, hero_level))
+			runs.append(_run(0, int(s), threat, deck, steps, difficulty, run_id, level_map, hero_id, hero_level, override_bal))
 		var waves: int = _median_waves(runs)
 		var delta: int = waves - reference_waves
 		var ok: bool = absi(delta) <= within
@@ -191,8 +202,8 @@ func _write(payload: Dictionary, out_dir: String) -> String:
 	return path
 
 
-func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, difficulty: String = "normal", run_id: String = "threat", levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1) -> Dictionary:
-	var st: SimState = Sim.create(seed_value, threat, deck, null, StringName(difficulty), StringName(run_id), null, levels, hero_id, hero_level)
+func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, difficulty: String = "normal", run_id: String = "threat", levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1, bal: Balance = null) -> Dictionary:
+	var st: SimState = Sim.create(seed_value, threat, deck, bal, StringName(difficulty), StringName(run_id), null, levels, hero_id, hero_level)
 	var dir: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
 	var t0: int = Time.get_ticks_usec()
 	var ticks: int = 0
