@@ -38,6 +38,26 @@ const DEATH_KNOCK := 0.35
 ## fade, and a flashing enemy costs one extra draw call per part only while it is lit.
 const FLASH_STEPS := 4
 const FLASH_ALPHA := 0.85
+## The heal flash: the same four-step overlay as a hit, in a teal, driven by `EnemyState.healed`.
+## A hit still wins when both are live, because damage is the urgent one and a heal landing
+## during a hit is over before the eye sorts them out. Teal and not the palette's success green:
+## the board is green grass and a mint wash on it is the weakest thing on the screen, while a
+## body turning green reads as poison in every game a player has played. Teal separates from the
+## grass, from the tan ring and from the red and blue units, and still reads as a heal beside
+## the white hit pop.
+const HEAL_COLOR := Color(0.247, 0.659, 0.549)
+const HEAL_ALPHA := 0.62
+## The heal set starts after the white set and the reduce-flashing tint set: index 0 is "no
+## overlay", then four white, four tint, four heal, four low-strength heal.
+const HEAL_BASE := FLASH_STEPS * 2
+const HEAL_LOW_BASE := FLASH_STEPS * 3
+## How far a burrowing enemy drops, in world units at scale 1, and how fast it gets there. A
+## body under the board is the whole tell: it is why the tower is not shooting it.
+const BURROW_SINK := 0.55
+const SINK_RATE := 4.0
+## How much a caster swells while its cast is live (`EnemyState.lunge`). It multiplies the hit
+## squash rather than replacing it, so a mage that is hit mid-cast still reads as hit.
+const LUNGE_POP := 0.10
 
 ## The on-screen cull. Tools only: the perf probe turns it off so the same frame can be
 ## measured with it on and off. Nothing in the shipped scene sets it.
@@ -69,14 +89,21 @@ var _flash_materials: Array = [null]
 ## The reduce-flashing look: the same steps in a warm colour at `Balance.hit_tint_strength`,
 ## stored after the white ones (index FLASH_STEPS + step). It never rises above that alpha.
 var _tint_strength := 0.3
+## How long `EnemyState.healed` takes to decay, and how long a cast swell lasts, both read
+## from the balance data at setup, so nothing here holds a balance number.
+var _heal_time := 0.45
+var _cast_time := 0.6
 const TINT_COLOR := Color(1.0, 0.35, 0.28)
 
 
-func setup(perf: Perf, defs: Dictionary, flash_time: float = 0.12, tint_strength: float = 0.3) -> void:
+func setup(perf: Perf, defs: Dictionary, flash_time: float = 0.12, tint_strength: float = 0.3,
+		cast_time: float = 0.6, heal_time: float = 0.45) -> void:
 	_tint_strength = tint_strength
 	_cap = maxi(1, perf.max_pooled_enemies if perf != null else 120)
 	_defs = defs
 	_flash_time = maxf(0.001, flash_time)
+	_cast_time = maxf(0.001, cast_time)
+	_heal_time = maxf(0.001, heal_time)
 	_flash_materials = [null]
 	for step in range(1, FLASH_STEPS + 1):
 		var mat := StandardMaterial3D.new()
@@ -92,6 +119,23 @@ func setup(perf: Perf, defs: Dictionary, flash_time: float = 0.12, tint_strength
 		tint.albedo_color = Color(TINT_COLOR.r, TINT_COLOR.g, TINT_COLOR.b, _tint_strength * float(step) / FLASH_STEPS)
 		tint.disable_receive_shadows = true
 		_flash_materials.append(tint)
+	for step in range(1, FLASH_STEPS + 1):
+		var heal := StandardMaterial3D.new()
+		heal.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		heal.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		heal.albedo_color = Color(HEAL_COLOR.r, HEAL_COLOR.g, HEAL_COLOR.b,
+				HEAL_ALPHA * float(step) / FLASH_STEPS)
+		heal.disable_receive_shadows = true
+		_flash_materials.append(heal)
+	# the reduce-flashing heal: the same green, never above the hit tint's strength
+	for step in range(1, FLASH_STEPS + 1):
+		var heal_low := StandardMaterial3D.new()
+		heal_low.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		heal_low.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		heal_low.albedo_color = Color(HEAL_COLOR.r, HEAL_COLOR.g, HEAL_COLOR.b,
+				_tint_strength * float(step) / FLASH_STEPS)
+		heal_low.disable_receive_shadows = true
+		_flash_materials.append(heal_low)
 	_bar_back_material = StandardMaterial3D.new()
 	_bar_back_material.albedo_color = Color(0.05, 0.05, 0.05, 0.75)
 	_bar_back_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -102,7 +146,7 @@ func setup(perf: Perf, defs: Dictionary, flash_time: float = 0.12, tint_strength
 
 
 ## Match the pool to the live enemies. One pass over the enemies, one over the live views.
-func sync(enemies: Array, camera: Camera3D, t: float) -> void:
+func sync(enemies: Array, camera: Camera3D, t: float, delta: float = 0.0) -> void:
 	on_screen = 0
 	off_screen = 0
 	animated = 0
@@ -119,6 +163,7 @@ func sync(enemies: Array, camera: Camera3D, t: float) -> void:
 			if view.is_empty():
 				continue
 			view["id"] = e.id
+			view["sink"] = 0.0
 			_live[e.id] = view
 		var node: Node3D = view["node"]
 		var pos := Vector3(e.x, 0.0, e.y)
@@ -156,22 +201,38 @@ func sync(enemies: Array, camera: Camera3D, t: float) -> void:
 		# the bob: the stand-in's animation. A real view has its own AnimationPlayer and the
 		# pool leaves its pose alone.
 		var body: Node3D = view["body"]
+		var bob := 0.0
 		if body != null and not view["has_clips"]:
 			var phase: float = float(view["phase"])
 			var amp: float = 0.07 if e.fly == 0.0 else 0.16
-			body.position.y = absf(sin(t * 9.0 + phase)) * amp
+			bob = absf(sin(t * 9.0 + phase)) * amp
 			body.rotation.x = (sin(t * 9.0 + phase) * 0.06) if view["moving"] else 0.0
+		# burrowed: the body drops under the board until it surfaces. That is the whole tell
+		# for a burrowing enemy, and it is why the tower that skips it is not a bug
+		var sink_to: float = -BURROW_SINK * scale if e.submerged else 0.0
+		var sink: float = move_toward(float(view["sink"]), sink_to, SINK_RATE * scale * delta)
+		view["sink"] = sink
+		if body != null:
+			body.position.y = bob + sink
 		# hit feedback: a white flash and a squash, both full strength the instant the hit
 		# lands and decaying with the balance number (`hit * 4.0` peaked the squash at 0.48)
 		var flash: float = clampf(e.hit / _flash_time, 0.0, 1.0) if e.hit > 0.0 else 0.0
-		if flash > 0.0 and body != null:
-			body.scale = Vector3(1.0 + 0.18 * flash, 1.0 - 0.14 * flash, 1.0 + 0.18 * flash)
-		elif body != null:
-			body.scale = Vector3.ONE
-		_set_flash(view, flash)
+		# the heal, and the cast that caused it: green overlay on whoever was healed, a swell
+		# on the caster. Both numbers come from the simulation, neither is invented here
+		var heal: float = clampf(e.healed / _heal_time, 0.0, 1.0) if e.healed > 0.0 else 0.0
+		var lunge: float = clampf(e.lunge / _cast_time, 0.0, 1.0) if e.lunge > 0.0 else 0.0
+		if body != null:
+			var squash := Vector3.ONE
+			if flash > 0.0:
+				squash = Vector3(1.0 + 0.18 * flash, 1.0 - 0.14 * flash, 1.0 + 0.18 * flash)
+			if lunge > 0.0:
+				squash *= 1.0 + LUNGE_POP * lunge
+			body.scale = squash
+		_set_flash(view, flash, heal)
 		# the bar, only while damaged
 		var frac: float = 0.0 if e.max_hp <= 0.0 else clampf(e.hp / e.max_hp, 0.0, 1.0)
-		var show: bool = frac < 0.999 and not e.dead
+		# a burrowed body hides its bar too: a bar floating over bare ground gives the game away
+		var show: bool = frac < 0.999 and not e.dead and not e.submerged
 		(bar["root"] as Node3D).visible = show
 		if show:
 			bars_shown += 1
@@ -291,6 +352,7 @@ func _build_view(kind: StringName, camera: Camera3D) -> Dictionary:
 		"bar": bar,
 		"meshes": _collect_meshes(node),
 		"flash": 0,
+		"sink": 0.0,
 		"has_clips": has_clips,
 		"phase": float(_created) * 0.7,
 		"last_x": 0.0,
@@ -319,12 +381,18 @@ static func _collect_meshes_into(node: Node, out: Array) -> void:
 
 ## Paint or clear the white pop. The step count is the write guard: a decaying flash crosses
 ## four materials in 0.12 s, so the per frame cost is zero except on the frames it changes.
-func _set_flash(view: Dictionary, flash: float) -> void:
-	# reduce flashing: the white pop never lights, a low-strength tint takes its place
+func _set_flash(view: Dictionary, flash: float, heal: float = 0.0) -> void:
+	# reduce flashing: the white pop never lights, a low-strength tint takes its place, and a
+	# heal shows at that same low strength instead of the full green
 	var tint: bool = Accessibility.flash_scale() <= 0.0
 	var step: int = mini(int(ceil(flash * FLASH_STEPS)), FLASH_STEPS) if flash > 0.0 else 0
-	if tint and step > 0:
-		step += FLASH_STEPS
+	if step > 0:
+		if tint:
+			step += FLASH_STEPS
+	else:
+		step = mini(int(ceil(heal * FLASH_STEPS)), FLASH_STEPS) if heal > 0.0 else 0
+		if step > 0:
+			step += HEAL_LOW_BASE if tint else HEAL_BASE
 	if int(view["flash"]) == step:
 		return
 	view["flash"] = step

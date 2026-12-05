@@ -539,6 +539,29 @@ static func pad_rim_mesh(half: float) -> ArrayMesh:
 	return mesh
 
 
+## The hexed look: one flat violet laid over a tower as its material override while a hex has
+## it switched off, restored to the tower's own materials when the hex wears off. Shared, so
+## every hexed tower is one material, and an override costs no draw call: the mesh is drawn
+## once either way, which is why this is a tint and not a second shell.
+const HEX_VIOLET := Color(0.608, 0.365, 0.898)
+const HEX_ALPHA := 0.55
+
+
+static func tower_hex_material() -> StandardMaterial3D:
+	var key := "tower_hex"
+	var hit: StandardMaterial3D = _materials.get(key)
+	if hit != null:
+		return hit
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(HEX_VIOLET.r, HEX_VIOLET.g, HEX_VIOLET.b, HEX_ALPHA)
+	# lit, not flat: a solid violet silhouette reads as a missing model, while a lit violet
+	# tower keeps its rings and its form and reads as the tower it is, hexed
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.disable_receive_shadows = true
+	_materials[key] = mat
+	return mat
+
+
 ## The rim's material: gold at rest, full gold while the player can pay the plot. Shared, so
 ## the affordable plots pulse together, which is what the prototype's own single sine does.
 static func pad_frame_material(affordable: bool) -> StandardMaterial3D:

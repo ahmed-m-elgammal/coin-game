@@ -223,7 +223,8 @@ func attach(run: SimState) -> void:
 	_ground.position = Vector3(bal.base_x, 0.0, bal.base_y)
 	board.add_child(_ground)
 	scenery.build(state.props, bal, perf)
-	enemies.setup(perf, state.enemy_defs, state.bal.enemy_hit_flash, state.bal.hit_tint_strength)
+	enemies.setup(perf, state.enemy_defs, state.bal.enemy_hit_flash, state.bal.hit_tint_strength,
+			state.bal.enemy_lunge_cast, state.bal.enemy_heal_flash)
 	coins.setup(perf)
 	_build_castle()
 	_build_homes()
@@ -358,7 +359,7 @@ func _process(delta: float) -> void:
 			return
 	var camera: Camera3D = rig.camera
 	_sync_player(false)
-	enemies.sync(state.enemies, camera, _t)
+	enemies.sync(state.enemies, camera, _t, delta)
 	_sync_buildings()
 	_sync_pads(delta)
 	_sync_helpers()
@@ -417,6 +418,12 @@ func _sync_buildings() -> void:
 		# the tower turns its head to what it is shooting at; aim_x, aim_y is a unit vector
 		if b.aim_x != 0.0 or b.aim_y != 0.0:
 			tower.rotation.y = atan2(b.aim_x, b.aim_y)
+		# a hexed tower goes flat violet until the hex wears off, so a tower that has stopped
+		# firing says why instead of reading as broken. One shared material, no extra draw call
+		var hexed: bool = b.disabled_t > 0.0
+		if bool(entry.get("hexed", false)) != hexed:
+			tower.material_override = StandIns.tower_hex_material() if hexed else null
+			entry["hexed"] = hexed
 	var live: Dictionary = {}
 	for b in state.buildings:
 		live[b.id] = true
