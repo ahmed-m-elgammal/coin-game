@@ -155,19 +155,12 @@ static func _bake(root: Node3D) -> Dictionary:
 		for row in attachments:
 			var holder: BoneAttachment3D = row["holder"]
 			var bone: int = row["bone"]
-			# a BoneAttachment3D takes the bone's global pose as its own transform, so the
-			# mesh sits at bone_pose * its own offset. Weighting it to that bone makes the
-			# renderer apply bone_pose * bind_pose, so the offset that has to be undone is the
-			# bind pose, not the rest pose: baking `rest * offset` moved the bat's eyes off
-			# its head, because bind_pose * rest is not the identity on this rig.
-			var bind := skeleton.get_bone_global_rest(bone)
-			if bone < skin.get_bind_count():
-				bind = skin.get_bind_pose(bone).affine_inverse()
+			var rest := skeleton.get_bone_global_rest(bone)
 			for child in [row["mesh"]]:
 				var mi := child as MeshInstance3D
 				if mi == null or mi.mesh == null:
 					continue
-				var xf: Transform3D = bind * _relative_transform(mi, holder)
+				var xf: Transform3D = rest * _relative_transform(mi, holder)
 				for s in range(mi.mesh.get_surface_count()):
 					var arrays := mi.mesh.surface_get_arrays(s)
 					if arrays.is_empty():
