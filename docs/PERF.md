@@ -378,6 +378,39 @@ default of 2. The port plan asks for one split and a 1024 atlas, both now set, a
 the filter. Whether the filter drops for the battery saver profile is a look decision, and it
 cannot be measured without the device floor.
 
+### 6.7 The emissive eyes. 62 draw calls to keep them glowing.
+
+A merged character draws one surface per material, and the skeleton's eyes are a second,
+emissive surface. Merging keeps them in the mesh, and the merged render shows them as ordinary
+lit surfaces where the unmerged one glows. Splitting the emissive surface back out as its own
+mesh costs 62 draw calls at 90 characters, 433 to 495, which is 14 percent of every draw call
+bought back in this pass. It was not shipped: draw calls are the only measure that transfers to
+a phone, and a glow is cosmetic. The number is here so the trade can be revisited rather than
+rediscovered. The split patch exists and was measured, not estimated.
+
+### 6.8 The bat's eyes. Keeping them on the head costs 154 draw calls.
+
+A mesh the source scene pins to a bone, the bat's eyes and the skeleton's helmet, cannot go
+through the merge in 5.5. The transform the renderer applies to a bone weighted vertex is not
+recoverable from the rig: seven candidate transforms were fitted against rendered frames and the
+best was still 160 px off on a 600 px frame. Baking those meshes moves the eyes off the head,
+which is what the eyes did when they were baked.
+
+Leaving them as children of their attachment node and merging only their own surfaces in place
+fixes it exactly. A pixel compare of the bat against the unmerged source scene render differs in
+0 of 480,000 pixels above a threshold of 8, max 1. What it costs at 90 characters, 1280x720,
+wave 9, seed 2026:
+
+| Pinned meshes | Draw calls |
+|---|---|
+| Baked into the character, eyes off the head | 433 |
+| Left alone, own surfaces not merged | 803 |
+| Left alone, own surfaces merged in place | 587 |
+
+154 draw calls, 2 per bat. Against the band in 5.5 that is 154 of the 167 draw calls left above
+433, 92 percent of the headroom for the eyes of a small enemy. Not shipped. The patch exists and
+was measured.
+
 ## 7. Reproducing all of it
 
 ```
