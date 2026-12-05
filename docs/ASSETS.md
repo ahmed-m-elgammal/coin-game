@@ -45,7 +45,7 @@ Two ids that exist in two categories keep the category prefix and stay distingui
 | Character, enemy, boss, tower model | GLB, embedded textures | hero 4,000 tris, enemy 2,000, boss 6,000, tower level 1,200 | Root Type `Node3D` (or `Skeleton3D` for characters), animations to `.res`, LODs off, shadows on for characters and towers |
 | Prop and scenery model | GLB | prop 3,000, scenery 800 | Same, shadows off for deep scenery |
 | Texture | PNG inside the GLB, or a shared `colormap.png` per pack | 1024 for heroes, bosses, towers; 512 for enemies and props | Metallic 0, roughness at least 0.75; ETC2/ASTC for Android, uncompressed for web |
-| Icon | PNG, RGBA, transparent background | 256x256 for cards, heroes, enemies, towers, tools; 128x128 for bosses' small badge | Filter on, mipmaps off, no compression on the icon atlas |
+| Icon | PNG, RGBA, transparent background | 256x256 for art drawn here; the CC0 pack glyphs ship at their own 100 or 128 px (3.5); 128x128 for the bosses' small badge | Filter on, mipmaps off, no compression on the icon atlas |
 | UI element | PNG, RGBA, nine-patch where stated | As listed per row | Filter on, nine-patch margins set in the theme |
 | Sound effect | WAV, mono, 44.1 kHz, 16 bit | As listed per row, under 0.3 MB total per file | No looping |
 | Music | OGG Vorbis, stereo, 44.1 kHz, quality 5 | 60 to 90 s loop, loop point at bar 0 | Loop on, single stream |
@@ -102,8 +102,8 @@ provenance record is missing does not ship, even when its licence is permissive.
 |---|---|---|---|---|
 | 3D models and their textures | `assets/models/{heroes,enemies,bosses,towers,props,scenery}/` | CC0 1.0 | Kenney, KayKit and Quaternius kits only, the families the prototype already ships (port plan 2.5). A new model is a kitbash of pieces in those kits, or a new CC0 model from the same authors. No commissioned or scraped model without a written licence recorded in the row | `assets/models/LICENSE-<pack>.txt`, copied verbatim from the pack download, for every pack a model comes from, plus the pack name, author, version and download date in the manifest row that uses it (§5 to §10) |
 | Baked tower meshes | `assets/baked/` | Project owned, derived from CC0 | Build output of `tools/merge_static.gd` over the tower GLBs. Regenerated, never hand edited | None of its own. The tower row it is baked from is the record, and the bake is reproducible from the committed models |
-| Icons and UI art | `assets/icons/{cards,heroes,enemies,tools,ui}/` | Project owned, or CC0 | Drawn for this project, or CC0. One category never mixes the two: either every card icon is drawn here or every card icon is CC0 | For drawn art, the manifest row names who drew it and the month. For CC0 art, `LICENSE-<pack>.txt` beside it. No layered source files are kept in the repository |
 | Fonts | `assets/fonts/` | SIL OFL 1.1 | One open family, regular and bold, Latin plus the glyphs Spanish needs. Not the engine default, not a system font | `assets/fonts/OFL.txt` copied verbatim from the family, plus the family name, version, source URL and download date in the comment row in §11 Chosen: Baloo 2 ExtraBold (display, `font_display.ttf`) and Inter 400, 500, 600, 700 (UI, `font_ui_*.ttf`). Licence texts: `OFL-Baloo2.txt`, `OFL-Inter.txt`. |
+| Icons and UI art | `assets/icons/{cards,heroes,enemies,towers,tools,ui}/` | CC0 1.0 for the 120 glyph icons (3.5); project owned for the UI frames that are still to come | Kenney icon packs, CC0 1.0, recoloured to the token gold. A drawn icon would have to replace a whole category at once, never one file | `assets/icons/LICENSE-kenney-<pack>.txt` copied verbatim from each pack, the pack name, author, URL and date in 3.5, and the per-file map in `assets/icons/ICON-MAP.json` |
 | Sound effects | `assets/audio/sfx/` | Project owned, with a CC0 exception | Synthesised for this project, or rendered once from the prototype's own synth (port plan 2.8). The prototype's sample groups are Kenney audio packs, CC0 1.0, and those rows are CC0, not project owned | For synthesised rows, the render script and its seed in the commit that adds the file, so a re-render is identical. For sampled rows, `assets/audio/LICENSE-kenney-audio.txt` and the pack name in §12.1 |
 | Music | `assets/audio/music/` | Project owned | Rendered from the prototype's own 16-bar scheduler (port plan 2.8). No licensed tracks | The scheduler source and the render command in the commit that adds the file |
 | Branding and store art | `assets/branding/`, `assets/store/` | Project owned | Drawn, or captured from the running build. Screenshots are captures of the real UI, never mockups | The row in §13 says which build each screenshot came from. A store image is re-captured, not edited, when the UI changes |
@@ -194,13 +194,191 @@ coins and board the same way, so those stay procedural: a ring per plot kind, on
 instanced four thousand times, four ground discs, and the Tower Defense Kit's own arrow and
 cannonball for the shots.
 
+### 3.5 The icon drop: 120 CC0 glyphs
+
+The 145 icon placeholders were flat silhouettes with the id printed on them. 120 of them are
+now real art: all 60 cards, the 8 heroes and their 8 portraits, the 12 enemies, the 8 towers,
+the 8 tools and 16 UI glyphs. The 25 files that are still placeholders are all in
+`assets/icons/ui/`: frames, panels, bars and buttons. Those are not glyphs, they are
+nine-patches, and `docs/ART.md` section 6 draws them in the theme, so they are replaced by a
+theme rule rather than by a picture.
+
+Every icon comes from one of three Kenney packs, all CC0 1.0, and every one is recoloured to
+`UiTokens.GOLD_400` `#FFC94A`. Nothing in the set was drawn here and no file comes from
+anywhere else.
+
+| Pack | Icons used | Source | Author | Licence | Licence file | Downloaded |
+|---|---|---|---|---|---|---|
+| Board Game Icons | 105 of 255 | https://opengameart.org/content/board-game-icons | Kenney Vleugels, kenney.nl | CC0 1.0 | `assets/icons/LICENSE-kenney-board-game-icons.txt` | 2026-12-05 |
+| Game Icons | 14 of 105 | https://opengameart.org/content/game-icons | Kenney Vleugels, kenney.nl | CC0 1.0 | `assets/icons/LICENSE-kenney-game-icons.txt` | 2026-12-05 |
+| Game Icons Expansion | 1 of 81 | https://opengameart.org/content/game-icons-expansion | Kenney Vleugels, kenney.nl | CC0 1.0 | `assets/icons/LICENSE-kenney-game-icons-expansion.txt` | 2026-12-05 |
+
+Kenney's own site serves the packs from a script rather than a link, so the downloads came from
+the OpenGameArt mirrors above. Both pages state CC0 1.0, and each pack's own licence text is
+committed beside the icons.
+
+The three packs read as one set because of the recolour, not because they started that way:
+every pixel keeps its alpha and becomes the same gold, so 120 files from three packs look like
+one family at 24 to 48 px. That is also the constraint on the next icon: it has to be a flat
+single colour silhouette, or it will not match.
+
+**What the icons are, and what they are not.** They are symbols, not illustrations. A card icon
+says "a bow", not "the archery family drawn in this world". At card size they are clear and
+consistent; blown up into a store screenshot they would look like clip art. Within a family the
+same symbol repeats on purpose, because four sword cards are four swords. Across categories it
+repeats too: the shield card and the shieldbearer enemy are the same shield, and the ranger hero
+and the archer tower are the same bow.
+
+The 12 enemy icons and the 8 hero icons are the weakest part of the set, and deliberately so.
+Kenney's icon packs have no fantasy creatures, so a bat is a pawn, the burrower is a chess pawn,
+the golem is a rook, the harpy is a knight and the mage is a queen: they identify a unit, they
+do not depict it. The fix is not another pack. `tools/author_art.gd` already assembles the enemy
+and hero GLBs, so a render of each model, flattened to the same gold silhouette, would beat
+anything on a shelf and would match the model the player actually sees.
+
+Sizes are the pack's own: 128x128 for Board Game Icons, 100x100 for the other two. The 256x256
+rule in section 2 was written for art drawn here. Scaling a 128 px source to 256 adds no detail
+and triples the bytes, and every slot in the game draws its icon well under 128 px. Import is
+unchanged: filter on, mipmaps off.
+
+To re-tint the set when the gold changes, or to swap one slot, `assets/icons/ICON-MAP.json`
+holds the map from repository path to pack icon name, and `tools/tint_icons.py` reads that map
+and rewrites the files from the three pack folders at any colour:
+
+```
+python3 tools/tint_icons.py --packs ~/kenney-icons --colour FFC94A
+```
+
+| Icon file (under `assets/icons/`) | Pack | Pack icon | px |
+|---|---|---|---|
+| `cards/card_apprentice.png` | Board Game Icons | `bg_book_open` | 128x128 |
+| `cards/card_arrow_cart.png` | Board Game Icons | `bg_resource_lumber` | 128x128 |
+| `cards/card_arrow_rain.png` | Board Game Icons | `bg_arrow_diagonal` | 128x128 |
+| `cards/card_arrow_slits.png` | Board Game Icons | `bg_arrow_reserve` | 128x128 |
+| `cards/card_assay.png` | Board Game Icons | `bg_flask_half` | 128x128 |
+| `cards/card_barbican.png` | Board Game Icons | `bg_structure_gate` | 128x128 |
+| `cards/card_bat_hunter.png` | Board Game Icons | `bg_card_target` | 128x128 |
+| `cards/card_beacon.png` | Board Game Icons | `bg_campfire` | 128x128 |
+| `cards/card_berserk.png` | Board Game Icons | `bg_sword` | 128x128 |
+| `cards/card_black_powder.png` | Board Game Icons | `bg_exploding` | 128x128 |
+| `cards/card_blood_pact.png` | Board Game Icons | `bg_suit_hearts` | 128x128 |
+| `cards/card_bodkin_points.png` | Board Game Icons | `bg_arrow_right` | 128x128 |
+| `cards/card_boiling_oil.png` | Board Game Icons | `bg_fire` | 128x128 |
+| `cards/card_boss_bone.png` | Board Game Icons | `bg_skull` | 128x128 |
+| `cards/card_cart.png` | Board Game Icons | `bg_resource_planks` | 128x128 |
+| `cards/card_chain_powder.png` | Board Game Icons | `bg_exploding_6` | 128x128 |
+| `cards/card_coin_blade.png` | Board Game Icons | `bg_sword` | 128x128 |
+| `cards/card_compound.png` | Board Game Icons | `bg_flask_full` | 128x128 |
+| `cards/card_discount.png` | Board Game Icons | `bg_tag_2` | 128x128 |
+| `cards/card_focus_fire.png` | Game Icons | `target` | 100x100 |
+| `cards/card_foundations.png` | Board Game Icons | `bg_structure_wall` | 128x128 |
+| `cards/card_giant_slayer.png` | Board Game Icons | `bg_sword` | 128x128 |
+| `cards/card_gold_fever.png` | Board Game Icons | `bg_pouch_add` | 128x128 |
+| `cards/card_grapeshot.png` | Board Game Icons | `bg_dice` | 128x128 |
+| `cards/card_grave_salt.png` | Board Game Icons | `bg_flask_empty` | 128x128 |
+| `cards/card_hawk_eye.png` | Board Game Icons | `bg_hand_token_open` | 128x128 |
+| `cards/card_heavy_shot.png` | Board Game Icons | `bg_bow` | 128x128 |
+| `cards/card_hunters_mark.png` | Game Icons | `target` | 100x100 |
+| `cards/card_interest.png` | Board Game Icons | `bg_dollar` | 128x128 |
+| `cards/card_kennel_master.png` | Board Game Icons | `bg_character` | 128x128 |
+| `cards/card_last_stand.png` | Board Game Icons | `bg_shield` | 128x128 |
+| `cards/card_light_boots.png` | Board Game Icons | `bg_pawn_up` | 128x128 |
+| `cards/card_litter.png` | Board Game Icons | `bg_pouch` | 128x128 |
+| `cards/card_longstride.png` | Board Game Icons | `bg_pawn_right` | 128x128 |
+| `cards/card_magnet.png` | Board Game Icons | `bg_token_in` | 128x128 |
+| `cards/card_moat.png` | Board Game Icons | `bg_hexagon_outline` | 128x128 |
+| `cards/card_mortar.png` | Board Game Icons | `bg_structure_tower` | 128x128 |
+| `cards/card_mortar_emplacement.png` | Board Game Icons | `bg_structure_watchtower` | 128x128 |
+| `cards/card_pack.png` | Board Game Icons | `bg_cards_fan` | 128x128 |
+| `cards/card_piercing_bolt.png` | Game Icons | `arrowUp` | 100x100 |
+| `cards/card_purse.png` | Board Game Icons | `bg_pouch_add` | 128x128 |
+| `cards/card_quick_hands.png` | Board Game Icons | `bg_hand` | 128x128 |
+| `cards/card_rally_cry.png` | Board Game Icons | `bg_flag_triangle` | 128x128 |
+| `cards/card_reinforced_walls.png` | Board Game Icons | `bg_structure_wall` | 128x128 |
+| `cards/card_second_wind.png` | Board Game Icons | `bg_flip_full` | 128x128 |
+| `cards/card_sharp_arrows.png` | Board Game Icons | `bg_arrow_right_curve` | 128x128 |
+| `cards/card_shatter_shell.png` | Board Game Icons | `bg_shield` | 128x128 |
+| `cards/card_siege_engineer.png` | Game Icons | `wrench` | 100x100 |
+| `cards/card_siege_shot.png` | Board Game Icons | `bg_d20` | 128x128 |
+| `cards/card_silence.png` | Board Game Icons | `bg_tag_d6_cross` | 128x128 |
+| `cards/card_spikes.png` | Game Icons | `arrowUp` | 100x100 |
+| `cards/card_suppressing_fire.png` | Board Game Icons | `bg_card_tap_down` | 128x128 |
+| `cards/card_taut_string.png` | Board Game Icons | `bg_bow` | 128x128 |
+| `cards/card_tempered_blade.png` | Board Game Icons | `bg_sword` | 128x128 |
+| `cards/card_thrift.png` | Board Game Icons | `bg_pouch_remove` | 128x128 |
+| `cards/card_tithe.png` | Board Game Icons | `bg_crown_b` | 128x128 |
+| `cards/card_tremor_sense.png` | Board Game Icons | `bg_hexagon` | 128x128 |
+| `cards/card_twin_nock.png` | Board Game Icons | `bg_cards_diagonal` | 128x128 |
+| `cards/card_wardrum.png` | Board Game Icons | `bg_dice_3D` | 128x128 |
+| `cards/card_whirlwind.png` | Board Game Icons | `bg_spinner` | 128x128 |
+| `enemies/enemy_bat.png` | Board Game Icons | `bg_pawn` | 128x128 |
+| `enemies/enemy_burrower.png` | Board Game Icons | `bg_chess_pawn` | 128x128 |
+| `enemies/enemy_golem.png` | Board Game Icons | `bg_chess_rook` | 128x128 |
+| `enemies/enemy_harpy.png` | Board Game Icons | `bg_chess_knight` | 128x128 |
+| `enemies/enemy_hexer.png` | Board Game Icons | `bg_chess_bishop` | 128x128 |
+| `enemies/enemy_leech.png` | Board Game Icons | `bg_pawns` | 128x128 |
+| `enemies/enemy_mage.png` | Board Game Icons | `bg_chess_queen` | 128x128 |
+| `enemies/enemy_minion.png` | Board Game Icons | `bg_token` | 128x128 |
+| `enemies/enemy_necromancer.png` | Board Game Icons | `bg_cards_skull` | 128x128 |
+| `enemies/enemy_sapper.png` | Board Game Icons | `bg_exploding_6` | 128x128 |
+| `enemies/enemy_shieldbearer.png` | Board Game Icons | `bg_shield` | 128x128 |
+| `enemies/enemy_warrior.png` | Board Game Icons | `bg_sword` | 128x128 |
+| `heroes/hero_alchemist.png` | Board Game Icons | `bg_flask_full` | 128x128 |
+| `heroes/hero_alchemist_portrait.png` | Board Game Icons | `bg_flask_full` | 128x128 |
+| `heroes/hero_bannerlord.png` | Board Game Icons | `bg_crown_a` | 128x128 |
+| `heroes/hero_bannerlord_portrait.png` | Board Game Icons | `bg_crown_a` | 128x128 |
+| `heroes/hero_falconer.png` | Board Game Icons | `bg_card_flip` | 128x128 |
+| `heroes/hero_falconer_portrait.png` | Board Game Icons | `bg_card_flip` | 128x128 |
+| `heroes/hero_necromancer.png` | Board Game Icons | `bg_skull` | 128x128 |
+| `heroes/hero_necromancer_portrait.png` | Board Game Icons | `bg_skull` | 128x128 |
+| `heroes/hero_ranger.png` | Board Game Icons | `bg_bow` | 128x128 |
+| `heroes/hero_ranger_portrait.png` | Board Game Icons | `bg_bow` | 128x128 |
+| `heroes/hero_rogue.png` | Board Game Icons | `bg_sword` | 128x128 |
+| `heroes/hero_rogue_portrait.png` | Board Game Icons | `bg_sword` | 128x128 |
+| `heroes/hero_tinker.png` | Game Icons | `wrench` | 100x100 |
+| `heroes/hero_tinker_portrait.png` | Game Icons | `wrench` | 100x100 |
+| `heroes/hero_warden.png` | Board Game Icons | `bg_chess_king` | 128x128 |
+| `heroes/hero_warden_portrait.png` | Board Game Icons | `bg_chess_king` | 128x128 |
+| `tools/tool_barricade.png` | Board Game Icons | `bg_structure_wall` | 128x128 |
+| `tools/tool_conscription.png` | Board Game Icons | `bg_pawns` | 128x128 |
+| `tools/tool_frost_flask.png` | Board Game Icons | `bg_flask_empty` | 128x128 |
+| `tools/tool_masonry.png` | Board Game Icons | `bg_resource_planks` | 128x128 |
+| `tools/tool_powder_keg.png` | Board Game Icons | `bg_exploding` | 128x128 |
+| `tools/tool_rally.png` | Board Game Icons | `bg_flag_triangle` | 128x128 |
+| `tools/tool_truce.png` | Board Game Icons | `bg_puzzle` | 128x128 |
+| `tools/tool_volley.png` | Board Game Icons | `bg_arrow_horizontal` | 128x128 |
+| `towers/tower_arc.png` | Board Game Icons | `bg_arrow_right` | 128x128 |
+| `towers/tower_archer.png` | Board Game Icons | `bg_bow` | 128x128 |
+| `towers/tower_ballista.png` | Board Game Icons | `bg_arrow_reserve` | 128x128 |
+| `towers/tower_banner.png` | Board Game Icons | `bg_flag_square` | 128x128 |
+| `towers/tower_cannon.png` | Board Game Icons | `bg_exploding` | 128x128 |
+| `towers/tower_frost.png` | Board Game Icons | `bg_flask_half` | 128x128 |
+| `towers/tower_mortar.png` | Board Game Icons | `bg_structure_watchtower` | 128x128 |
+| `towers/tower_watchtower.png` | Board Game Icons | `bg_structure_tower` | 128x128 |
+| `ui/icon_castle_hp.png` | Board Game Icons | `bg_structure_tower` | 128x128 |
+| `ui/icon_check.png` | Game Icons | `checkmark` | 100x100 |
+| `ui/icon_chevron.png` | Board Game Icons | `bg_arrow_right` | 128x128 |
+| `ui/icon_coin.png` | Game Icons Expansion | `exp_coin` | 100x100 |
+| `ui/icon_lock.png` | Game Icons | `locked` | 100x100 |
+| `ui/icon_music_off.png` | Game Icons | `musicOff` | 100x100 |
+| `ui/icon_music_on.png` | Game Icons | `musicOn` | 100x100 |
+| `ui/icon_pause.png` | Game Icons | `pause` | 100x100 |
+| `ui/icon_reroll.png` | Board Game Icons | `bg_cards_shuffle` | 128x128 |
+| `ui/icon_sound_off.png` | Game Icons | `audioOff` | 100x100 |
+| `ui/icon_sound_on.png` | Game Icons | `audioOn` | 100x100 |
+| `ui/icon_wave.png` | Board Game Icons | `bg_pawns` | 128x128 |
+| `ui/stat_icon_dps.png` | Board Game Icons | `bg_sword` | 128x128 |
+| `ui/stat_icon_hp.png` | Board Game Icons | `bg_suit_hearts` | 128x128 |
+| `ui/stat_icon_magnet.png` | Board Game Icons | `bg_token_in` | 128x128 |
+| `ui/stat_icon_speed.png` | Board Game Icons | `bg_pawn_up` | 128x128 |
+
 ## 4. Cards (60 icons)
 
-The 60 files below exist in `assets/icons/cards/` and V9 resolves every one of them. No
-artist and no licence is recorded for any of them yet, so the manifest row for card icons is
-open: it needs a name and a month, or a CC0 pack with its `LICENSE-<pack>.txt` beside it.
+The 60 files below exist in `assets/icons/cards/` and V9 resolves every one of them. Each one
+is a Kenney CC0 glyph recoloured to the token gold, with its pack icon named in the table in
+3.5.
 
-One 256x256 PNG per card, `assets/icons/cards/card_<id>.png`. The icon shows the card's
+One PNG per card, `assets/icons/cards/card_<id>.png`, 128x128. The icon shows the card's
 mechanic, not its rarity; rarity is the frame, which is a UI element shared by all cards.
 
 | # | Card | Family | Rarity | Unlock | Icon file |
@@ -276,7 +454,8 @@ Model budget per hero: 4,000 tris, one 1024x1024 atlas, eight animation clips (`
 `attack_sword`, `attack_alt`, `cast`, `hit`, `die`, `celebrate`). The model faces +Z in the
 file; Godot's forward is -Z, so the facing helper in `render/units.gd` handles it once
 (port plan 2.15, trap 1). Import scale per hero lives in the constant table in
-`render/units.gd`, not in the model, so an art change is one number.
+`render/units.gd`, not in the model, so an art change is one number. The icon and portrait beside each hero are CC0 pack glyphs (3.5), not part of the
+model record.
 
 | # | Hero id | Model | Icon | Portrait | Source | Licence |
 |---|---|---|---|---|---|---|
@@ -315,7 +494,7 @@ GLB carries zero clips), which is why the necromancer's body is driven the same 
 Model budget: 2,000 tris, 512x512 atlas, five clips (`idle`, `walk`, `attack`, `hit`, `die`).
 Flying kinds also need a `fly` idle. A kind whose mechanic changes its silhouette (Burrower
 submerged, Sapper with a pick) needs that variant in the same file as a second animation or a
-second mesh node, not a second file.
+second mesh node, not a second file. The 12 icons are CC0 pack glyphs (3.5).
 
 | # | Enemy id | Tier | From wave | Model | Icon | Source | Licence |
 |---|---|---|---|---|---|---|---|
@@ -378,7 +557,7 @@ ladder reads at a glance without seven distinct models per tower.
 ### Tower icons (8)
 
 One 256x256 PNG per tower for the build menu and the tower card. The icon shows the tower at
-its silhouette, not its level; level is the number badge, a UI element. These were missing
+its silhouette, not its level; level is the number badge, a UI element. The eight files are CC0 pack glyphs (3.5). These were missing
 from the first manifest even though `docs/ARCHITECTURE.md` section 3 lists `icons/towers/`.
 
 | Tower id | Icon file |
@@ -396,6 +575,8 @@ Banner has 2 levels and Frost scales its slow rather than its damage (bible 5.4)
 use the same 7 models with the level 3 to 7 variants disabled in their `TowerDef`.
 
 ## 9. Tools (8 icons)
+
+The eight icons are CC0 pack glyphs (3.5).
 
 | # | Tool id | Rarity | Unlock | Charges | Price | Icon file |
 |---|---|---|---|---|---|---|
@@ -459,7 +640,9 @@ is still owed is real tool art drawn over the same filenames.
 
 All UI art lives in `assets/icons/ui/`. Sizes are the source size; the theme scales by
 `Control` anchors and never by bitmap resampling, so a nine-patch is stretched only along its
-margins.
+margins. The exception is the 16 glyph rows, coin through chevron and the four stat icons: they
+are CC0 pack glyphs (3.5) at the pack's 100 or 128 px, and the size in their row is the size
+the UI draws them at, not the file size.
 
 | Element | File | Size | Notes |
 |---|---|---|---|
@@ -655,3 +838,6 @@ submission.
 The three art blocks that dominate the work are the 60 card icons, the 56 tower level models
 and the 12 enemy models. Everything else is small or is a kitbash of something already in a
 CC0 pack.
+
+Of the 145 icon files, 120 are CC0 pack glyphs (3.5) and 25 are still placeholders: the UI
+frames, panels, bars and buttons that the theme draws as nine-patches.

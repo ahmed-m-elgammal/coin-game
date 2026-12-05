@@ -4,16 +4,25 @@ Every asset path in [docs/ASSETS.md](docs/ASSETS.md) that a placeholder can mean
 for has a file at exactly that path, so data files, scene loaders and `res://` lookups resolve
 today. Replace them in place: names and paths do not change.
 
-## Generated (197 files)
+## Generated (77 files)
 
 | Type | Count | What it is |
 |---|---|---|
-| `.png` icons, portraits, UI | 145 | 256x256 (512x512 for store and title art), flat category colour, the asset id printed on it, `PLACEHOLDER` corner tag |
+| `.png` icons, portraits, UI | 25 | 256x256 flat category colour, the asset id printed on it, `PLACEHOLDER` corner tag. The UI frames, panels, bars and buttons only |
 | `.wav` sound effects | 49 | 0.5 s of silence, 44.1 kHz mono |
 | `.ogg` music | 3 | 1 s of silence, 44.1 kHz stereo |
 
 Nothing here is art. These exist so the game runs end to end with no missing-resource errors,
 and so the real asset drop is a straight file-for-file replacement.
+
+## Icons: 120 of 145 replaced with CC0 pack art
+
+Every card, hero, enemy, tower and tool icon, plus 16 UI glyphs, is now a Kenney CC0 glyph
+recoloured to the token gold. Same paths, same names, same import settings, so nothing else
+changed. `docs/ASSETS.md` 3.5 has the packs, the licences and the per-file map.
+
+The 25 icons still placeholders are the `assets/icons/ui/` frames, panels, bars and buttons.
+They are nine-patches rather than glyphs, and the theme draws them (`docs/ART.md` section 6).
 
 ## Models: landed with the art drop
 
@@ -23,7 +32,7 @@ scenes the data names: 14 tower levels, 4 enemies, the boss, 3 castles plus 3 da
 5 kennels, the coin table, the wolf and the peon. Re-run that tool after an import to
 regenerate them. `docs/ASSETS.md` 3.4 has the licence and the source of every pack.
 
-What is still generated below is the icon, sound and music set: none of it is art yet.
+What is still generated is the 25 UI frames, the sound effects and the music: none of it is art yet.
 
 ## Not generated (60 manifest paths)
 
