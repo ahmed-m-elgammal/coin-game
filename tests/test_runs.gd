@@ -69,7 +69,7 @@ func _check_real_run(reg: DataRegistry) -> void:
 	_expect(st.waves_total == 20, "waves_total is %d, expected 20" % st.waves_total)
 	_expect(st.boss_wave == 20, "boss_wave is %d, expected 20" % st.boss_wave)
 	_expect(st.mini_boss_waves == [5, 10, 15], "mini_boss_waves is %s, expected [5, 10, 15]" % str(st.mini_boss_waves))
-	_expect(st.offer_waves == [3, 6, 9, 12, 15, 18], "offer_waves is %s, expected the six" % str(st.offer_waves))
+	_expect(st.offer_waves == [2, 6, 9, 12, 15, 18], "offer_waves is %s, expected the six" % str(st.offer_waves))
 	_expect(is_equal_approx(st.m_t, 1.0), "m_t is %s, expected 1.0 at tier 0" % st.m_t)
 	_expect(st.pad_ring.size() == 26, "the pad ring has %d pads, expected 26 from defaultRing" % st.pad_ring.size())
 	_expect(st.player.coins == 0.0, "the run starts with %s coins, expected 0" % st.player.coins)
@@ -183,9 +183,9 @@ func _check_offers_fire(reg: DataRegistry) -> void:
 	# dying or the castle falling), so a run that is still standing on wave 20 has 19
 	var rows: Array = st.stats.waves
 	_expect(rows.size() == st.waves_total - 1, "the wave log has %d rows, expected %d finished waves" % [rows.size(), st.waves_total - 1])
-	if rows.size() >= 3:
-		_expect(int(rows[2]["wave"]) == 3, "row 3 is wave %s" % rows[2]["wave"])
-		_expect(int(rows[2]["offers"]) == 1, "wave 3's row records %s offers, expected 1" % rows[2]["offers"])
+	if rows.size() >= 2:
+		_expect(int(rows[1]["wave"]) == 2, "row 2 is wave %s" % rows[1]["wave"])
+		_expect(int(rows[1]["offers"]) == 1, "wave 2's row records %s offers, expected 1" % rows[1]["offers"])
 	# and the offer does not fire again for the same wave when the run resumes
 	var before: int = st.stats.offers
 	st.wave = 18

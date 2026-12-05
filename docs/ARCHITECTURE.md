@@ -183,12 +183,13 @@ One file, grouped by category. Nothing in here is read by the renderer.
 | `boss_wave` | int | 20 | the win condition |
 | `mini_boss_hp_mult` | float | 3.0 | |
 | `boss_hp_mult` | float | 8.0 | |
-| `offer_waves` | Array[int] | [3, 6, 9, 12, 15, 18] | card offers, 6 per run |
+| `offer_waves` | Array[int] | [2, 6, 9, 12, 15, 18] | card offers, 6 per run |
 | `hp_base` | float | 3.0 | `waveHp = hp_base * hp_growth^(w-1) * PI^pi_exponent * M_t` |
 | `hp_growth` | float | 1.21 | |
 | `pi_exponent` | float | 0.7 | the lever if levels read as invisible (bible 3.14) |
 | `count_base` | float | 4.0 | `waveCount = round((count_base + count_per_wave*w) * count_mult)` |
 | `count_per_wave` | float | 2.0 | |
+| `opening_counts` | Array[int] | [4, 6] | per-wave count for the opening, before `count_mult`; empty or 0 comes off the curve |
 | `count_mult` | float | 1.4 | |
 | `loot_hp_base` | float | 3.0 | `lootHp = loot_hp_base * loot_growth^(min(w,25)-1) * 1.12^max(0,w-25)` |
 | `loot_growth` | float | 1.15 | |
@@ -638,6 +639,7 @@ can override them without a code change.
 | V23 | a boss mechanic: aura needs a reach, shield_while a value in (0, 1], raise and disable_towers an interval, submerge `0 < duration < interval`; phases descend from `at` <= 1, carry no nested phases, and only a phases mechanic carries them |
 | V24 | a run's `wild_offer` is 0 or names one of its offers, 1 to the number of its `offer_waves` |
 | V25 | a quest: a known kind, `target` at least 1, `min_tier` not negative, pays gold or copies and never a negative amount; the pool holds at least `daily_quest_count` |
+| V26 | `opening_counts` states a wave that exists, at least one enemy, and never more than the curve would give that wave |
 
 ### 6.3 What failure looks like
 
@@ -693,6 +695,7 @@ a diff. `Data.ids()` is sorted at load because dictionary order is not part of t
 | 2 (no bump) | `EnemyState` gains `sub_every`, `sub_for`, `sub_t` (the `submerge` cycle). A burrower now spawns surfaced and walks while under, where before the flag was set once at spawn and never cleared | none: no shipped kind carries `submerge` |
 | 2 (no bump) | `BuildingState.hp`, `Balance.tower_hp` (40) and `Balance.tower_contact` (0.9), `EnemyState.hunts_tower`. A building with no health left is removed with its upgrade plot, refunding nothing; events `tower_hit` and `tower_destroyed`, text `float.tower_lost` | none: nothing at tier 0 hits a building |
 | 2 (no bump) | `BuildingState.disabled_t` and the `disable_tower` fields on `EnemyState` (`dis_*`) | none: zero is neutral |
+| 2 (no bump) | `Balance` gains `opening_counts`, the normal enemy count of the opening waves before the difficulty multiplier, so the first two waves can be gentler than the curve without moving every wave after them | none: an empty table comes off the curve, and nothing is saved into a profile |
 | 2 (no bump) | `SimState.corpse_*` (a ring of the last deaths, `Balance.corpse_memory` 16), the `raise_dead` fields on `EnemyState` (`rs_*`, `raised`), `Waves.spawn_raised` | none: no shipped kind carries `raise_dead` |
 | 2 (no bump) | Boss mechanics read at `Waves.spawn_boss` (final only) by `Behaviours.dress_boss`: `EnemyState.shield`, `strongest`, `dive_spawn`, `drain`, `phase`, `base_speed`, `base_dmg`; `SimState.pair_extra`, `drain_on`. Meaning of `Mechanic.value` per kind is the table in `sim/behaviours.gd`. `aura` is still not read | none: tier 0 has no mechanic the sim reads |
 | 2 (no bump) | `BuildingState.s_reveal` from `TowerDef.reveal_burrow`: a tower that reveals targets a submerged enemy. `HeroPerks.repair_tick` also mends the hurt tower nearest the Tinker | none: no shipped tower sets `reveal_burrow`, and nothing at tier 0 hurts a tower |
@@ -809,7 +812,7 @@ as if wave `N-1` had just ended, so the next step starts wave N the ordinary way
 coins, so it is a way to look at a run and not a way to win one. The offers of the waves it flies
 over are behind it (`Game.offers_passed` sets `offer_index`), so a jump to wave 6 owes the wave 6
 hand rather than a wave it has already passed. It exists so a screen that only appears later, the
-card offers at waves 3, 6 and 9, can be reached in a browser without playing to it.
+card offers at waves 2, 6 and 9, can be reached in a browser without playing to it.
 
 `?offer=1` on the web page, or `--offer` on the command line, opens a card hand at run start
 (`Game.open_debug_offer`), so the sheet can be captured and tapped with no wave to clear. The hand

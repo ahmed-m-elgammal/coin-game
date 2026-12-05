@@ -52,6 +52,11 @@ extends Resource
 @export var boss_hp_mult: float = 6
 @export var count_base: float = 4
 @export var count_per_wave: float = 2
+## The normal enemy count of the opening waves, one entry per wave from wave 1, before the
+## difficulty's own count multiplier; 0 or a wave past the table comes off the curve. It is a
+## table and not a curve because the opening is the one place a new player has nothing built
+## yet, and the curve cannot be moved there without moving every wave after it (bible 1.6).
+@export var opening_counts: Array[int] = []
 @export var wave_spawn_window: float = 13
 @export var wave_spawn_min_gap: float = 0.25
 @export var shaman_every: float = 3.2

@@ -31,12 +31,14 @@ func _run() -> int:
 	print("test_sim_timeline: coinkeep simulation parity over a scripted input timeline")
 	var bal: Balance = Sim.balance()
 	if bal != null:
-		# Parity is with the prototype's recorded enemy paths. The shipped balance shoves an enemy
-		# a hit does not kill (a deliberate feel change, Balance.enemy_knockback, see DECISIONS.md),
-		# which is not a regression, so the recording is replayed on a copy with that one number
-		# at the prototype's value.
+		# Parity is with the prototype's recorded enemy paths. Two shipped numbers are deliberate
+		# departures from the prototype and are not regressions, so the recording is replayed on a
+		# copy with them at the prototype's values: `enemy_knockback` (the feel change, see
+		# DECISIONS.md) and `opening_counts` (the first two waves are gentler than the curve, so a
+		# new player meets the card offer before the wall).
 		bal = bal.duplicate()
 		bal.enemy_knockback = 0.0
+		bal.opening_counts.clear()
 	if bal == null:
 		print("test_sim_timeline: ERROR data/balance.tres did not load as a Balance")
 		print("test_sim_timeline: RESULT: FAIL")

@@ -18,6 +18,7 @@ Recorded here so they are not relitigated in review.
 | S4 | A run is 20 waves, one session | Ahmed rejected the chapter framing; the content bible cuts the whole design around the run |
 | S5 | No premium currency, no store | Zero cost to run is the plan, and a store would make the tool layer pay to win |
 | S6 | One tool slot, one hero, 8 cards, 3 tower types | The loadout is the design; a second slot doubles the sink and halves the trade |
+| S7 | The first card offer follows wave 2, and the two opening waves state their own enemy counts (`Balance.opening_counts` = [4, 6], 6 and 8 on normal) | A new player met the wall before ever seeing a card, and the card is the game. A per-wave table takes the edge off the opening without moving the curve every later wave shares |
 | S7 | Towers are not levelled in the meta | They already have seven levels inside every run |
 | S8 | Web, Android and iOS are all launch targets | Ahmed asked for a mobile game on both stores plus a Pages build |
 | S9 | No tech tree at launch | It is a fourth multiplier on a pile the prototype's notes already call unstable |

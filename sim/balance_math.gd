@@ -55,6 +55,11 @@ static func value_for_wave(bal: Balance, wave: int, difficulty: StringName) -> f
 ## How many normal enemies a wave spawns.
 static func wave_count(bal: Balance, wave: int, difficulty: StringName) -> int:
 	var d: Difficulty = difficulty_row(bal, difficulty)
+	# an opening wave that states its own count uses it, so the first two waves can be gentler
+	# than the curve without every wave after them moving with it
+	var w: int = maxi(1, wave)
+	if w <= bal.opening_counts.size() and bal.opening_counts[w - 1] > 0:
+		return int(js_round(float(bal.opening_counts[w - 1]) * d.count))
 	var base: float = bal.count_base + bal.count_per_wave * float(wave)
 	return int(js_round(base * d.count))
 

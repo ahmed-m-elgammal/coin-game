@@ -85,7 +85,7 @@ func start_run(run_id: StringName = &"threat", threat_tier: int = 0, seed_value:
 
 
 ## Starts a run at wave `n` instead of wave 1, so a screen that only appears later, like the first
-## card offer at wave 3, can be reached without playing to it. It sets the run up as if wave `n-1`
+## card offer at wave 2, can be reached without playing to it. It sets the run up as if wave `n-1`
 ## had just ended, so the next step starts wave `n` the ordinary way; it grants no coins, so it is a
 ## way to look at a run, not a way to win one. Returns true when it jumped.
 static func jump_to_wave(st: SimState, n: int) -> bool:

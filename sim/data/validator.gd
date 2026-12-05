@@ -56,6 +56,7 @@ static func validate(reg: DataRegistry) -> Dictionary:
 	_check_v23_boss_mechanics(reg, problems)
 	_check_v24_wild_offer(reg, problems)
 	_check_v25_quests(reg, problems)
+	_check_v26_opening_counts(reg, problems)
 	return {"problems": problems, "warnings": warnings}
 
 
@@ -712,6 +713,27 @@ static func _check_v16_offer_waves(reg: DataRegistry, problems: Array[String]) -
 		if wave >= bal.boss_wave:
 			_problem(problems, "data/balance.tres", "V16", "offer wave %d is not before the boss wave %d" % [wave, bal.boss_wave])
 		last = wave
+
+
+# --- V26 ------------------------------------------------------------------------------
+
+## The opening's own wave counts: a wave that exists, a count of at least one, and never more
+## than the curve would give that wave, so the table can only ever take the edge off the
+## opening and never add an enemy the curve did not ask for.
+static func _check_v26_opening_counts(reg: DataRegistry, problems: Array[String]) -> void:
+	if reg.balance == null:
+		return
+	var bal := reg.balance
+	for i in range(bal.opening_counts.size()):
+		var wave: int = i + 1
+		var stated: int = bal.opening_counts[i]
+		var curve: float = bal.count_base + bal.count_per_wave * float(wave)
+		if wave > bal.waves_per_run:
+			_problem(problems, "data/balance.tres", "V26", "opening_counts states wave %d, past the run's %d waves" % [wave, bal.waves_per_run])
+		if stated < 1:
+			_problem(problems, "data/balance.tres", "V26", "opening_counts states %d enemies for wave %d" % [stated, wave])
+		elif float(stated) > curve:
+			_problem(problems, "data/balance.tres", "V26", "opening_counts gives wave %d %d enemies, more than the curve's %.1f" % [wave, stated, curve])
 
 
 # --- V17 ------------------------------------------------------------------------------

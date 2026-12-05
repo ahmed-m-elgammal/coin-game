@@ -180,7 +180,7 @@ func _check_mage(reg: DataRegistry) -> void:
 ## Elite Escorts: one elite body on each wave the modifier names, and nowhere else.
 func _check_elite(reg: DataRegistry) -> void:
 	var st: SimState = _run_at(reg, TIER_ELITE)
-	# wave 3 is an offer wave, so the run has already spent that offer when wave 4 opens
+	# wave 2 is an offer wave, so the run has already spent that offer when wave 4 opens
 	st.wave = 3
 	st.wave_timer = 0.0
 	st.offer_index = 1

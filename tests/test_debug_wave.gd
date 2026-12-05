@@ -7,12 +7,12 @@ extends SceneTree
 ## The claims:
 ##   jump     a run asked for wave 3 is set up as if wave 2 had just ended, and the next step
 ##            starts wave 3 with its spawns, so the run is the run and not a dressed-up state.
-##   offer    wave 3 is the first card offer, so a jump to 3 reaches the card sheet without
-##            playing to it: the offer opens when wave 3 is cleared.
+##   offer    wave 2 is the first card offer, so a jump to 2 reaches the card sheet without
+##            playing to it: the offer opens when wave 2 is cleared.
 ##   owed     a jump past an offer wave leaves that offer behind and still owes the one it lands
 ##            on, so a run jumped to wave 6 opens the wave 6 hand and not nothing at all.
 ##   hand     a hand can be opened at run start (`?offer=1`) for a build nobody has played to
-##            wave 3 yet, and the run's own next offer is still owed after it.
+##            wave 2 yet, and the run's own next offer is still owed after it.
 ##   query    the page's search string is read for one value, and nothing is invented.
 
 const DT := 1.0 / 60.0
@@ -48,7 +48,7 @@ func _run() -> int:
 	_expect(st.spawn_left > 0, "wave 3 started with nothing to spawn")
 
 	var offer: SimState = _fresh()
-	game.jump_to_wave(offer, 3)
+	game.jump_to_wave(offer, 2)
 	# the offer pauses the run, so this loop stops the moment it opens instead of picking
 	var dir: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
 	for i in range(200000):
@@ -59,7 +59,7 @@ func _run() -> int:
 		SimAutopilot.economy(offer)
 		if offer.over:
 			break
-	_expect(offer.offer_active, "the offer never opened after a jump to wave 3")
+	_expect(offer.offer_active, "the offer never opened after a jump to wave 2")
 	_expect(offer.offer_cards.size() > 0, "the offer opened with no cards in it")
 
 	# a jump past an offer wave leaves that offer behind, so the run still owes the one it lands
@@ -96,7 +96,7 @@ func _run() -> int:
 	_expect(offered, "a run jumped to wave 6 never opened a hand")
 	_expect(played.offer_wave == 6, "the jumped run's first hand followed wave %d, expected 6" % played.offer_wave)
 
-	# a hand at run start, so the sheet can be captured in a build nobody has played to wave 3
+	# a hand at run start, so the sheet can be captured in a build nobody has played to wave 2
 	var hand: SimState = _fresh()
 	_expect(game.open_debug_offer(hand), "the debug hand did not open at run start")
 	_expect(hand.offer_active, "the debug hand left the run unpaused")
