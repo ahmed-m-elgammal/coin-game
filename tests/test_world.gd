@@ -168,6 +168,7 @@ func _check_pool() -> void:
 	_check(pool.death_count() == 1, "an enemy death puts one corpse in the pool")
 	_check_death_beat(pool, st)
 	_check_float_pop()
+	_check_frame_drop()
 	_release_all()
 	world._process(1.0 / 60.0)
 	_check_hit_flash()
@@ -438,3 +439,19 @@ func _check_float_pop() -> void:
 	var other: Label3D = floats[1]["node"]
 	_check(not is_equal_approx(node.position.x, other.position.x), "two numbers born together drift apart")
 	layer.free()
+
+
+## The camera frames its target below the HUD bar: the ground shift is up the far diagonal and
+## its size is half the bar's share of the view, in ground units.
+func _check_frame_drop() -> void:
+	var rig: CameraRig = world.rig
+	_check(rig.frame_top > Hud.BAR_HEIGHT, "the world gives the rig the HUD bar's height (%.1f)" % rig.frame_top)
+	var shift: Vector3 = rig._frame_shift()
+	var view_h: float = rig.get_viewport().get_visible_rect().size.y
+	var want: float = 0.5 * rig.frame_top / view_h * rig.camera.size / (CameraRig.OFFSET.y / CameraRig.OFFSET.length())
+	_check(absf(shift.length() - want) < 1e-4, "the shift is %.4f ground units, wanted %.4f" % [shift.length(), want])
+	_check(shift.x < 0.0 and shift.z < 0.0 and is_equal_approx(shift.x, shift.z), "the shift runs up the far diagonal")
+	var saved: float = rig.frame_top
+	rig.frame_top = 0.0
+	_check(rig._frame_shift() == Vector3.ZERO, "with no bar the rig frames on the middle")
+	rig.frame_top = saved

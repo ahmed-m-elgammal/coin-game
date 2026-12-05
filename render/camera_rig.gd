@@ -30,6 +30,12 @@ const FOLLOW_RATE := 6.0
 ## setZoom in the prototype: size /= zoom.
 @export_range(0.25, 4.0, 0.05) var zoom := 1.0
 
+## Design-unit height of the HUD's top bar. The rig frames its target in the part of the screen
+## below it: the target sits half the bar lower than the middle of the view, so the bar does not
+## cover the top of what the player is looking at. 0 frames on the middle, which is what a fixed
+## shot and the title want. The world sets it from the HUD (`Hud.BAR_HEIGHT`).
+@export var frame_top := 0.0
+
 @onready var camera: Camera3D = $Camera3D
 
 
@@ -50,9 +56,24 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if follow and is_instance_valid(target):
-		var want := Vector3(target.global_position.x, 0.0, target.global_position.z)
+		var want := Vector3(target.global_position.x, 0.0, target.global_position.z) + _frame_shift()
 		# exponential, so the follow trails the same distance at 30 and 144 fps (camera-systems skill)
 		global_position = global_position.lerp(want, 1.0 - exp(-FOLLOW_RATE * delta))
+
+
+## The ground shift that puts the target half of `frame_top` below the middle of the view. The
+## view is vertical: a screen distance up becomes a longer ground distance up the far diagonal,
+## by one over the sine of the camera's elevation.
+func _frame_shift() -> Vector3:
+	if frame_top <= 0.0:
+		return Vector3.ZERO
+	var view_h: float = get_viewport().get_visible_rect().size.y
+	if view_h <= 0.0:
+		return Vector3.ZERO
+	var screen_up: float = 0.5 * frame_top / view_h * camera.size
+	var ground_up: float = screen_up / (OFFSET.y / OFFSET.length())
+	var far := Vector3(-OFFSET.x, 0.0, -OFFSET.z).normalized()
+	return far * ground_up
 
 
 ## Vertical world extent of the view for a viewport size. This is the prototype's resize().

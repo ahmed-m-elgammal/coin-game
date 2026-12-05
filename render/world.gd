@@ -82,6 +82,8 @@ func _ready() -> void:
 	set_process(true)
 	set_physics_process(true)
 	_resolve()
+	if rig != null:
+		rig.frame_top = Hud.BAR_HEIGHT + SafeArea.MIN_MARGIN
 	_game = get_node_or_null("/root/Game")
 	var touch: Node = stick()
 	if touch != null:
