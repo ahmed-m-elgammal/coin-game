@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ThreatDef" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="ThreatDef" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://sim/data/defs/threat_def.gd" id="1"]
 [ext_resource type="Script" path="res://sim/data/defs/modifier.gd" id="2"]
@@ -8,6 +8,11 @@ script = ExtResource("2")
 kind = 4
 value = 0.8
 
+[sub_resource type="Resource" id="Modifier_2"]
+script = ExtResource("2")
+kind = 10
+value = 0.5
+
 [resource]
 script = ExtResource("1")
 id = &"tier_05"
@@ -15,7 +20,7 @@ schema_version = 1
 name_key = "threat.tier_05.name"
 tier = 5
 m_t = 1.5
-modifier = SubResource("Modifier_1")
+modifiers = Array[ExtResource("2")]([SubResource("Modifier_1"), SubResource("Modifier_2")])
 new_enemy = &"burrower"
 boss = &"burrowKing"
 gold_mult = 1.0

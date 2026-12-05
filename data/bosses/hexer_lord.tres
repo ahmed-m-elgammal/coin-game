@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="BossDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/boss_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/mechanic.gd" id="2"]
+
+[sub_resource type="Resource" id="Mechanic_1"]
+script = ExtResource("2")
+kind = 7
+value = 3
+value2 = 0
+interval = 12
+duration = 3
+radius = 0
+
+[resource]
+script = ExtResource("1")
+id = &"hexerLord"
+schema_version = 1
+name_key = "boss.hexer_lord.name"
+scene_path = "res://assets/models/bosses/boss_skeleton_warlord.tscn"
+tier = 7
+hp_mult = 1.0
+mechanic = SubResource("Mechanic_1")

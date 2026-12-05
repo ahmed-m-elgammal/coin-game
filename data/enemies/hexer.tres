@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/behaviour.gd" id="2"]
+
+[sub_resource type="Resource" id="Behaviour_1"]
+script = ExtResource("2")
+kind = 3
+value = 1
+interval = 10
+duration = 3
+radius = 0
+cap = 0
+
+[resource]
+script = ExtResource("1")
+id = &"hexer"
+schema_version = 1
+name_key = "enemy.hexer.name"
+icon_path = "res://assets/icons/enemies/enemy_hexer.png"
+scene_path = "res://scenes/units/enemies/enemy_warrior.tscn"
+tier = 7
+from_wave = 7
+hp_mult = 2.0
+speed_mult = 0.85
+value_mult = 3.0
+radius = 0.3
+damage = 1.0
+share_start = 0.05
+share_growth = 0.0
+share_max = 0.05
+flying = false
+fly_height = 0
+armour = 0
+undead = false
+target = 0
+behaviours = Array[ExtResource("2")]([SubResource("Behaviour_1")])
+casts_heal = false
+roll_rank = 10

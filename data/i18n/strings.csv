@@ -265,3 +265,11 @@ boss.burrow_king.name,Burrow King,Rey excavador
 threat.tier_06.name,Tax Collector,Recaudador
 enemy.sapper.name,Sapper,Zapador
 boss.siege_master.name,Siege Master,Maestro de asedio
+threat.tier_07.name,Veteran Mages,Magos veteranos
+enemy.hexer.name,Hexer,Embrujador
+boss.hexer_lord.name,Hexer Lord,Señor embrujador
+threat.tier_08.name,Elite Escorts,Escoltas de élite
+enemy.leech.name,Leech,Sanguijuela
+boss.leech_mother.name,Leech Mother,Madre sanguijuela
+threat.tier_09.name,Meager Offers,Ofertas escasas
+boss.the_usurper.name,The Usurper,El Usurpador

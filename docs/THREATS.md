@@ -55,3 +55,19 @@ Authored on main 9e7ac76 (behaviours and boss mechanics live; boss `aura` and `p
 `m_t` stays at the bible's value for these three: their modifiers (speed, castle, cost) are not health, so the divide rule above does not apply. If speed's own pressure is already inside the bible's 1.42, tier 4 is over-pressured, but the bench shows no pressure at all yet. The Burrow King and the Siege Master mechanic meaning follow the table in `sim/behaviours.gd`.
 
 The numbers were measured before rebasing onto the newest main (e83a705); re-run them there. Peak live enemies 17 to 25 at the end of the runs. Every tier is still at 100% clear, so the autopilot is not stressed and 7 seeds cannot tell 100% from 90%. Reaching 70 to 85% needs `m_t` well above the bible's table or a deck-less autopilot; that is a finding for tiers 7 to 10, not fixed here.
+
+## Batch 3 (tiers 7 to 9)
+
+Authored on main 7b78f02. `ThreatDef.modifiers` (a list) is live, so tiers 3 and 5 now carry their second modifier as well: tier 3 gains health x0.92 (so its `m_t` is 1.35 / (1.2 x 0.92) = 1.223) and tier 5 gains clear heal x0.5. Tiers 7 to 9 use the list form too. `m_t` is still the bible's M_t divided by the health and count effects only.
+
+| Tier | Modifiers | New enemy | Boss | `m_t` |
+|---|---|---|---|---|
+| 7 | mage share x2, mage heal 25% | Hexer (disable 1 tower for 3 s every 10 s) | Hexer Lord: disables 3 towers for 3 s every 12 s | 1.87 |
+| 8 | elite escort at waves 4 and 8 | Leech (heals 50% of castle damage it deals) | Leech Mother: drain, heals from all castle damage | 2.01 |
+| 9 | hand 3 to 2, reroll cost x2 | none (all kinds) | The Usurper: phases, shield at 100%, raise at 60%, aura at 30% | 2.12 |
+
+Numbers the bible does not state, chosen here and open to change: the elite's health multiplier (1.5) and its kind (warrior) for tier 8; the Hexer Lord's radius (0, the whole field); the aura at 3 tiles with +25% speed and +15% damage (the Warlord's numbers); the Usurper's raise at 1.0 health share every 6 s with no radius limit.
+
+Measured, 5 seeds from 20260101, starter deck, level 1, 48000 steps, on main 7b78f02 plus this patch: tier 3 5/5 (castle 85), tier 5 5/5 (castle 73), tier 7 5/5 (castle 85), tier 8 5/5 (castle 85), tier 9 5/5 (castle 79 to 85). Targets 88, 82, 78, 75, 72%. Peak live enemies at the end of a run: 10 to 24.
+
+Every tier through 9 is still a 100% clear for the autopilot. The bible ties its targets to human play (the human target is 25 to 30 points lower), and the starter-deck autopilot is stronger than a human. The keep-the-bible-numbers decision stands; `tools/m_t_sweep.gd` shows how far `m_t` must rise before the autopilot loses.
