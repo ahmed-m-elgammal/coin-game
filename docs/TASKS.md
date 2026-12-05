@@ -93,11 +93,11 @@ long pole; see `docs/ASSETS.md` for the count.
 
 | ID | Task | Days | Deps | Done when | Gate | Status |
 |---|---|---|---|---|---|---|
-| T3.1 | The ten `Def` resource classes with typed `@export` fields per `docs/ARCHITECTURE.md` section 5 | 2 | T2.1 | Every field in the schema tables exists with the stated type, and each class loads an empty instance in the editor | - | open |
-| T3.2 | Registry: category scan, id/file-name check, freeze, `Data.ids()` sorted | 1 | T3.1 | `Data.ids("cards")` is stable across runs and `Data.cards` rejects writes after boot | - | open |
-| T3.3 | Validator V1 to V20 and the release-mode error panel | 2 | T3.2 | Each rule can be triggered by a deliberately broken file, and the panel lists all problems at once | - | open |
-| T3.4 | `effect_fields.gd` and the `card_mods.gd` consumer wiring | 2 | T3.1 | A card with a field from the registry changes a run with no code change; an unknown field fails V5 | - | open |
-| T3.5 | `tools/check_data.gd` and its CI job | 1 | T3.3 | The check exits non-zero on a broken file and zero on the full data set | - | open |
+| T3.1 | The ten `Def` resource classes with typed `@export` fields per `docs/ARCHITECTURE.md` section 5 | 2 | T2.1 | Every field in the schema tables exists with the stated type, and each class loads an empty instance in the editor | - | done |
+| T3.2 | Registry: category scan, id/file-name check, freeze, `Data.ids()` sorted | 1 | T3.1 | `Data.ids("cards")` is stable across runs and `Data.cards` rejects writes after boot | - | done |
+| T3.3 | Validator V1 to V20 and the release-mode error panel | 2 | T3.2 | Each rule can be triggered by a deliberately broken file, and the panel lists all problems at once | - | done |
+| T3.4 | `effect_fields.gd` and the `card_mods.gd` consumer wiring | 2 | T3.1 | A card with a field from the registry changes a run with no code change; an unknown field fails V5 | - | done |
+| T3.5 | `tools/check_data.gd` and its CI job | 1 | T3.3 | The check exits non-zero on a broken file and zero on the full data set | - | done |
 
 ## E4. Run assembly (5 days)
 
