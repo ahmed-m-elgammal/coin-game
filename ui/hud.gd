@@ -40,6 +40,9 @@ var _sound: Button = null
 var _build: Button = null
 var _active: Button = null
 var _sweep: CooldownSweep = null
+var _pause_btn: GButton = null
+var _pause_menu: PauseMenu = null
+var _hp_box: Control = null
 
 var _coins_shown: float = -1.0
 var _last_coins_text: String = ""
@@ -57,6 +60,7 @@ func _ready() -> void:
 	_build_bar()
 	_build_build_button()
 	_build_active_button()
+	_build_pause()
 	visible = false
 	var game := get_node_or_null("/root/Game")
 	if game != null:
@@ -118,7 +122,8 @@ func _build_bar() -> void:
 	var castle := UiKit.hbox(4)
 	castle.add_child(UiKit.chip(UiKit.BLOOD, 22))
 	_hp_bar = UiKit.bar(UiKit.BLOOD, 14)
-	_hp_bar.custom_minimum_size = Vector2(72.0, 14.0)
+	_hp_bar.custom_minimum_size = Vector2(64.0, 14.0)
+	_hp_box = _hp_bar
 	_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	castle.add_child(_hp_bar)
 	_hp = UiKit.outlined(UiKit.key_label("hud.castle.hp", UiKit.SIZE_BODY, UiKit.PAPER, {"n": 1, "max": 1}))
@@ -138,6 +143,45 @@ func _build_bar() -> void:
 	_sound.name = "SoundSwitch"
 	_sound.pressed.connect(_on_sound_pressed)
 	top.add_child(_sound)
+	# pause sits last, in the corner, a full touch target; the bar's own height is fixed
+	_pause_btn = GButton.new()
+	_pause_btn.kind = GButton.Kind.SECONDARY
+	_pause_btn.name = "PauseButton"
+	_pause_btn.custom_minimum_size = Vector2(BAR_HEIGHT - 4.0, BAR_HEIGHT - 4.0)
+	_pause_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_pause_btn.tooltip_text = Loc.key("hud.pause")
+	UiKit.used_keys.append("hud.pause")
+	for i in 2:
+		var bar := ColorRect.new()
+		bar.color = Tokens.TEXT
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.set_anchors_preset(Control.PRESET_CENTER)
+		bar.offset_left = -8.0 + i * 9.0
+		bar.offset_right = bar.offset_left + 6.0
+		bar.offset_top = -9.0
+		bar.offset_bottom = 9.0
+		_pause_btn.add_child(bar)
+	_pause_btn.pressed.connect(func(): _pause_menu.open())
+	top.add_child(_pause_btn)
+	resized.connect(_fit_bar)
+	_fit_bar()
+
+
+## A narrow screen drops the two sound switches from the bar (they live in Settings, one tap
+## from the pause menu) so the numbers and the pause button are never clipped.
+func _fit_bar() -> void:
+	var narrow := size.x < 520.0
+	if _music != null:
+		_music.visible = not narrow
+		_sound.visible = not narrow
+	if _hp_bar != null:
+		_hp_bar.custom_minimum_size.x = 36.0 if narrow else 64.0
+
+
+func _build_pause() -> void:
+	_pause_menu = PauseMenu.new()
+	_pause_menu.name = "PauseMenu"
+	add_child(_pause_menu)
 
 
 ## The build button: the other thumb's control (port plan 3.2). It walks the hero to the

@@ -1,0 +1,106 @@
+class_name PauseMenu
+extends Control
+## Pause, from the HUD's pause button: Resume, Settings, Quit run (with a confirm). It stops
+## the tree (`get_tree().paused`), so the simulation, the world and every tween stand still,
+## and holds `UiState.modal_open` so no tap reaches the board. It owns nothing else: Quit
+## calls `Game.abandon_run()`, the same call the title uses, and a quit run banks nothing.
+
+signal resumed
+
+var _modal: GModal = null
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = false
+
+
+func is_open() -> bool:
+	return _modal != null
+
+
+## Pause the run and show the menu.
+func open() -> void:
+	if _modal != null:
+		return
+	get_tree().paused = true
+	_show_main()
+
+
+func _show_main() -> void:
+	_clear()
+	_modal = GModal.make("pause.title")
+	_modal.body.add_child(_button("pause.resume", GButton.Kind.PRIMARY, resume, "Resume"))
+	_modal.body.add_child(_button("pause.settings", GButton.Kind.SECONDARY, _on_settings, "SettingsButton"))
+	_modal.body.add_child(_button("pause.quit", GButton.Kind.DANGER, _show_confirm, "Quit"))
+	_add(_modal)
+
+
+func _show_confirm() -> void:
+	_clear()
+	_modal = GModal.make("pause.quit.title")
+	var body := Label.new()
+	UiKit.used_keys.append("pause.quit.body")
+	body.text = Loc.key("pause.quit.body")
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_modal.body.add_child(body)
+	_modal.body.add_child(_button("pause.quit.confirm", GButton.Kind.DANGER, _quit, "ConfirmQuit"))
+	_modal.body.add_child(_button("pause.cancel", GButton.Kind.SECONDARY, _show_main, "Cancel"))
+	_add(_modal)
+
+
+func resume() -> void:
+	_clear()
+	get_tree().paused = false
+	UiState.modal_open = false
+	visible = false
+	resumed.emit()
+
+
+func _quit() -> void:
+	_clear()
+	get_tree().paused = false
+	UiState.modal_open = false
+	visible = false
+	var game := get_node_or_null("/root/Game")
+	if game != null:
+		game.abandon_run()
+
+
+func _on_settings() -> void:
+	var screen := get_node_or_null("../../Settings")
+	if screen == null or not screen.has_method("show_screen"):
+		return
+	_clear()
+	# the settings screen must keep running while the tree is paused
+	screen.process_mode = Node.PROCESS_MODE_ALWAYS
+	if screen.has_signal("closed"):
+		screen.closed.connect(_back_from_settings.bind(screen), CONNECT_ONE_SHOT)
+	screen.show_screen()
+
+
+func _back_from_settings(screen: Node) -> void:
+	screen.process_mode = Node.PROCESS_MODE_INHERIT
+	UiState.modal_open = true
+	_show_main()
+
+
+func _button(key: String, kind: GButton.Kind, handler: Callable, node_name: String) -> GButton:
+	var b := GButton.make(key, kind)
+	b.name = node_name
+	b.pressed.connect(handler)
+	return b
+
+
+func _add(modal: GModal) -> void:
+	visible = true
+	add_child(modal)
+
+
+func _clear() -> void:
+	if _modal != null:
+		_modal.queue_free()
+		_modal = null

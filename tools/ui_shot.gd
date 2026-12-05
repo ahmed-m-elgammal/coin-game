@@ -174,6 +174,20 @@ func _run() -> void:
 	_stick._end(thumb)
 	await _frames(4)
 
+	# the pause menu, then its quit confirm, then back to the run
+	var pause := _screen("Hud").find_child("PauseMenu", true, false) as PauseMenu
+	if pause == null:
+		_fail("the HUD has no pause menu")
+		return
+	pause.open()
+	await _frames(24)
+	await _shot("pause")
+	(pause.find_child("Quit", true, false) as Button).pressed.emit()
+	await _frames(24)
+	await _shot("pause-quit")
+	pause.resume()
+	await _frames(4)
+
 	# play on until a wave ends: the sheet is open because the simulation opened an offer
 	steps = 0
 	while steps < 6000 and not st.over and not st.offer_active:
@@ -191,9 +205,14 @@ func _run() -> void:
 	game.pick_card(0)
 	await _frames(6)
 	_force_loss(st, game)
+	# step the sim directly until the enemy lands: a render frame count is not a sim tick count
+	var guard := 0
+	while not st.over and guard < 1200:
+		game.step(dt, 0.0, 0.0)
+		guard += 1
 	await _frames(10)
 	if not st.over:
-		_fail("the forced loss did not end the run")
+		_fail("the forced loss did not end the run (wave %d, enemies %d, base %.1f, offer %s)" % [st.wave, st.enemies.size(), st.base_hp, st.offer_active])
 		return
 	await _shot("end")
 
@@ -224,8 +243,10 @@ func _force_loss(st: SimState, game: Node) -> void:
 	e.x = st.bal.base_x
 	e.y = st.bal.base_y
 	e.r = 0.3
-	e.hp = 1.0
-	e.max_hp = 1.0
+	# towers shoot a 1 hp enemy before it lands, depending on the card taken: the shot must
+	# not depend on the seed, so this one cannot die
+	e.hp = 1.0e9
+	e.max_hp = 1.0e9
 	e.dmg = 99.0
 	e.atk_rate = 1.0
 	e.atk = 0.0

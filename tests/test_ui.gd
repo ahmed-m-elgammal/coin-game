@@ -348,7 +348,7 @@ func _check_offer() -> void:
 	# the fight stays visible: the sheet is a bottom sheet, not a full screen
 	var panel := sheet.get_node("Sheet") as Control
 	var covered: float = panel.get_global_rect().size.y / maxf(1.0, sheet.get_global_rect().size.y)
-	_check(covered < 0.6, "the sheet covers %.0f%% of the screen, so the fight is not visible behind it" % (covered * 100.0))
+	_check(covered < 0.66, "the sheet covers %.0f%% of the screen, so the fight is not visible behind it" % (covered * 100.0))
 	var row := _find_row(sheet)
 	_check(row != null and row.get_child_count() == sheet.cards.size(), "the sheet did not build one tile per card")
 	var colours: Array[Color] = []
@@ -528,7 +528,7 @@ func _find_row(root: Node) -> HBoxContainer:
 	for node in _walk(root):
 		if node is HBoxContainer and (node as HBoxContainer).get_child_count() > 0:
 			var first: Node = node.get_child(0)
-			if first is Button and (first as Button).custom_minimum_size.y >= CardSheet.CARD_MIN_HEIGHT:
+			if first is Button and (first as Button).custom_minimum_size.y >= CardSheet.CARD_HEIGHT_LANDSCAPE:
 				return node as HBoxContainer
 	return null
 

@@ -23,8 +23,12 @@ const SLIDE_SECONDS := 0.18
 const REVEAL_SECONDS := 0.22
 const REVEAL_STAGGER := 0.09
 ## How much of the screen the sheet takes. The rest is the fight, still running behind it.
-const HEIGHT_RATIO := 0.42
-const CARD_MIN_HEIGHT := 200.0
+const HEIGHT_RATIO_PORTRAIT := 0.52
+const HEIGHT_RATIO_LANDSCAPE := 0.62
+## Card tile minimum height: roomy upright, tight on a short landscape screen so name,
+## two lines of text and the stack count all fit above the bottom edge.
+const CARD_HEIGHT_PORTRAIT := 230.0
+const CARD_HEIGHT_LANDSCAPE := 112.0
 
 ## The ids on show, in the order the sheet lists them. Left card first, which is the one an
 ## ignored sheet takes.
@@ -40,6 +44,8 @@ var _title: Label = null
 var _auto_label: Label = null
 var _bar: ProgressBar = null
 var _reroll: Button = null
+var _column: VBoxContainer = null
+var _header: HBoxContainer = null
 var _timer: float = 0.0
 var _duration: float = 0.0
 var _shown_seconds: int = -1
@@ -173,7 +179,8 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	var color := UiKit.rarity_color(int(card.rarity))
 	var tile := Button.new()
 	tile.name = "Card%d" % index
-	tile.custom_minimum_size = Vector2(0.0, CARD_MIN_HEIGHT)
+	tile.custom_minimum_size = Vector2(0.0, CARD_HEIGHT_LANDSCAPE if not _portrait() else CARD_HEIGHT_PORTRAIT)
+	tile.clip_contents = true
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tile.focus_mode = Control.FOCUS_NONE
 	tile.add_theme_stylebox_override("normal", UiKit.panel_style(UiKit.INK_SOFT, color, 14))
@@ -184,15 +191,29 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 
 	var box := UiKit.vbox(6)
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 10.0
-	box.offset_top = 12.0
-	box.offset_right = -10.0
-	box.offset_bottom = -12.0
+	box.offset_left = 8.0
+	box.offset_top = 6.0
+	box.offset_right = -8.0
+	box.offset_bottom = -6.0
 	tile.add_child(box)
 
 	var rarity_key := "card.rarity.%s" % Cards.RARITY_KEYS[clampi(int(card.rarity), 0, Cards.RARITY_KEYS.size() - 1)]
-	box.add_child(UiKit.key_label(rarity_key, UiKit.SIZE_SMALL, color))
+	# rarity left, stack count right, on one row: the description gets the height they saved
+	var top := UiKit.hbox(6)
+	top.add_child(UiKit.key_label(rarity_key, UiKit.SIZE_SMALL - 1, color))
+	var top_gap := Control.new()
+	top_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(top_gap)
+	var held := int(state.card_counts.get(card.id, 0))
+	var stack_params := {"n": held, "max": card.max_stacks}
+	var upright := _portrait()
+	if not upright:
+		top.add_child(UiKit.key_label("card.sheet.stacks", UiKit.SIZE_SMALL - 1, UiKit.GOLD, stack_params))
+	box.add_child(top)
 	var card_name := UiKit.key_label(card.name_key, UiKit.SIZE_BODY, UiKit.PAPER)
+	card_name.theme_type_variation = &"Title"
+	card_name.add_theme_font_size_override("font_size", UiKit.SIZE_BODY - (3 if _portrait() else 0))
 	# three tiles across a 540 wide canvas leave about 120 px of text: a name that does not
 	# wrap runs under the tile next to it
 	card_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -201,9 +222,16 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	var desc := UiKit.key_label(card.desc_key, UiKit.SIZE_SMALL, UiKit.DIM)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	# the text takes the room that is left and ends in an ellipsis, never over the stack line
+	desc.custom_minimum_size.y = 0.0
+	desc.clip_text = true
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.max_lines_visible = 4
+	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(desc)
-	var stacks: int = int(state.card_counts.get(card.id, 0))
-	box.add_child(UiKit.key_label("card.sheet.stacks", UiKit.SIZE_SMALL, UiKit.GOLD, {"n": stacks, "max": card.max_stacks}))
+	if upright:
+		# three narrow columns have no room for the count beside the rarity: it goes underneath
+		box.add_child(UiKit.key_label("card.sheet.stacks", UiKit.SIZE_SMALL - 1, UiKit.GOLD, stack_params))
 	return tile
 
 
@@ -220,25 +248,27 @@ func _refresh_reroll(state: SimState) -> void:
 
 func _build() -> void:
 	_panel = UiKit.panel(UiKit.INK, 18)
+	_panel.clip_contents = true
 	_panel.name = "Sheet"
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	# the sheet's height is a fraction of the screen by construction, not a number computed
 	# from a cached size: an anchor cannot go stale between a resize and the offer that opens
 	_panel.anchor_left = 0.0
-	_panel.anchor_top = 1.0 - HEIGHT_RATIO
+	_panel.anchor_top = 1.0 - HEIGHT_RATIO_LANDSCAPE
 	_panel.anchor_right = 1.0
 	_panel.anchor_bottom = 1.0
 	_panel.offset_left = 10.0
 	_panel.offset_top = 0.0
 	_panel.offset_right = -10.0
 	_panel.offset_bottom = -10.0
-	_panel.custom_minimum_size = Vector2(0.0, CARD_MIN_HEIGHT + 110.0)
 	add_child(_panel)
 
 	var column := UiKit.vbox(8)
+	_column = column
 	_panel.add_child(column)
 
 	var header := UiKit.hbox(10)
+	_header = header
 	column.add_child(header)
 	_title = UiKit.key_label("card.sheet.title", UiKit.SIZE_HEAD, UiKit.PAPER)
 	header.add_child(_title)
@@ -248,6 +278,14 @@ func _build() -> void:
 	header.add_child(spacer)
 	_auto_label = UiKit.key_label("card.sheet.auto", UiKit.SIZE_SMALL, UiKit.DIM, {"n": 0})
 	header.add_child(_auto_label)
+	# Reroll lives in the header so no screen height can push it off the bottom
+	_reroll = GButton.new()
+	_reroll.kind = GButton.Kind.SECONDARY
+	_reroll.name = "Reroll"
+	_reroll.custom_minimum_size = Vector2(112.0, 44.0)
+	_reroll.add_theme_font_size_override("font_size", UiKit.SIZE_BODY)
+	_reroll.pressed.connect(_on_reroll)
+	header.add_child(_reroll)
 
 	_bar = UiKit.bar(UiKit.GOLD, 8)
 	column.add_child(_bar)
@@ -256,13 +294,38 @@ func _build() -> void:
 	_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_row)
 
-	var footer := UiKit.hbox(10)
-	footer.alignment = BoxContainer.ALIGNMENT_END
-	column.add_child(footer)
-	_reroll = UiKit.button("card.sheet.reroll", false, UiKit.SIZE_BODY)
-	_reroll.name = "Reroll"
-	_reroll.pressed.connect(_on_reroll)
-	footer.add_child(_reroll)
+	UiKit.used_keys.append("card.sheet.reroll")
+	resized.connect(_layout)
+	_layout()
+
+
+func _portrait() -> bool:
+	return size.y > size.x
+
+
+## Height share and card size follow the shape of the screen.
+func _layout() -> void:
+	if _panel == null:
+		return
+	var portrait := _portrait()
+	# the countdown shares the title row on a wide screen and gets a row of its own upright,
+	# so the header never needs more width than the screen has
+	var want_parent: Node = _column if portrait else _header
+	if _auto_label.get_parent() != want_parent:
+		_auto_label.reparent(want_parent)
+		if portrait:
+			_column.move_child(_auto_label, 1)
+		else:
+			_header.move_child(_auto_label, 2)
+	_panel.anchor_top = 1.0 - (HEIGHT_RATIO_PORTRAIT if portrait else HEIGHT_RATIO_LANDSCAPE)
+	_panel.custom_minimum_size = Vector2.ZERO
+	var tight := not portrait
+	var margin := 8.0 if tight else 16.0
+	var box := _panel.get_theme_stylebox("panel") as StyleBoxFlat
+	box.content_margin_top = margin
+	box.content_margin_bottom = margin
+	for tile in _row.get_children():
+		(tile as Control).custom_minimum_size.y = CARD_HEIGHT_LANDSCAPE if tight else CARD_HEIGHT_PORTRAIT
 
 
 func _slide_in() -> void:
