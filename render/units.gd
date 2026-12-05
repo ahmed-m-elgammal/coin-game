@@ -14,7 +14,7 @@ extends Node3D
 ## imported file, so re-importing a GLB cannot change how big a unit is.
 const SCALE := {
 	&"rogue": 0.46,
-	&"barbarian": 0.42,   # measured: 2.3978 tall at 1.0 against the rogue's 2.1804 (T9.3)
+	&"barbarian": 0.50,   # measured: 2.3978 tall at 1.0, so 1.20 in world units: the warden is the big one
 	&"knight": 0.41,      # 2.4666 at 1.0, the widest shoulders of the four
 	&"mage": 0.40,        # 3.0028 at 1.0, but the body is 2.4 of it: the hat rides over the rest
 	&"hooded": 0.45,      # 2.2513 at 1.0, the rogue's hooded release
