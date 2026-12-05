@@ -71,3 +71,23 @@ Numbers the bible does not state, chosen here and open to change: the elite's he
 Measured, 5 seeds from 20260101, starter deck, level 1, 48000 steps, on main 7b78f02 plus this patch: tier 3 5/5 (castle 85), tier 5 5/5 (castle 73), tier 7 5/5 (castle 85), tier 8 5/5 (castle 85), tier 9 5/5 (castle 79 to 85). Targets 88, 82, 78, 75, 72%. Peak live enemies at the end of a run: 10 to 24.
 
 Every tier through 9 is still a 100% clear for the autopilot. The bible ties its targets to human play (the human target is 25 to 30 points lower), and the starter-deck autopilot is stronger than a human. The keep-the-bible-numbers decision stands; `tools/m_t_sweep.gd` shows how far `m_t` must rise before the autopilot loses.
+
+## Tier 10 and the m_t sweep
+
+Tier 10 Warlord's Wrath: boss health x1.5 and castle damage x1.1 (`modifiers`), `m_t` 2.33 (neither is a health effect on the trash, so no divide), no new enemy, boss `theUsurperUnbound`: one phase at 1.0 that carries all three Usurper mechanics (shield 0.5, raise, aura) at once. The +50% boss health is the modifier, not `hp_mult`.
+
+Measured, 4 seeds from 20260101, starter deck, level 1, 48000 steps: 4/4 clears, castle 78 to 85, peak live enemies 13 to 29 (one seed at 29, just past the 28 the perf pass measured at tier 0, so the bench has barely been past its covered range). Target 70%.
+
+`tools/m_t_sweep.gd --tier 10 --seeds N --values a,b,c` plays one tier at several `m_t` values (overwritten after `Sim.create`, data on disk untouched) with the same deck and prints clear rate, castle and mean wave. Tier 10, starter deck, level 1, 48000 steps:
+
+| `m_t` | Seeds | Clear | Castle at end | Mean wave |
+|---|---|---|---|---|
+| 2.33 (the bible) | 1 | 1/1 | 85 | 20 |
+| 4.0 | 1 | 1/1 | 70.6 | 20 |
+| 5.0 | 2 | 0/2 | 0 | 12.5 |
+| 5.5 | 2 | 0/2 | 0 | 13 |
+| 6.0 | 2 | 0/2 | 0 | 7.5 |
+| 8.0 | 2 | 0/2 | 0 | 5 |
+| 12.0 | 2 | 0/2 | 0 | 4 |
+
+So the autopilot with the starter deck at level 1 stops clearing tier 10 somewhere between `m_t` 4 and 5, about twice the bible's 2.33. The bible's 70% autopilot clear target would sit near there, but a human is 25 to 30 points under the autopilot, so the bible's own human targets are not what the bible's `m_t` table produces on this bench. The sample is 1 to 2 seeds per value: a finding to follow up with a larger sweep, not a calibration.

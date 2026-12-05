@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="BossDef" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/boss_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/mechanic.gd" id="2"]
+[ext_resource type="Script" path="res://sim/data/defs/phase.gd" id="3"]
+
+[sub_resource type="Resource" id="Mechanic_1_1"]
+script = ExtResource("2")
+kind = 1
+value = 0.5
+value2 = 0
+interval = 0
+duration = 0
+radius = 0
+
+[sub_resource type="Resource" id="Mechanic_1_2"]
+script = ExtResource("2")
+kind = 3
+value = 1
+value2 = 0
+interval = 6
+duration = 0
+radius = 0
+
+[sub_resource type="Resource" id="Mechanic_1_3"]
+script = ExtResource("2")
+kind = 0
+value = 0.25
+value2 = 0.15
+interval = 0
+duration = 0
+radius = 3
+
+[sub_resource type="Resource" id="Phase_1"]
+script = ExtResource("3")
+at = 1.0
+mechanics = Array[ExtResource("2")]([SubResource("Mechanic_1_1"), SubResource("Mechanic_1_2"), SubResource("Mechanic_1_3")])
+
+[sub_resource type="Resource" id="Mechanic_P"]
+script = ExtResource("2")
+kind = 9
+phases = Array[ExtResource("3")]([SubResource("Phase_1")])
+
+[resource]
+script = ExtResource("1")
+id = &"theUsurperUnbound"
+schema_version = 1
+name_key = "boss.the_usurper_unbound.name"
+scene_path = "res://assets/models/bosses/boss_skeleton_warlord.tscn"
+tier = 10
+hp_mult = 1.0
+mechanic = SubResource("Mechanic_P")
