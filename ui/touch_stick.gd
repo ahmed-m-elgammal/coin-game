@@ -209,7 +209,7 @@ func _set_dir(value: Vector2) -> void:
 
 ## The base is fixed: this only puts the knob back on it.
 func _reset_rest() -> void:
-	_base = Vector2(REST_MARGIN.x, get_viewport_rect().size.y - REST_MARGIN.y)
+	_base = rest_base(get_viewport_rect().size)
 	_knob = _base
 	queue_redraw()
 
@@ -219,10 +219,19 @@ func base_position() -> Vector2:
 	return _base
 
 
+## Where the ring rests. An upright phone is too narrow for the ring and the Build button side
+## by side at the usual margin, so the ring tucks closer to the left edge there.
+static func rest_base(size: Vector2) -> Vector2:
+	var x := REST_MARGIN.x
+	if size.x < 520.0:
+		x = 50.0 * PROTOTYPE_SCALE + 8.0
+	return Vector2(x, size.y - REST_MARGIN.y)
+
+
 ## The square the resting ring occupies for a viewport of `size`: the base at REST_MARGIN from
 ## the bottom left corner, and the ring's radius around it. A control that must not fight the
 ## thumb sits outside this box (T9.1's active button).
 static func rest_zone(size: Vector2) -> Rect2:
 	var r: float = 50.0 * PROTOTYPE_SCALE
-	var base := Vector2(REST_MARGIN.x, size.y - REST_MARGIN.y)
+	var base := rest_base(size)
 	return Rect2(base - Vector2(r, r), Vector2(r, r) * 2.0)
