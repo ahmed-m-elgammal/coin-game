@@ -23,6 +23,9 @@ var _notice: Label = null
 var _list: VBoxContainer = null
 var _footer: VBoxContainer = null
 var _panel: PanelContainer = null
+var _scrim: ColorRect = null
+var _center: MarginContainer = null
+var _column: VBoxContainer = null
 ## The deck being edited in the collection, saved with the Save button.
 var _draft: Array = []
 var _draft_reason: String = ""
@@ -31,7 +34,7 @@ const MARGIN := 12
 const PANEL_MAX_WIDTH := 760.0
 const ICON_PX := 40
 const ROW_GAP := 8
-const BTN_W := 88.0
+const BTN_W := 84.0
 const TITLE_KEYS := ["meta.collection.title", "meta.upgrade.title", "meta.heroes.title", "quest.title"]
 
 
@@ -75,12 +78,15 @@ func _build() -> void:
 	backdrop.color = Color(0.04, 0.07, 0.05, 0.86)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.full_rect(self, backdrop, false)
+	_scrim = backdrop
+	resized.connect(_fit_scrim)
 
 	var center := MarginContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right", "top", "bottom"]:
 		center.add_theme_constant_override("margin_" + side, MARGIN)
 	UiKit.full_rect(self, center, false)
+	_center = center
 
 	_panel = UiKit.panel(UiKit.INK, 22)
 	var box := _panel.get_theme_stylebox("panel") as StyleBoxFlat
@@ -93,6 +99,7 @@ func _build() -> void:
 	center.add_child(_panel)
 
 	var column := UiKit.vbox(10)
+	_column = column
 	_panel.add_child(column)
 
 	var header := UiKit.hbox(12)
@@ -110,7 +117,7 @@ func _build() -> void:
 	_title_box.add_child(_wallet)
 	var back := UiKit.button("meta.back", true, UiKit.SIZE_BODY)
 	back.name = "Back"
-	back.custom_minimum_size = Vector2(BTN_W, UiKit.TOUCH)
+	back.custom_minimum_size = Vector2(_btn_w(), 48.0)
 	back.pressed.connect(_on_back)
 	header.add_child(back)
 
@@ -151,6 +158,7 @@ func refresh() -> void:
 			box.remove_child(child)
 			child.queue_free()
 	_place_wallet()
+	_fit_scrim()
 	match mode:
 		Mode.COLLECTION:
 			_fill_collection(profile, reg)
@@ -167,10 +175,36 @@ func refresh() -> void:
 ## No label may set a minimum width wider than the panel: they wrap instead.
 func _wrap_labels(node: Node) -> void:
 	for c in node.get_children():
+		if c is Button and c.name != "SaveDeck":
+			c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if c is Label:
 			c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			c.custom_minimum_size.x = 0.0
 		_wrap_labels(c)
+
+
+## The dim covers the whole window, not only the safe area, so no band of board shows at the sides.
+func _btn_w() -> float:
+	return 76.0 if size.x < 420.0 else BTN_W
+
+
+func _fit_scrim() -> void:
+	if _scrim == null:
+		return
+	_scrim.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_scrim.global_position = Vector2.ZERO
+	_scrim.size = get_viewport_rect().size
+	# a short landscape screen gives the list the height: tighter margins, a smaller heading
+	var short := size.y < 460.0
+	var tight := short or size.x < 420.0
+	for side in ["left", "right", "top", "bottom"]:
+		_center.add_theme_constant_override("margin_" + side, 4 if tight else MARGIN)
+	_column.add_theme_constant_override("separation", 4 if short else 10)
+	_title.add_theme_font_size_override("font_size", UiKit.SIZE_BODY if short else UiKit.SIZE_HEAD)
+	var box := _panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if box != null:
+		for m in ["content_margin_top", "content_margin_bottom"]:
+			box.set(m, 8.0 if short else 16.0)
 
 
 ## Wide screens keep the wallet beside the title; a narrow one stacks it under the title so
@@ -219,22 +253,27 @@ func _fill_collection(profile: Profile, reg: DataRegistry) -> void:
 		if open:
 			var toggle := UiKit.button("meta.deck.remove" if in_deck else "meta.deck.add", not in_deck, UiKit.SIZE_SMALL)
 			toggle.name = "Toggle_%s" % id
-			toggle.custom_minimum_size = Vector2(BTN_W, UiKit.TOUCH)
+			toggle.custom_minimum_size = Vector2(_btn_w(), 48.0)
 			toggle.pressed.connect(_on_toggle.bind(id))
 			row.add_child(toggle)
 		_list.add_child(row)
-	var count := UiKit.key_label("meta.deck.count", UiKit.SIZE_BODY, UiKit.PAPER, {"n": _draft.size(), "size": size})
-	count.name = "DeckCount"
-	_footer.add_child(count)
 	if _draft_reason != "":
 		var why := UiKit.label(_draft_reason, UiKit.SIZE_SMALL, UiKit.BLOOD)
 		why.name = "DeckReason"
 		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_footer.add_child(why)
+	# the count and Save deck share one row, so the list keeps the height
+	var bar := UiKit.hbox(10)
+	var count := UiKit.key_label("meta.deck.count", UiKit.SIZE_BODY, UiKit.PAPER, {"n": _draft.size(), "size": size})
+	count.name = "DeckCount"
+	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(count)
 	var save := UiKit.button("meta.deck.save", true, UiKit.SIZE_BODY)
 	save.name = "SaveDeck"
+	save.custom_minimum_size = Vector2(150.0, 48.0)
 	save.pressed.connect(_on_save_deck)
-	_footer.add_child(save)
+	bar.add_child(save)
+	_footer.add_child(bar)
 
 
 func _fill_upgrade(profile: Profile, reg: DataRegistry) -> void:
@@ -247,7 +286,7 @@ func _fill_upgrade(profile: Profile, reg: DataRegistry) -> void:
 			var rarity: int = def.rarity if def is CardDef else CardDef.Rarity.RARE
 			var go := UiKit.button("meta.upgrade.go", true, UiKit.SIZE_SMALL)
 			go.name = "Level_%s" % id
-			go.custom_minimum_size = Vector2(BTN_W, UiKit.TOUCH)
+			go.custom_minimum_size = Vector2(_btn_w(), 48.0)
 			var reasons := Leveling.check(profile, id, reg)
 			go.disabled = not reasons.is_empty()
 			go.pressed.connect(_on_level.bind(id))
@@ -275,7 +314,7 @@ func _fill_heroes(profile: Profile, reg: DataRegistry) -> void:
 			var picked: bool = id == chosen
 			var pick := UiKit.button("meta.hero.picked" if picked else "meta.hero.pick", not picked, UiKit.SIZE_SMALL)
 			pick.name = "Pick_%s" % id
-			pick.custom_minimum_size = Vector2(BTN_W, UiKit.TOUCH)
+			pick.custom_minimum_size = Vector2(_btn_w(), 48.0)
 			pick.disabled = picked
 			pick.pressed.connect(_on_pick.bind(id))
 			row.add_child(pick)
@@ -302,9 +341,10 @@ func _fill_quests(profile: Profile, reg: DataRegistry) -> void:
 		var pay_key := "quest.reward" if def.copies > 0 else "quest.reward.gold"
 		text.add_child(UiKit.label(Loc.plural(pay_key, def.copies, {"gold": Loc.num(def.gold), "copies": Loc.num(def.copies)}), UiKit.SIZE_SMALL, UiKit.DIM))
 		row.add_child(text)
-		var claim := UiKit.button("quest.claimed" if claimed else "quest.claim", done and not claimed, UiKit.SIZE_SMALL)
+		var claim_key := "quest.claimed" if claimed else ("quest.claim" if done else "quest.pending")
+		var claim := UiKit.button(claim_key, done and not claimed, UiKit.SIZE_SMALL)
 		claim.name = "Claim_%s" % id
-		claim.custom_minimum_size = Vector2(BTN_W, UiKit.TOUCH)
+		claim.custom_minimum_size = Vector2(_btn_w(), 48.0)
 		claim.disabled = claimed or not done
 		claim.pressed.connect(_on_claim.bind(id))
 		row.add_child(claim)
@@ -319,9 +359,9 @@ func _row(icon_path: String, name_key: String, id: StringName, profile: Profile,
 	row.name = "Row_%s" % id
 	var mark: Control
 	if icon_path != "" and ResourceLoader.exists(icon_path):
-		mark = UiKit.icon(icon_path, ICON_PX)
+		mark = UiKit.icon(icon_path, 32 if size.x < 420.0 else ICON_PX)
 	else:
-		mark = UiKit.chip(UiKit.rarity_color(rarity), ICON_PX)
+		mark = UiKit.chip(UiKit.rarity_color(rarity), 32 if size.x < 420.0 else ICON_PX)
 	row.add_child(mark)
 	var text := UiKit.vbox(2)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
