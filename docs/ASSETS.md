@@ -308,6 +308,23 @@ ladder reads at a glance without seven distinct models per tower.
 | `arc` | 6 | 240 | 7 | `assets/models/towers/tower_arc_l<1-7>.glb` | `assets/baked/tower_arc_<1-7>.res` | KayKit Tower Defense, crystal tower |
 | `frost` | 9 | 260 | 7 | `assets/models/towers/tower_frost_l<1-7>.glb` | `assets/baked/tower_frost_<1-7>.res` | KayKit Tower Defense, crystal tower, blue material |
 
+### Tower icons (8)
+
+One 256x256 PNG per tower for the build menu and the tower card. The icon shows the tower at
+its silhouette, not its level; level is the number badge, a UI element. These were missing
+from the first manifest even though `docs/ARCHITECTURE.md` section 3 lists `icons/towers/`.
+
+| Tower id | Icon file |
+|---|---|
+| `watchtower` | `assets/icons/towers/tower_watchtower.png` |
+| `archer` | `assets/icons/towers/tower_archer.png` |
+| `cannon` | `assets/icons/towers/tower_cannon.png` |
+| `mortar` | `assets/icons/towers/tower_mortar.png` |
+| `ballista` | `assets/icons/towers/tower_ballista.png` |
+| `banner` | `assets/icons/towers/tower_banner.png` |
+| `arc` | `assets/icons/towers/tower_arc.png` |
+| `frost` | `assets/icons/towers/tower_frost.png` |
+
 Banner has 2 levels and Frost scales its slow rather than its damage (bible 5.4), so those two
 use the same 7 models with the level 3 to 7 variants disabled in their `TowerDef`.
 
