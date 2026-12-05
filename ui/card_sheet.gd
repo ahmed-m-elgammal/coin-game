@@ -350,7 +350,9 @@ func _fit_tile(tile: Control) -> void:
 	var frame := tile.get_meta("frame", null) as Control
 	if frame == null:
 		return
-	var need := frame.get_combined_minimum_size().y + 6.0 + absf(frame.offset_bottom)
+	# the frame's own insets, not a fixed pad: a short phone insets 2 px top and bottom, and
+	# counting 6 there made every tile 4 px taller than the sheet was told to expect
+	var need := frame.get_combined_minimum_size().y + frame.offset_top + absf(frame.offset_bottom)
 	var want := maxf(_tile_base(), need)
 	if absf(tile.custom_minimum_size.y - want) < 0.5:
 		return
@@ -557,6 +559,9 @@ func _build() -> void:
 	wrap.add_child(_hint)
 	_scroll.get_v_scroll_bar().value_changed.connect(func(_v): _update_hint())
 	_scroll.get_v_scroll_bar().changed.connect(_update_hint)
+	# the list's height is the number the sheet fits to: when a card's own height settles after
+	# a reflow, measure again, so the sheet and the list can never disagree by a few pixels
+	_row.minimum_size_changed.connect(_fit_soon)
 
 	UiKit.used_keys.append("card.sheet.reroll")
 	UiKit.used_keys.append("card.sheet.more")
