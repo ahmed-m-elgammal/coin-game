@@ -56,16 +56,59 @@ target is 14 MB after Brotli, and the build reports the real size on every deplo
 
 ## 3. Licence and source rule
 
-Every asset is in one of these five categories, and a row that cannot name its category does
-not ship.
+Every asset is in one of the categories below, and a row that cannot name its category does
+not ship. The repository licence itself is still open (decision D12). What follows is the
+recommendation for each category, so the only thing left when Ahmed decides is the choice.
 
-| Category | Licence | Source rule |
-|---|---|---|
-| 3D models and their textures | CC0 1.0 | Kenney and KayKit kits only, from the same families the prototype used. A new model is a kitbash of pieces already in those kits, or a new CC0 model from the same authors. No commissioned or scraped models without a written licence recorded here |
-| Icons and UI art | Project owned, or CC0 | Drawn for this project, or CC0. One category never mixes the two: either every card icon is drawn here or every card icon is CC0 |
-| Fonts | SIL OFL 1.1 | One open font family, licence file committed beside it as `assets/fonts/OFL.txt` |
-| Sound effects | Project owned | Rendered once from the prototype's own synth (port plan 2.8), or synthesised for this project. No sampled third party audio |
-| Music | Project owned | Rendered from the prototype's own scheduler (port plan 2.8). No licensed tracks |
+### 3.1 The repository licence (pending D12)
+
+**Recommended: A, MIT for the code, assets under their own licences.** It is what a Godot
+game repo normally does, it is compatible with the CC0 and OFL assets below, and it lets
+anyone read and build the code without giving away the art. B, all rights reserved, leaves
+contributors and agents with no reuse rights and turns every asset question into a legal
+one. C, no file, is the most restrictive of the three in law and the least clear to a reader.
+
+| What | Recommended treatment |
+|---|---|
+| `.gd`, `.tscn`, `.tres`, `.gdshader`, `tools/`, `tests/`, `docs/` | MIT |
+| `data/` (cards, heroes, enemies, waves, runs, i18n) | MIT, it is code in another form |
+| Project-owned art and audio (icons, UI, branding, store art, synthesised sound, music) | All rights reserved. MIT does not cover these |
+| CC0 models and textures | CC0 1.0, unchanged |
+| Fonts | SIL OFL 1.1, unchanged, `assets/fonts/OFL.txt` travels with them |
+
+What lands in one commit when he picks, and nothing before it:
+
+1. `LICENSE` at the root: the standard MIT text, then one short paragraph saying the art and
+audio listed above are not MIT and that third-party assets keep their own licences. One
+file, not two, so a reader cannot miss the second half.
+2. The copyright line. **Open: the name to put on it.** The repository says Ahmed Elgammal
+and the GitHub handle is `ahmed-m-elgammal`; a licence line wants the name he would sign a
+contract with, and that is not guessed here.
+3. `README.md` section Licence: replace "Not chosen yet" with one sentence naming MIT for the
+code and pointing at this section for the assets.
+
+If he picks B, `LICENSE` says all rights reserved in one paragraph and the carve-out is not
+needed. If he picks C, this section is the only statement of asset terms, and `README.md`
+already says that a public repository with no licence grants nothing.
+
+### 3.2 Licence and provenance, by category
+
+The provenance column is the part that matters later. It says what has to be in the
+repository to prove the licence of a file, not just what the licence is. An asset whose
+provenance record is missing does not ship, even when its licence is permissive.
+
+| Category | Paths | Recommended licence | Source rule | Provenance record that must be committed |
+|---|---|---|---|---|
+| 3D models and their textures | `assets/models/{heroes,enemies,bosses,towers,props,scenery}/` | CC0 1.0 | Kenney, KayKit and Quaternius kits only, the families the prototype already ships (port plan 2.5). A new model is a kitbash of pieces in those kits, or a new CC0 model from the same authors. No commissioned or scraped model without a written licence recorded in the row | `assets/models/LICENSE-<pack>.txt`, copied verbatim from the pack download, for every pack a model comes from, plus the pack name, author, version and download date in the manifest row that uses it (§5 to §10) |
+| Baked tower meshes | `assets/baked/` | Project owned, derived from CC0 | Build output of `tools/merge_static.gd` over the tower GLBs. Regenerated, never hand edited | None of its own. The tower row it is baked from is the record, and the bake is reproducible from the committed models |
+| Icons and UI art | `assets/icons/{cards,heroes,enemies,tools,ui}/` | Project owned, or CC0 | Drawn for this project, or CC0. One category never mixes the two: either every card icon is drawn here or every card icon is CC0 | For drawn art, the manifest row names who drew it and the month. For CC0 art, `LICENSE-<pack>.txt` beside it. No layered source files are kept in the repository |
+| Fonts | `assets/fonts/` | SIL OFL 1.1 | One open family, regular and bold, Latin plus the glyphs Spanish needs. Not the engine default, not a system font | `assets/fonts/OFL.txt` copied verbatim from the family, plus the family name, version, source URL and download date in the comment row in §11 |
+| Sound effects | `assets/audio/sfx/` | Project owned, with a CC0 exception | Synthesised for this project, or rendered once from the prototype's own synth (port plan 2.8). The prototype's sample groups are Kenney audio packs, CC0 1.0, and those rows are CC0, not project owned | For synthesised rows, the render script and its seed in the commit that adds the file, so a re-render is identical. For sampled rows, `assets/audio/LICENSE-kenney-audio.txt` and the pack name in §12.1 |
+| Music | `assets/audio/music/` | Project owned | Rendered from the prototype's own 16-bar scheduler (port plan 2.8). No licensed tracks | The scheduler source and the render command in the commit that adds the file |
+| Branding and store art | `assets/branding/`, `assets/store/` | Project owned | Drawn, or captured from the running build. Screenshots are captures of the real UI, never mockups | The row in §13 says which build each screenshot came from. A store image is re-captured, not edited, when the UI changes |
+| Placeholder files | every generated `.png`, `.wav`, `.ogg` in the tree today | Project owned, no licence claim | Generated by the scaffold, not art. Replaced file for file | `PLACEHOLDERS.md`. A placeholder that survives into a store build is a bug, not an asset |
+| Localisation strings | `data/i18n/strings.csv` | Project owned | Written for this project | Git history. It is data, not an asset, and is listed here because it is authored content with the same review rule |
+| Engine | `project.godot`, addons if any | MIT (Godot) | Godot 4.7.2 stock. An addon needs a row here before it lands | Godot's own `LICENSE.txt` and copyright notice ship with the engine, which the export already requires |
 
 Rules that follow:
 
@@ -75,6 +118,29 @@ Rules that follow:
   file is deleted in the same commit. Two licences on one path is how a project loses track.
 - Attribution is not required by CC0, but the credits screen lists the kits anyway. That
   screen reads from `data/i18n/strings.csv` like every other string.
+- A pack licence text and `OFL.txt` are paperwork, not content: they are committed beside
+  what they cover and are not part of the 388-file count in §15.
+
+### 3.3 Gaps to close before the art drop
+
+Four things this table cannot settle on its own. None blocks the scaffold; each blocks the
+commit that adds the asset.
+
+1. **The licence pick and the copyright name** (3.1). Both are Ahmed's.
+2. **Which sound effects are sampled.** §12.1 marks 25 rows `prototype`, and the prototype
+   mixes a 20-case synthesis switch with Kenney sample groups for impacts and footsteps
+   (port plan 2.8). Each row has to say `synth` or `kenney` when T7.1 lands, and the Kenney
+   licence text is committed if any row is `kenney`. Until then the sound effect category is
+   "project owned with a CC0 exception", not "project owned".
+3. **The pack list.** The port plan names Kenney, KayKit and Quaternius; the earlier version
+   of this section said Kenney and KayKit only. Quaternius is CC0 1.0 like the others, so the
+   rule now names all three, but which pack a given model came from has to be written into
+   its row when the model drop lands. `LICENSE-<pack>.txt` only helps if the file is
+   traceable to a pack.
+4. **The prototype's own terms.** Every model, sound and string here descends from the
+   browser prototype, and the port carries its code and its asset choices forward. Worth one
+   line from Ahmed confirming the prototype is his own work and not built on a licensed
+   template.
 
 ## 4. Cards (60 icons)
 
