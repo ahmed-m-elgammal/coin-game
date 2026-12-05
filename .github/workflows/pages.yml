@@ -105,6 +105,11 @@ jobs:
             exit 1
           fi
 
+      - name: Trim the clips nothing plays
+        run: |
+          set -euo pipefail
+          python3 tools/strip_clips.py
+
       - name: Import project assets
         run: |
           set -euo pipefail
