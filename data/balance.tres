@@ -365,6 +365,7 @@ kennel_home_radius = 0.4
 hut_home_radius = 0.55
 enemy_hit_flash = 0.12
 enemy_knockback = 0.3
+run_camera_zoom = 1.4
 enemy_heal_flash = 0.45
 enemy_lunge_cast = 0.6
 enemy_lunge_attack = 0.25

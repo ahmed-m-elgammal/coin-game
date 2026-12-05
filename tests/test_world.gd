@@ -451,6 +451,7 @@ func _check_frame_drop() -> void:
 	var want: float = 0.5 * rig.frame_top / view_h * rig.camera.size / (CameraRig.OFFSET.y / CameraRig.OFFSET.length())
 	_check(absf(shift.length() - want) < 1e-4, "the shift is %.4f ground units, wanted %.4f" % [shift.length(), want])
 	_check(shift.x < 0.0 and shift.z < 0.0 and is_equal_approx(shift.x, shift.z), "the shift runs up the far diagonal")
+	_check(is_equal_approx(rig.zoom, world.state.bal.run_camera_zoom), "the run's camera is at Balance.run_camera_zoom (%.2f)" % rig.zoom)
 	var saved: float = rig.frame_top
 	rig.frame_top = 0.0
 	_check(rig._frame_shift() == Vector3.ZERO, "with no bar the rig frames on the middle")

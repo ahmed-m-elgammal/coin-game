@@ -166,7 +166,6 @@ func attach(run: SimState) -> void:
 		labels.visible = true
 		rig.follow = true
 		rig.rotation = Vector3.ZERO
-		rig.zoom = 1.0
 	state = run
 	_clear_board()
 	_accum = 0.0
@@ -175,6 +174,10 @@ func attach(run: SimState) -> void:
 		return
 	var bal: Balance = state.bal
 	var perf: Perf = bal.perf if bal != null else null
+	# the run's camera distance is data (Balance.run_camera_zoom); the title's showcase sets its
+	# own right after it attaches
+	rig.zoom = bal.run_camera_zoom
+	rig._apply_viewport()
 	if _ground != null:
 		_ground.free()
 	_ground = StandIns.ground(bal.world_size, bal.world_play_radius, bal.world_clearing_radius)

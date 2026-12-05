@@ -172,6 +172,10 @@ extends Resource
 ## knockback, which is the prototype's behaviour and the default (agents.md 2.2, DECISIONS.md).
 ## Bosses are not shoved. V3 holds it to 0..0.6 tiles.
 @export var enemy_knockback: float = 0.0
+## How close the run's camera is: 1.0 is the whole view the prototype frames, 1.4 shows about
+## 70% of it with the hero 40% larger. Render only: no simulation function reads it, so it has no
+## bench case (agents.md 2.2 step 5 has nothing to measure). V3 holds it to 0.8..2.5.
+@export var run_camera_zoom: float = 1.0
 @export var enemy_heal_flash: float = 0.45
 @export var enemy_lunge_cast: float = 0.6
 @export var enemy_lunge_attack: float = 0.25
