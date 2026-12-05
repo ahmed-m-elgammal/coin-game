@@ -587,7 +587,10 @@ func _check_aura_and_usurper() -> void:
 	_expect(usurper.aura_r == 3.0 and us.aura_on, "the Usurper at 20%% has no aura")
 	# a diving boss flies when the dive kind does
 	var fl: Array = _boss(Mechanic.Kind.DIVE, 2.0)
-	_expect(fl[1].fly == 0.0, "a boss flies with no flying dive kind")
+	# the real data has a diving kind now (the Harpy), so the boss flies as high as that kind does
+	var dive_kind: StringName = Behaviours.kind_with(fl[0], Behaviour.Kind.DIVE_TOWER)
+	var dive_fly: float = BalanceMath.enemy_def(fl[0], dive_kind).fly_height if dive_kind != &"" else 0.0
+	_expect(near(fl[1].fly, dive_fly), "a diving boss flies at %s, expected %s" % [fl[1].fly, dive_fly])
 	var s3: SimState = _run_with(&"harpyTest", [_row(Behaviour.Kind.DIVE_TOWER)], func(def: EnemyDef) -> void:
 		def.flying = true
 		def.fly_height = 1.5)

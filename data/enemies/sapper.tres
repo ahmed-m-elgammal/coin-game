@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/enemy_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"sapper"
+schema_version = 1
+name_key = "enemy.sapper.name"
+icon_path = "res://assets/icons/enemies/enemy_sapper.png"
+scene_path = "res://scenes/units/enemies/enemy_warrior.tscn"
+tier = 6
+from_wave = 7
+hp_mult = 1.3
+speed_mult = 1.0
+value_mult = 1.5
+radius = 0.3
+damage = 1.0
+share_start = 0.08
+share_growth = 0.0
+share_max = 0.08
+flying = false
+fly_height = 0
+armour = 0
+undead = false
+target = 1
+casts_heal = false
+roll_rank = 9

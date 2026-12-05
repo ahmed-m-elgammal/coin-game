@@ -41,3 +41,17 @@ Starter deck, deck level 1, 6 seeds from 20260101, 48000 steps, autopilot, on ma
 Peak live enemies at the end of the runs: 12 to 25. The bench has never run past about 28 enemies at peak, so tiers with count modifiers are not covered beyond that.
 
 Reading: 100% with a full castle means the three tiers are not yet pressure; the inert behaviours and mechanics explain part of it. With 6 seeds the rate cannot distinguish 100% from 90%. The rates are provisional until the behaviours and mechanics land.
+
+## Batch 2 (tiers 4 to 6)
+
+Authored on main 9e7ac76 (behaviours and boss mechanics live; boss `aura` and `phases` were not yet read). Same method as above, 6 seeds from 20260101, starter deck, level 1, 48000 steps.
+
+| Tier | Modifier | New enemy | Boss mechanic | `m_t` | Clear | Castle HP at end | Target |
+|---|---|---|---|---|---|---|---|
+| 4 | speed x1.1 | Harpy (flies, dives towers) | Harpy Queen: dive, 2 harpies on landing | 1.42 | 6/6 | 85 | 85% |
+| 5 | castle x0.8 | Burrower (submerges 3 s every 12 s) | Burrow King: submerge 4 s every 15 s | 1.50 | 6/6 | 73 | 82% |
+| 6 | cost x1.15 | Sapper (targets towers) | Siege Master: sappers in pairs, hits the strongest tower | 1.73 | 6/6 | 85 (one seed 90) | 80% |
+
+`m_t` stays at the bible's value for these three: their modifiers (speed, castle, cost) are not health, so the divide rule above does not apply. If speed's own pressure is already inside the bible's 1.42, tier 4 is over-pressured, but the bench shows no pressure at all yet. The Burrow King and the Siege Master mechanic meaning follow the table in `sim/behaviours.gd`.
+
+The numbers were measured before rebasing onto the newest main (e83a705); re-run them there. Peak live enemies 17 to 25 at the end of the runs. Every tier is still at 100% clear, so the autopilot is not stressed and 7 seeds cannot tell 100% from 90%. Reaching 70 to 85% needs `m_t` well above the bible's table or a deck-less autopilot; that is a finding for tiers 7 to 10, not fixed here.

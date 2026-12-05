@@ -256,4 +256,12 @@ boss.golem_heart.name,Golem Heart,Corazón de gólem
 threat.tier_03.name,Swarm,Enjambre
 enemy.necromancer.name,Necromancer,Nigromante
 boss.grave_lord.name,Grave Lord,Señor de las tumbas
-
+threat.tier_04.name,Fast March,Marcha veloz
+enemy.harpy.name,Harpy,Arpía
+boss.harpy_queen.name,Harpy Queen,Reina arpía
+threat.tier_05.name,Brittle Wall,Muro frágil
+enemy.burrower.name,Burrower,Excavador
+boss.burrow_king.name,Burrow King,Rey excavador
+threat.tier_06.name,Tax Collector,Recaudador
+enemy.sapper.name,Sapper,Zapador
+boss.siege_master.name,Siege Master,Maestro de asedio

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ThreatDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/threat_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/modifier.gd" id="2"]
+
+[sub_resource type="Resource" id="Modifier_1"]
+script = ExtResource("2")
+kind = 5
+value = 1.15
+
+[resource]
+script = ExtResource("1")
+id = &"tier_06"
+schema_version = 1
+name_key = "threat.tier_06.name"
+tier = 6
+m_t = 1.73
+modifier = SubResource("Modifier_1")
+new_enemy = &"sapper"
+boss = &"siegeMaster"
+gold_mult = 1.0
