@@ -25,6 +25,14 @@ const MAX_WRITES_PER_FRAME := 24
 ## How long a damage number stays up, in seconds, and how far it rises.
 const FLOAT_LIFE := 0.9
 const FLOAT_RISE := 1.1
+## A number lands with a pop: it starts small, overshoots, and settles over this share of its
+## life. Its rise is fast first and slow after, so the eye catches it where it appeared. Sideways
+## drift is a fixed cycle of offsets so two numbers born together never sit on one another.
+const FLOAT_POP := 0.16
+const FLOAT_POP_FROM := 0.55
+const FLOAT_POP_PEAK := 1.3
+const FLOAT_DRIFT := 0.35
+const FLOAT_DRIFT_CYCLE := [0.0, 0.5, -0.5, 0.25, -0.25]
 ## Font size in pixels at `fixed_size`, and the world height of one pixel.
 const FONT_SIZE := 42
 const PIXEL_SIZE := 0.0014
@@ -52,6 +60,8 @@ var writes_this_frame := 0
 var writes_total := 0
 ## Labels currently visible.
 var visible_count := 0
+## Damage numbers shown over the run, which picks each one's drift slot.
+var _floats_shown := 0
 ## The emboldened font a plot's price is drawn with, built once.
 static var _pad_font: FontVariation = null
 
@@ -87,6 +97,7 @@ func _ensure() -> void:
 			"life": 0.0,
 			"age": 0.0,
 			"base_y": 0.0,
+			"drift": 0.0,
 			"pos": Vector3.ZERO,
 			"font": FONT_SIZE,
 			"outline": OUTLINE_SIZE,
@@ -146,6 +157,9 @@ func show_float(pos: Vector3, text: String, colour: Color) -> void:
 		entry["outline"] = OUTLINE_SIZE
 	entry["pos"] = pos
 	entry["base_y"] = pos.y
+	entry["drift"] = float(FLOAT_DRIFT_CYCLE[_floats_shown % FLOAT_DRIFT_CYCLE.size()]) * FLOAT_DRIFT
+	_floats_shown += 1
+	node.pixel_size = PIXEL_SIZE * FLOAT_POP_FROM
 	entry["life"] = FLOAT_LIFE
 	entry["age"] = 0.0
 	# a float is a new value every time, so it writes on the spot and counts against the
@@ -170,7 +184,13 @@ func _process(delta: float) -> void:
 			entry["life"] -= delta
 			var node: Label3D = entry["node"]
 			var t: float = clampf(entry["age"] / FLOAT_LIFE, 0.0, 1.0)
-			node.position.y = entry["base_y"] + FLOAT_RISE * t
+			var rise: float = 1.0 - (1.0 - t) * (1.0 - t)
+			node.position.y = entry["base_y"] + FLOAT_RISE * rise
+			node.position.x = entry["pos"].x + float(entry["drift"]) * rise
+			var pop: float = clampf(t / FLOAT_POP, 0.0, 1.0)
+			# up to the peak over the first 60% of the pop, then down to full size
+			var size_k: float = lerpf(FLOAT_POP_FROM, FLOAT_POP_PEAK, pop / 0.6) if pop < 0.6 else lerpf(FLOAT_POP_PEAK, 1.0, (pop - 0.6) / 0.4)
+			node.pixel_size = PIXEL_SIZE * size_k
 			node.modulate.a = 1.0 - t * t
 			if entry["life"] <= 0.0:
 				_release(entry)
@@ -234,6 +254,7 @@ func _release(entry: Dictionary) -> void:
 	node.visible = false
 	node.text = ""
 	node.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	node.pixel_size = PIXEL_SIZE
 	entry["kind"] = &""
 	entry["key"] = -1
 	entry["want"] = ""

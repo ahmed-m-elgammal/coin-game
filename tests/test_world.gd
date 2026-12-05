@@ -167,6 +167,7 @@ func _check_pool() -> void:
 	pool.spawn_death(&"warrior", st.bal.base_x, st.bal.base_y, false, 1.0)
 	_check(pool.death_count() == 1, "an enemy death puts one corpse in the pool")
 	_check_death_beat(pool, st)
+	_check_float_pop()
 	_release_all()
 	world._process(1.0 / 60.0)
 	_check_hit_flash()
@@ -414,3 +415,26 @@ func _check_death_beat(pool: EnemyPool, st: SimState) -> void:
 	pool._process(EnemyPool.DEATH_LIFE)
 	_check(pool.death_count() == 0, "every corpse is released after its life (%d before)" % before)
 	_check(int(view["flash"]) == 0 and not node.visible, "a released corpse is dark and hidden")
+
+
+## A damage number pops: born small, larger than full size at its peak, settled by the end of
+## the pop, and two numbers born together drift apart.
+func _check_float_pop() -> void:
+	var layer := LabelLayer.new()
+	layer._ensure()
+	layer.show_float(Vector3(0.0, 1.0, 0.0), "5", Color.WHITE)
+	layer.show_float(Vector3(0.0, 1.0, 0.0), "6", Color.WHITE)
+	var floats: Array = []
+	for entry in layer._entries:
+		if entry["kind"] == &"float":
+			floats.append(entry)
+	_check(floats.size() == 2, "two numbers are live")
+	var node: Label3D = floats[0]["node"]
+	_check(node.pixel_size < LabelLayer.PIXEL_SIZE, "a number is born small")
+	layer._process(LabelLayer.FLOAT_LIFE * LabelLayer.FLOAT_POP * 0.6)
+	_check(node.pixel_size > LabelLayer.PIXEL_SIZE * 1.2, "a number overshoots at the peak of its pop (%.5f)" % node.pixel_size)
+	layer._process(LabelLayer.FLOAT_LIFE * 0.4)
+	_check(absf(node.pixel_size - LabelLayer.PIXEL_SIZE) < 1e-6, "a number settles to full size")
+	var other: Label3D = floats[1]["node"]
+	_check(not is_equal_approx(node.position.x, other.position.x), "two numbers born together drift apart")
+	layer.free()
