@@ -306,6 +306,11 @@ class EnemyState extends RefCounted:
 	## factor a slow cannot take it below (slow_immune).
 	var leech: float = 0.0
 	var slow_floor: float = 0.0
+	## The burrow cycle (submerge): the period, the seconds under, and the clock to the next
+	## change. A period of 0 is no cycle, which is also what a revealed burrower is left with.
+	var sub_every: float = 0.0
+	var sub_for: float = 0.0
+	var sub_t: float = 0.0
 
 	## Back to blank, for a record coming out of the free list.
 	func reset() -> void:
@@ -347,6 +352,9 @@ class EnemyState extends RefCounted:
 		elite = false
 		leech = 0.0
 		slow_floor = 0.0
+		sub_every = 0.0
+		sub_for = 0.0
+		sub_t = 0.0
 
 
 ## A coin on the ground.

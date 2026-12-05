@@ -87,10 +87,6 @@ static func _dress(st: SimState, e: SimState.EnemyState, k: StringName) -> void:
 	e.armour = float(def.armour)
 	e.undead = def.undead
 	Behaviours.dress(e, def)
-	for behaviour in def.behaviours:
-		if behaviour != null and behaviour.kind == Behaviour.Kind.SUBMERGE:
-			e.submerged = true
-			break
 	st.enemies.append(e)
 
 

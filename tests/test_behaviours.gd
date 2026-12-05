@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_check_neutral()
 	_check_leech()
 	_check_slow_immune()
+	_check_submerge()
 	print("test_behaviours: %d checks, %d failures" % [checks, failures])
 	print("test_behaviours: RESULT: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)
@@ -125,3 +126,36 @@ func _check_slow_immune() -> void:
 	var gx: float = g.x
 	Enemies.update_enemies(f, 0.1)
 	_expect(near(g.x, gx), "a frozen golem moved")
+
+
+## Burrower: surfaced for the rest of the period, under for `duration` of every `interval`,
+## walking the whole time and hitting only when it is up.
+func _check_submerge() -> void:
+	var st: SimState = _run_with(&"burrowTest", [_row(Behaviour.Kind.SUBMERGE, 0.0, 12.0, 3.0)])
+	var e: SimState.EnemyState = Waves.spawn_enemy(st, &"burrowTest")
+	e.x = st.bal.base_x + 30.0
+	e.y = st.bal.base_y
+	_expect(not e.submerged, "a burrower spawns under the ground")
+	var under: float = 0.0
+	var x0: float = e.x
+	var steps: int = 1200
+	var dt: float = 0.01
+	for i in range(steps):
+		Enemies.update_enemies(st, dt)
+		if e.submerged:
+			under += dt
+	_expect(absf(under - 3.0) < 0.05, "the burrower spent %s s under in 12 s, expected 3" % under)
+	_expect(e.x < x0, "the burrower did not walk")
+	# at the castle while under: no hit; once up: a hit
+	var s2: SimState = _run_with(&"burrowTest", [_row(Behaviour.Kind.SUBMERGE, 0.0, 12.0, 3.0)])
+	var c: SimState.EnemyState = _at_castle(s2, &"burrowTest")
+	c.submerged = true
+	c.sub_t = 1.0
+	var hp0: float = s2.base_hp
+	Enemies.update_enemies(s2, 0.016)
+	_expect(s2.base_hp == hp0, "a submerged burrower hit the castle")
+	c.submerged = false
+	c.sub_t = 5.0
+	c.atk = 0.0
+	Enemies.update_enemies(s2, 0.016)
+	_expect(s2.base_hp < hp0, "a surfaced burrower did not hit the castle")

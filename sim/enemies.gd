@@ -282,16 +282,19 @@ static func update_enemies(st: SimState, dt: float) -> void:
 		# Tremor Sense: a burrowed enemy is found, and takes more while it is out
 		if e.submerged and st.mods.has_field(&"burrow_reveal"):
 			e.submerged = false
+			e.sub_every = 0.0
 			e.vuln = 1.0 + m.get_field(&"burrow_reveal")
-		if e.submerged:
-			continue
-		if e.casts_heal:
+		Behaviours.burrow_tick(e, dt)
+		if e.casts_heal and not e.submerged:
 			shaman_cast(st, e, dt)
 		var dx: float = bal.base_x - e.x
 		var dy: float = bal.base_y - e.y
 		var d: float = SimCollision.hypot(dx, dy)
 		var box: float = maxf(absf(dx), absf(dy))
 		if box < bal.castle_half + e.r + bal.enemy_castle_pad:
+			# a burrower at the wall waits under the ground; it hits only once it is up
+			if e.submerged:
+				continue
 			# a truce: they reach the wall and stand at it, and nothing is swung
 			e.attacking = st.truce_t <= 0.0
 			if not e.attacking:
@@ -343,7 +346,7 @@ static func update_enemies(st: SimState, dt: float) -> void:
 		e.attacking = false
 		# A helper that fights is a body an enemy swings at (T9.3): it stands and hits on the
 		# same clock it hits the castle with, and only walks on when the body falls.
-		if swing_at_helper(st, e, dt):
+		if not e.submerged and swing_at_helper(st, e, dt):
 			continue
 		# the moat card slows whatever comes close to the castle, and an archer hit slows what
 		# it lands on for a moment (Suppressing Fire)
