@@ -192,6 +192,10 @@ cannonball for the shots.
 
 ## 4. Cards (60 icons)
 
+The 60 files below exist in `assets/icons/cards/` and V9 resolves every one of them. No
+artist and no licence is recorded for any of them yet, so the manifest row for card icons is
+open: it needs a name and a month, or a CC0 pack with its `LICENSE-<pack>.txt` beside it.
+
 One 256x256 PNG per card, `assets/icons/cards/card_<id>.png`. The icon shows the card's
 mechanic, not its rarity; rarity is the frame, which is a UI element shared by all cards.
 

@@ -175,7 +175,7 @@ T17.2.
 | ID | Task | Days | Deps | Done when | Gate | Status |
 |---|---|---|---|---|---|---|
 | T8.1 | `CardMods` grown to the fields in `effect_fields.gd`, with the caps from `Balance.caps` | 6 | T3.4 | Every field has one consumer, every cap is enforced in one place, and `tests/test_card_mods.gd` covers each cap | - | done: 62 fields one consumer each, 8 caps one owner each, bench identical |
-| T8.2 | 60 card data files, translation rows in every language, icons | 13 | T8.1 | All 60 load, V4 to V9 pass, the unlock schedule covers all 60, and each has a bench case | D1, D5, ART | open |
+| T8.2 | 60 card data files, translation rows in every language, icons | 13 | T8.1 | All 60 load, V4 to V9 pass, the unlock schedule covers all 60, and each has a bench case | D1, D5, ART | done except the bench runner: 60 cards load, V1 to V21 pass, the schedule covers all 60, and 60 cases exist in `tests/bench/cases/`, but `tools/bench_runner.gd` cannot run a case yet, so the per-card bench number is outstanding |
 | T8.3 | The six reworks: `arrowRain`, `siegeShot`, `whirlwind`, `bloodPact`, `goldFever`, `foundations` | 2 | T8.1 | Each is declared `level_scaling: custom` with a stated L1 and L7 behaviour, and its cap is in `Balance.caps` | - | open |
 
 ## E9. Heroes (17 days)

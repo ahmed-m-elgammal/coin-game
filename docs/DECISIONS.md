@@ -253,3 +253,21 @@ until Ahmed confirms, because a licence is hard to walk back once it is in the h
 `data/balance.tres`, but the fixture is worth more than the radius, and the aiming problem T6.5 is
 about is answered at the input layer instead: `ui/tap_input.gd` matches a tap to the nearest plot
 within 44 px. `feat/e6-ui` ships 1.8.
+
+## Open question: the epic stack allowance is one, and the bible gives three epics two
+
+**Blocks:** nothing yet. It is a balance question for the pass that owns `Balance.caps`.
+
+The bible gives `apprentice`, `bloodPact` and `goldFever` two stacks each as epics.
+`Balance.max_stacks_by_rarity` is 3 / 2 / 1, and V6 refuses a card above its rarity's
+allowance, so all three ship at one stack (T8.2).
+
+| | A: keep the allowance at 1, three cards at one stack | B: raise the epic allowance to 2 |
+|---|---|---|
+| Content | The bible's three cards lose a stack each | The bible's numbers hold as written |
+| Risk | Two of them (`bloodPact`, `goldFever`) are the cards that most often broke the multiplicative pile, so one stack is the safe side | Every epic in the set gains a stack, which is a change to the whole pool, not to three cards |
+| Cost | None | A bench run: the clear rate at tier 9 and 10 with two-stack epics against one |
+
+**Recommendation:** A until the bench says otherwise. B needs the clear-rate table in bible
+6.4 re-measured, because a two-stack `bloodPact` multiplies every damage source in the run.
+
