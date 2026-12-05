@@ -6,7 +6,8 @@ extends Node3D
 ## The readout is a `Label` at 10 Hz, not per frame: rebuilding a formatted string and setting
 ## `Label.text` every frame cost 5.25 us against 0.30 us in the E1 spike, and a text reshape
 ## on top of it (docs/PERF.md 5.2). The lines are rebuilt at the same 10 Hz for the same
-## reason. Nothing here ships to a player.
+## reason. It sits on the shipped `scenes/world.tscn` and is drawn whenever `enabled` is on,
+## so its words are rows of `data/i18n/strings.csv` like every other string a player can read.
 
 const READOUT_HZ := 10.0
 
@@ -64,27 +65,50 @@ func _process(delta: float) -> void:
 	last_visible_sectors = scenery.visible_sectors(camera) if scenery != null else []
 	last_draw_calls = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	last_frame_ms = Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
-	_label.text = "draw calls %d   objects %d   fps %d\nviewport %d x %d   ortho %.2f\nlabels %d shown, %d writes (max %d/frame)\nenemies %d on / %d off, %d bars, %d pooled\nforest %d sectors, %d of %d in view, %d meshes\ncoins %d" % [
-		last_draw_calls,
-		int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
-		int(Performance.get_monitor(Performance.TIME_FPS)),
-		int(get_viewport().get_visible_rect().size.x),
-		int(get_viewport().get_visible_rect().size.y),
-		camera.size if camera != null else 0.0,
-		labels.visible_count if labels != null else 0,
-		labels.writes_this_frame if labels != null else 0,
-		LabelLayer.MAX_WRITES_PER_FRAME,
-		pool.on_screen if pool != null else 0,
-		pool.off_screen if pool != null else 0,
-		pool.bars_shown if pool != null else 0,
-		pool.created_count() if pool != null else 0,
-		scenery.sector_count() if scenery != null else 0,
-		last_visible_sectors.size(),
-		scenery.sector_count() if scenery != null else 0,
-		scenery.mesh_node_count() if scenery != null else 0,
-		coins.drawn if coins != null else 0,
-	]
+	_label.text = _readout(camera)
 	_redraw_lines()
+
+
+## The six lines of the readout, each one a row of `data/i18n/strings.csv`: the words live in
+## the table and this supplies only the numbers, because the overlay is drawn on the shipped
+## scene and a literal here is a literal a player can read (agents.md 1.2, 5). It translates
+## through `TranslationServer` rather than `Loc`, because `render/` may not import `ui/`
+## (agents.md 3), and `render/labels.gd` reads its one key the same way.
+func _readout(camera: Camera3D) -> String:
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var sectors: int = scenery.sector_count() if scenery != null else 0
+	var lines := PackedStringArray([
+		TranslationServer.translate("debug.readout.frame").format({
+			"draws": last_draw_calls,
+			"objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+			"fps": int(Performance.get_monitor(Performance.TIME_FPS)),
+		}),
+		TranslationServer.translate("debug.readout.viewport").format({
+			"w": int(view.x),
+			"h": int(view.y),
+			"ortho": "%.2f" % (camera.size if camera != null else 0.0),
+		}),
+		TranslationServer.translate("debug.readout.labels").format({
+			"shown": labels.visible_count if labels != null else 0,
+			"writes": labels.writes_this_frame if labels != null else 0,
+			"max": LabelLayer.MAX_WRITES_PER_FRAME,
+		}),
+		TranslationServer.translate("debug.readout.enemies").format({
+			"on": pool.on_screen if pool != null else 0,
+			"off": pool.off_screen if pool != null else 0,
+			"bars": pool.bars_shown if pool != null else 0,
+			"pooled": pool.created_count() if pool != null else 0,
+		}),
+		TranslationServer.translate("debug.readout.forest").format({
+			"sectors": sectors,
+			"visible": last_visible_sectors.size(),
+			"meshes": scenery.mesh_node_count() if scenery != null else 0,
+		}),
+		TranslationServer.translate("debug.readout.coins").format({
+			"coins": coins.drawn if coins != null else 0,
+		}),
+	])
+	return "\n".join(lines)
 
 
 ## Sector boundaries and the boxes the engine culls: red for a sector behind the camera, green

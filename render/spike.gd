@@ -16,7 +16,8 @@ const GRID_AXIS_COLOR := Color(1.0, 0.35, 0.2, 0.55)
 ## The debug readout is a Label, and setting Label.text re-shapes the text and redraws the
 ## canvas item. Rebuilding the string every frame cost 5.25 us of script time against 0.30 us
 ## without it, about 0.3 ms of a 16.6 ms frame for a debug overlay (docs/PERF.md). Ten times a
-## second still reads as live while a thumb is on the stick. Debug only: no player sees this.
+## second still reads as live while a thumb is on the stick. Debug only, but the scene is committed and can be run, so its words are rows of
+## `data/i18n/strings.csv` like every other string on a screen.
 const READOUT_HZ := 10.0
 
 @export var show_debug := true
@@ -62,14 +63,32 @@ func _process(delta: float) -> void:
 	if _readout_wait < 1.0 / READOUT_HZ:
 		return
 	_readout_wait = 0.0
+	_readout.text = _readout_text()
+
+
+## The two lines of the readout, from `data/i18n/strings.csv` like every other word on a
+## screen (agents.md 5). This harness is a committed scene that can be run, so its text is
+## rows in the table rather than a literal.
+func _readout_text() -> String:
 	var viewport := get_viewport().get_visible_rect().size
 	var px_per_unit := viewport.y / rig.camera.size
-	_readout.text = "viewport %d x %d   ortho size %.2f   %.1f px/unit\nunit (%.2f, %.2f)   stick (%.2f, %.2f)   world (%.2f, %.2f)" % [
-		int(viewport.x), int(viewport.y), rig.camera.size, px_per_unit,
-		unit.global_position.x, unit.global_position.z,
-		_dir.x, _dir.y,
-		_world_dir.x, _world_dir.z,
-	]
+	var lines := PackedStringArray([
+		TranslationServer.translate("spike.readout.viewport").format({
+			"w": int(viewport.x),
+			"h": int(viewport.y),
+			"ortho": "%.2f" % rig.camera.size,
+			"px": "%.1f" % px_per_unit,
+		}),
+		TranslationServer.translate("spike.readout.unit").format({
+			"x": "%.2f" % unit.global_position.x,
+			"y": "%.2f" % unit.global_position.z,
+			"sx": "%.2f" % _dir.x,
+			"sy": "%.2f" % _dir.y,
+			"wx": "%.2f" % _world_dir.x,
+			"wy": "%.2f" % _world_dir.z,
+		}),
+	])
+	return "\n".join(lines)
 
 
 func _on_stick_moved(dir: Vector2) -> void:

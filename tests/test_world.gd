@@ -52,6 +52,7 @@ func _run() -> void:
 	_check_tower_levels()
 	_check_castle()
 	_check_coins()
+	_check_readout()
 	_finish()
 
 
@@ -307,6 +308,16 @@ func _helper_pad_y(kind: StringName) -> float:
 		if pad.helper_kind == kind:
 			return pad.y
 	return 0.0
+
+
+## The debug overlay sits on the shipped scene, so its six lines come from the table: every
+## row resolves, every number is filled in, and no `{placeholder}` or key reaches the screen
+## (agents.md 5).
+func _check_readout() -> void:
+	var text: String = world.debug._readout(world.rig.camera)
+	_check(text.split("\n").size() == 6, "the readout is six lines")
+	_check(not text.contains("{"), "the readout leaves no {placeholder} unfilled")
+	_check(not text.contains("debug.readout."), "the readout shows its rows, not its keys")
 
 
 func _merge(node: Node3D) -> ArrayMesh:
