@@ -36,7 +36,7 @@ func _show_main() -> void:
 	_modal.body.add_child(_button("pause.resume", GButton.Kind.PRIMARY, resume, "Resume"))
 	var row := HBoxContainer.new()
 	row.name = "SoundRow"
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 14)
 	for t in [_toggle("settings.music", "MusicToggle", "music"), _toggle("settings.sound", "SoundToggle", "sound")]:
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		t.add_theme_font_size_override("font_size", 14)

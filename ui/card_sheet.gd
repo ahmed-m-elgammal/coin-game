@@ -261,7 +261,23 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	# the whole description shows; the card grows and the sheet scrolls
 	desc.custom_minimum_size.y = 0.0
 	box.add_child(desc)
+	# the frame is not a child of a container, so the tile does not grow by itself: it takes the
+	# height the wrapped text needs (plus the frame insets) whenever that changes
+	tile.set_meta("frame", frame)
+	frame.minimum_size_changed.connect(_fit_tile.bind(tile))
 	return tile
+
+
+func _tile_base() -> float:
+	return CARD_HEIGHT_PORTRAIT if _portrait() or size.x >= 760.0 else CARD_HEIGHT_LANDSCAPE
+
+
+func _fit_tile(tile: Control) -> void:
+	var frame := tile.get_meta("frame", null) as Control
+	if frame == null:
+		return
+	var need := frame.get_combined_minimum_size().y + 6.0 + absf(frame.offset_bottom)
+	tile.custom_minimum_size.y = maxf(_tile_base(), need)
 
 
 func _fit_name(label: Label) -> void:
@@ -427,6 +443,7 @@ func _layout() -> void:
 	_update_hint.call_deferred()
 	for tile in _row.get_children():
 		(tile as Control).custom_minimum_size.y = CARD_HEIGHT_LANDSCAPE if tight else CARD_HEIGHT_PORTRAIT
+		_fit_tile.call_deferred(tile)
 		(tile as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
 
 
