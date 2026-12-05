@@ -141,6 +141,9 @@ static func apply_hit(st: SimState, e: SimState.EnemyState, dmg: float, source: 
 		if strip > 0.0:
 			e.strip = strip
 			e.strip_t = bal.armour_strip_duration
+	# Shield Captain: half damage while a shieldbearer lives
+	if e.shield > 0.0 and Behaviours.shield_up(st):
+		through *= e.shield
 	return through
 
 
@@ -261,6 +264,8 @@ static func update_enemies(st: SimState, dt: float) -> void:
 		if e.dead:
 			continue
 		e.hit = maxf(0.0, e.hit - dt)
+		if e.final:
+			Behaviours.phase_tick(st, e)
 		if e.kick > 0.0:
 			# delivered evenly over the flash, away from the castle, then it walks on
 			var shove: float = minf(e.kick, bal.enemy_knockback * dt / maxf(0.001, bal.enemy_hit_flash))
@@ -293,7 +298,7 @@ static func update_enemies(st: SimState, dt: float) -> void:
 			shaman_cast(st, e, dt)
 		# A sapper or a diving harpy goes for the nearest building while one stands, and for
 		# the castle after that
-		var prey: SimState.BuildingState = Behaviours.nearest_tower(st, e.x, e.y) if e.hunts_tower else null
+		var prey: SimState.BuildingState = Behaviours.nearest_tower(st, e.x, e.y, e.strongest) if e.hunts_tower else null
 		var dx: float = (prey.x if prey != null else bal.base_x) - e.x
 		var dy: float = (prey.y if prey != null else bal.base_y) - e.y
 		var d: float = SimCollision.hypot(dx, dy)
@@ -301,6 +306,8 @@ static func update_enemies(st: SimState, dt: float) -> void:
 		if prey != null and d < bal.tower_contact + e.r:
 			if e.submerged:
 				continue
+			if not e.attacking and e.dive_spawn > 0:
+				Behaviours.dive_spawn(st, e)
 			e.attacking = true
 			e.atk -= dt
 			if e.atk <= 0.0:
@@ -332,6 +339,9 @@ static func update_enemies(st: SimState, dt: float) -> void:
 				var taken: float = e.dmg * maxf(0.0, 1.0 - m.get_field(&"castle_armor")) * st.threat.castle_damage
 				st.base_hp -= taken
 				st.stats.base_damage += taken
+				# Leech Mother: the boss heals from everything that hits the castle
+				if st.drain_on:
+					Behaviours.drain_castle(st, taken)
 				# Leech: it heals back a share of what it just took from the castle
 				if e.leech > 0.0:
 					e.hp = minf(e.max_hp, e.hp + taken * e.leech)

@@ -68,11 +68,17 @@ static func burrow_tick(e: SimState.EnemyState, dt: float) -> void:
 
 
 ## The building closest to a point, or null when none stands.
-static func nearest_tower(st: SimState, x: float, y: float) -> SimState.BuildingState:
+static func nearest_tower(st: SimState, x: float, y: float, strongest: bool = false) -> SimState.BuildingState:
 	var best: SimState.BuildingState = null
 	var bd: float = INF
 	for b in st.buildings:
 		var d: float = SimCollision.dist(b.x, b.y, x, y)
+		if strongest:
+			# the highest level, the nearer of equals
+			if best == null or b.level > best.level or (b.level == best.level and d < bd):
+				bd = d
+				best = b
+			continue
 		if d < bd:
 			bd = d
 			best = b
@@ -169,3 +175,119 @@ static func raise_tick(st: SimState, e: SimState.EnemyState, dt: float) -> void:
 		e.lunge = st.bal.enemy_lunge_cast
 		SimState.add_sfx(st, &"skeleton_raise", st.corpse_x[i], st.corpse_y[i])
 		return
+
+
+# --- boss mechanics (ARCHITECTURE 5.7) -----------------------------------------------------
+#
+# A boss mechanic reuses the fields an enemy behaviour fills, so one tick serves both. Read by
+# `Behaviours.dress_boss` from `BossDef.mechanic` when the final boss spawns; a mini boss has
+# no mechanic. `Mechanic.value` means:
+#
+# | Kind | `value` | `interval` | `duration` | `radius` | Reuses |
+# |---|---|---|---|---|---|
+# | `aura` | not read yet (tier 0 is two numbers; ARCHITECTURE 5.7) | | | | |
+# | `shield_while` | damage multiplier while a shieldbearer lives | | | | `shield` |
+# | `armour` | flat armour | | | | `armour` |
+# | `raise` | health share of the raised | seconds between raises | | reach | `raise_dead` |
+# | `dive` | harpies a landing brings | | | | `dive_tower` |
+# | `submerge` | | period | seconds under | | `submerge` |
+# | `sapper_pairs` | extra sappers a sapper spawn brings | | | | `pair_extra` |
+# | `disable_towers` | towers per cast | seconds between casts | seconds off | reach | `disable_tower` |
+# | `drain` | share of all castle damage healed (0 reads as 1) | | | | `drain` |
+# | `phases` | | | | | `Phase.at`, `speed_mult`, `damage_mult` |
+
+
+static func dress_boss(st: SimState, e: SimState.EnemyState) -> void:
+	e.base_speed = e.speed
+	e.base_dmg = e.dmg
+	if st.boss_def == null or st.boss_def.mechanic == null:
+		return
+	var m: Mechanic = st.boss_def.mechanic
+	match m.kind:
+		Mechanic.Kind.SHIELD_WHILE:
+			e.shield = m.value
+		Mechanic.Kind.ARMOUR:
+			e.armour = m.value
+		Mechanic.Kind.RAISE:
+			e.rs_every = m.interval
+			e.rs_range = m.radius
+			e.rs_hp = m.value if m.value > 0.0 else 1.0
+			e.rs_cap = 0
+			e.rs_t = m.interval
+		Mechanic.Kind.DIVE:
+			e.hunts_tower = true
+			e.dive_spawn = int(m.value)
+		Mechanic.Kind.SUBMERGE:
+			e.sub_every = m.interval
+			e.sub_for = m.duration
+			e.sub_t = maxf(0.0, m.interval - m.duration)
+		Mechanic.Kind.SAPPER_PAIRS:
+			e.hunts_tower = true
+			e.strongest = true
+			st.pair_extra = maxi(1, int(m.value))
+		Mechanic.Kind.DISABLE_TOWERS:
+			e.dis_every = m.interval
+			e.dis_for = m.duration
+			e.dis_n = maxi(1, int(m.value))
+			e.dis_range = m.radius
+			e.dis_t = m.interval
+		Mechanic.Kind.DRAIN:
+			e.drain = m.value if m.value > 0.0 else 1.0
+			st.drain_on = true
+
+
+## Whether a shieldbearer is on the field: a living non-boss enemy with flat armour. Only a
+## boss with a shield asks, so the scan is not on the ordinary hit path.
+static func shield_up(st: SimState) -> bool:
+	for o in st.enemies:
+		if not o.dead and not o.boss and o.armour > 0.0:
+			return true
+	return false
+
+
+## The phases: entering a phase sets the boss's speed and damage to the base times the phase's
+## multipliers. Phases are entered in order as health falls and never left.
+static func phase_tick(st: SimState, e: SimState.EnemyState) -> void:
+	if st.boss_def == null or st.boss_def.mechanic == null or st.boss_def.mechanic.kind != Mechanic.Kind.PHASES:
+		return
+	var phases: Array[Phase] = st.boss_def.mechanic.phases
+	var frac: float = e.hp / maxf(1.0, e.max_hp)
+	while e.phase + 1 < phases.size() and frac <= phases[e.phase + 1].at:
+		e.phase += 1
+		e.speed = e.base_speed * phases[e.phase].speed_mult
+		e.dmg = e.base_dmg * phases[e.phase].damage_mult
+
+
+## The enemy kind that carries a behaviour kind (or, for a tower-hunting kind, the target),
+## lowest tier first so the choice never depends on dictionary order. Empty when none does.
+static func kind_with(st: SimState, behaviour: int, hunts: bool = false) -> StringName:
+	var best: EnemyDef = null
+	for def in st.enemy_defs.values():
+		var has: bool = hunts and def.target == EnemyDef.Target.TOWER
+		for b in def.behaviours:
+			if b != null and b.kind == behaviour:
+				has = true
+		if not has:
+			continue
+		if best == null or def.tier < best.tier or (def.tier == best.tier and String(def.id) < String(best.id)):
+			best = def
+	return best.id if best != null else &""
+
+
+## Harpies that come down with the Queen, around where she landed.
+static func dive_spawn(st: SimState, e: SimState.EnemyState) -> void:
+	var kind: StringName = kind_with(st, Behaviour.Kind.DIVE_TOWER)
+	if kind == &"" or e.dive_spawn <= 0:
+		return
+	for i in range(e.dive_spawn):
+		var h: SimState.EnemyState = Waves.spawn_enemy(st, kind)
+		h.x = e.x
+		h.y = e.y
+
+
+## The boss drains the castle: every hit any enemy lands on it heals the boss by a share.
+static func drain_castle(st: SimState, taken: float) -> void:
+	for o in st.enemies:
+		if not o.dead and o.drain > 0.0:
+			o.hp = minf(o.max_hp, o.hp + taken * o.drain)
+			o.healed = st.bal.enemy_heal_flash

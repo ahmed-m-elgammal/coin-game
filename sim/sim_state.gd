@@ -39,6 +39,11 @@ var corpse_y: Array[float] = []
 var corpse_kind: Array[StringName] = []
 var corpse_live: Array[bool] = []
 var corpse_head: int = 0
+## Set when the final boss spawns, from its Mechanic (Behaviours.dress_boss): sappers that come
+## in pairs (the extra bodies a spawn of a tower-hunting kind brings).
+var pair_extra: int = 0
+## True while the final boss on the field drains the castle (Mechanic.DRAIN).
+var drain_on: bool = false
 ## The loadout power index the run started with (sim/power_index.gd); `m_t` already carries it.
 var pi: float = 1.0
 ## The run's structure: the last wave, the waves a mini boss arrives on, the boss wave and
@@ -315,6 +320,17 @@ class EnemyState extends RefCounted:
 	var slow_floor: float = 0.0
 	## True when the enemy walks (or flies) to the nearest building and hits that, not the castle.
 	var hunts_tower: bool = false
+	## Boss mechanics beyond the behaviours it shares: `shield` is the damage multiplier while a
+	## shieldbearer lives (0 is none), `strongest` picks the highest level tower, `dive_spawn` is
+	## how many harpies a landing brings, `drain` the share of all castle damage it heals,
+	## `phase` the last phase entered (-1 none), and the base speed and damage the phases scale.
+	var shield: float = 0.0
+	var strongest: bool = false
+	var dive_spawn: int = 0
+	var drain: float = 0.0
+	var phase: int = -1
+	var base_speed: float = 0.0
+	var base_dmg: float = 0.0
 	## raise_dead: how often it raises, how far it reaches, the health share the raised stand
 	## up with, how many it may raise in all (0 is no limit), how many it has, and the clock.
 	## `raised` marks a body that was itself raised: it leaves no corpse, so a raise is not a loop.
@@ -379,6 +395,13 @@ class EnemyState extends RefCounted:
 		leech = 0.0
 		slow_floor = 0.0
 		hunts_tower = false
+		shield = 0.0
+		strongest = false
+		dive_spawn = 0
+		drain = 0.0
+		phase = -1
+		base_speed = 0.0
+		base_dmg = 0.0
 		rs_every = 0.0
 		rs_range = 0.0
 		rs_hp = 1.0

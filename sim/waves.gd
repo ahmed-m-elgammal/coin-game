@@ -32,6 +32,14 @@ static func spawn_enemy(st: SimState, kind: StringName = &"") -> SimState.EnemyS
 	# random site 4: the speed jitter, inside enemy_stats
 	BalanceMath.enemy_stats_into(st, e, maxi(1, st.wave), false, k, false)
 	_dress(st, e, k)
+	# Siege Master: a sapper arrives with `pair_extra` more of its kind. The extras are spawned
+	# with the count held at zero, so they do not bring pairs of their own.
+	if st.pair_extra > 0 and BalanceMath.enemy_def(st, k).target == EnemyDef.Target.TOWER:
+		var extra: int = st.pair_extra
+		st.pair_extra = 0
+		for i in range(extra):
+			spawn_enemy(st, k)
+		st.pair_extra = extra
 	return e
 
 
@@ -74,6 +82,8 @@ static func spawn_boss(st: SimState, final_boss: bool) -> SimState.EnemyState:
 	e.y = st.bal.base_y + sin(a) * st.bal.world_spawn_radius
 	BalanceMath.enemy_stats_into(st, e, maxi(1, st.wave), true, k, final_boss)
 	_dress(st, e, k)
+	if final_boss:
+		Behaviours.dress_boss(st, e)
 	return e
 
 

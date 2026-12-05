@@ -18,6 +18,7 @@ func _initialize() -> void:
 	_check_tower_hunters()
 	_check_hex()
 	_check_raise_dead()
+	_check_boss_mechanics()
 	print("test_behaviours: %d checks, %d failures" % [checks, failures])
 	print("test_behaviours: RESULT: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)
@@ -322,3 +323,156 @@ func _check_raise_dead() -> void:
 	_expect(necro.rs_n == 2, "the necromancer raised %d, expected 2: two bodies in reach, then nothing in reach" % necro.rs_n)
 	_expect(total == 2, "%d raised bodies on the field, expected 2" % total)
 	_expect(st.corpse_head == 3, "a raised body left a corpse")
+
+
+# --- the boss mechanics ---------------------------------------------------------------------
+
+## A run whose final boss carries the mechanic given, and the boss spawned.
+func _boss(kind: int, value: float = 0.0, interval: float = 0.0, duration: float = 0.0, radius: float = 0.0, phases: Array = []) -> Array:
+	var st: SimState = _run_with(&"hunterTest", [], func(def: EnemyDef) -> void:
+		def.target = EnemyDef.Target.TOWER)
+	var m := Mechanic.new()
+	m.kind = kind
+	m.value = value
+	m.interval = interval
+	m.duration = duration
+	m.radius = radius
+	for ph in phases:
+		m.phases.append(ph)
+	var bd := BossDef.new()
+	bd.mechanic = m
+	st.boss_def = bd
+	st.wave = 20
+	var boss: SimState.EnemyState = Waves.spawn_boss(st, true)
+	boss.hp = 1000.0
+	boss.max_hp = 1000.0
+	return [st, boss]
+
+
+func _check_boss_mechanics() -> void:
+	# armour
+	var r: Array = _boss(Mechanic.Kind.ARMOUR, 4.0)
+	_expect(r[1].armour == 4.0, "the armour mechanic gave the boss %s armour" % r[1].armour)
+	# shield_while: half damage while an armoured non-boss lives, full once it is gone
+	r = _boss(Mechanic.Kind.SHIELD_WHILE, 0.5)
+	var st: SimState = r[0]
+	var boss: SimState.EnemyState = r[1]
+	var bearer: SimState.EnemyState = Waves.spawn_enemy(st, &"hunterTest")
+	bearer.armour = 2.0
+	var hp0: float = boss.hp
+	Enemies.damage_enemy(st, boss, 10.0, null, "cannon")
+	_expect(near(hp0 - boss.hp, 5.0), "a shielded boss took %s of a 10 hit" % (hp0 - boss.hp))
+	bearer.dead = true
+	hp0 = boss.hp
+	Enemies.damage_enemy(st, boss, 10.0, null, "cannon")
+	_expect(near(hp0 - boss.hp, 10.0), "an unshielded boss took %s of a 10 hit" % (hp0 - boss.hp))
+	# raise: the boss raises the newest body in reach
+	r = _boss(Mechanic.Kind.RAISE, 0.5, 6.0, 0.0, 3.0)
+	st = r[0]
+	boss = r[1]
+	boss.speed = 0.0
+	boss.x = st.bal.base_x + 20.0
+	boss.y = st.bal.base_y
+	var body: SimState.EnemyState = Waves.spawn_enemy(st, &"hunterTest")
+	body.x = boss.x + 1.0
+	body.y = boss.y
+	body.armour = 0.0
+	Enemies.kill_enemy(st, body, null, "archer")
+	for i in range(62):
+		boss.x = st.bal.base_x + 20.0
+		boss.y = st.bal.base_y
+		Enemies.update_enemies(st, 0.1)
+	var raised: int = 0
+	for e in st.enemies:
+		if e.raised:
+			raised += 1
+	_expect(raised == 1, "the raising boss raised %d" % raised)
+	# submerge
+	r = _boss(Mechanic.Kind.SUBMERGE, 0.0, 15.0, 4.0)
+	_expect(r[1].sub_every == 15.0 and r[1].sub_for == 4.0, "the submerge mechanic did not reach the boss")
+	# disable_towers: three at once
+	r = _boss(Mechanic.Kind.DISABLE_TOWERS, 3.0, 12.0, 3.0)
+	st = r[0]
+	boss = r[1]
+	boss.speed = 0.0
+	boss.x = st.bal.base_x - 30.0
+	boss.y = st.bal.base_y
+	var built: int = 0
+	for pad in st.pads:
+		if pad.kind == &"build" and built < 3:
+			pad.tower_type = st.tower_defs.keys()[0]
+			PlayerSim.complete_pad(st, pad)
+			built += 1
+	for i in range(121):
+		boss.x = st.bal.base_x - 30.0
+		boss.y = st.bal.base_y
+		Enemies.update_enemies(st, 0.1)
+	var off: int = 0
+	for b in st.buildings:
+		if b.disabled_t > 0.0:
+			off += 1
+	_expect(off == built and built == 3, "%d of %d towers are off" % [off, built])
+	# drain: a hit on the castle heals the boss
+	r = _boss(Mechanic.Kind.DRAIN, 1.0)
+	st = r[0]
+	boss = r[1]
+	boss.speed = 0.0
+	boss.x = st.bal.base_x - 30.0
+	boss.hp = 500.0
+	var grunt: SimState.EnemyState = _at_castle(st, &"hunterTest")
+	grunt.hunts_tower = false
+	var b0: float = st.base_hp
+	Enemies.update_enemies(st, 0.016)
+	var taken: float = b0 - st.base_hp
+	_expect(taken > 0.0 and near(boss.hp, minf(boss.max_hp, 500.0 + taken)), "the drain healed the boss to %s after %s" % [boss.hp, taken])
+	# sapper pairs: a sapper spawn brings the extras, and they do not bring more
+	r = _boss(Mechanic.Kind.SAPPER_PAIRS, 1.0)
+	st = r[0]
+	st.enemies.clear()
+	Waves.spawn_enemy(st, &"hunterTest")
+	_expect(st.enemies.size() == 2, "a sapper spawn made %d bodies, expected a pair" % st.enemies.size())
+	_expect(r[1].strongest and r[1].hunts_tower, "the Siege Master does not hunt the strongest tower")
+	# dive: landing on a tower brings the harpies
+	r = _boss(Mechanic.Kind.DIVE, 2.0)
+	_expect(r[1].dive_spawn == 2 and r[1].hunts_tower, "the dive mechanic did not reach the boss")
+	st = r[0]
+	boss = r[1]
+	var harpy := (st.enemy_defs.get(&"hunterTest") as EnemyDef).duplicate() as EnemyDef
+	harpy.id = &"harpyTest"
+	harpy.behaviours = [_row(Behaviour.Kind.DIVE_TOWER)]
+	st.enemy_defs[&"harpyTest"] = harpy
+	var tw: SimState.BuildingState = _with_tower(st)
+	boss.hp = 1000000.0
+	boss.max_hp = 1000000.0
+	boss.x = tw.x - 0.3
+	boss.y = tw.y
+	var before: int = st.enemies.size()
+	Enemies.update_enemies(st, 0.016)
+	var harpies: int = 0
+	for e in st.enemies:
+		if e.kind == &"harpyTest":
+			harpies += 1
+	_expect(harpies == 2, "a landing brought %d harpies, expected 2 (bodies %d to %d)" % [harpies, before, st.enemies.size()])
+	# phases: speed and damage follow health
+	var p1 := Phase.new()
+	p1.at = 0.6
+	p1.speed_mult = 1.5
+	p1.damage_mult = 2.0
+	var p2 := Phase.new()
+	p2.at = 0.3
+	p2.speed_mult = 2.0
+	p2.damage_mult = 3.0
+	r = _boss(Mechanic.Kind.PHASES, 0.0, 0.0, 0.0, 0.0, [p1, p2])
+	st = r[0]
+	boss = r[1]
+	boss.speed = 0.0
+	var base_dmg: float = boss.base_dmg
+	boss.hp = 700.0
+	Enemies.update_enemies(st, 0.016)
+	_expect(boss.phase == -1, "a boss at 70%% is in phase %d" % boss.phase)
+	boss.hp = 500.0
+	Enemies.update_enemies(st, 0.016)
+	_expect(boss.phase == 0 and near(boss.dmg, base_dmg * 2.0), "a boss at 50%% is in phase %d with damage %s" % [boss.phase, boss.dmg])
+	boss.hp = 100.0
+	Enemies.update_enemies(st, 0.016)
+	_expect(boss.phase == 1 and near(boss.dmg, base_dmg * 3.0), "a boss at 10%% is in phase %d" % boss.phase)
