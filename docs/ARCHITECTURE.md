@@ -845,10 +845,16 @@ invocation. `--run` picks the `RunDef`, so the bench plays any mode in `data/run
 
 A case runs on its own: `--case <id|path>` loads `tests/bench/cases/<id>.json`, plays the case's
 deck at each of its levels and every seed, and plays the reference beside it (the same seeds and
-tier with no deck, or whatever the case names in `reference_deck`), then prints the median waves
-cleared at each level with the delta against the reference. It exits 0 when every level is within
-the case's `within` (2 by default, which is the number every card case states in its own `assert`
-line), 1 when one is out, and 2 when the case cannot run at all. A case that names a tier with no
+tier with no deck, or whatever the case names in `reference_deck`), then prints the wave each side
+reached and the castle health it ended on, seed by seed. A case is judged per seed and not on the
+median: on a seed where both sides reached the same wave the number to compare is the castle health
+they ended on, and a seed may end up to `within_hp` below its reference (a tenth of the castle by
+default), while on a seed where the waves differ the only honest comparison is won against lost, so
+a case may not turn a reference win into a loss. A level fails when any seed does and the case fails
+when any level does: exit 0 pass, 1 one out, 2 the case cannot run at all. The median is still
+printed because it is the shape of the run, but it is not the verdict: runs on this bench are
+bimodal, ending at 8 to 10 waves or at 20, so a median taken across the cliff says nothing about
+any single seed. A case that names a tier with no
 `ThreatDef` gets the 2: the simulation logs the missing tier and falls back, and a bench number
 taken off the wrong tier is worse than no number. A case may also name `hero` and `hero_level` for
 a per-hero fit, and `steps` to shorten a run. A case may name a `share` block, `{field, max, min}`,
@@ -1013,8 +1019,9 @@ card.frost_arrow.desc,Archer hits slow the target by 10% for 1.5 s.,Los impactos
 `docs/ASSETS.md`.
 
 **Step 5. A bench case.** `tests/bench/cases/frost_arrow.json`: deck with `frostArrow` at
-level 1 and 7, threat 4, 3 seeds, assert the run's wave log shows slowed enemies and that
-median waves cleared does not move more than 2 against the reference deck.
+level 1 and 7, threat 4, 3 seeds, assert the run's wave log shows slowed enemies, and that no seed
+ends below its reference on castle health where the two reached the same wave and no seed turns a
+reference win into a loss.
 
 **Step 6. Run the checks.**
 

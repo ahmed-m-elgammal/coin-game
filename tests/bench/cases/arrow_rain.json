@@ -21,5 +21,5 @@
     "arrow_rain_shots": 5,
     "arrow_rain_every": 3
   },
-  "assert": "the volley fires three arrows on every fourth shot at level 1 and five on every third at level 7, so the arrows per shot rise by the bible's 1.11 ratio and median waves cleared stays within 2 of the reference deck"
+  "assert": "the volley fires three arrows on every fourth shot at level 1 and five on every third at level 7, so the arrows per shot rise by the bible's 1.11 ratio and no seed ends below its reference on castle health where the two reached the same wave, and no seed loses more than 2 waves where both lost"
 }

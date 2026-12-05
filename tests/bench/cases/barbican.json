@@ -13,5 +13,5 @@
     2,
     3
   ],
-  "assert": "the run plays, barbican reaches the wave log at level 1 and 7, and median waves cleared stays within 2 of the reference deck"
+  "assert": "the run plays, barbican reaches the wave log at level 1 and 7, and no seed ends below its reference on castle health where the two reached the same wave, and no seed loses more than 2 waves where both lost"
 }

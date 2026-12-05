@@ -179,6 +179,15 @@ func _run_case(path_or_id: String) -> int:
 	for s in seeds:
 		reference.append(_run(0, int(s), threat, reference_deck, steps, difficulty, run_id, {}, hero_id, hero_level))
 	var reference_waves: int = _median_waves(reference)
+	# How much castle health a seed may end below its reference and still count as the same run.
+	# A tenth of the castle by default, stated per case by `within_hp` when a card is expected to
+	# trade health for something else.
+	var hp_margin: float = 0.0
+	if not reference.is_empty():
+		hp_margin = float(case.get("within_hp", 0.10)) * float(reference[0].get("base_max", 100.0))
+	# How many waves a seed may end below its reference where both sides lost. Two, the width the
+	# old median tolerance used, so a card that costs a seed two waves is a regression and not a tie.
+	var wave_floor: int = int(case.get("within_waves", 2))
 
 	var rows: Array = []
 	var checks: Array = []
@@ -200,16 +209,31 @@ func _run_case(path_or_id: String) -> int:
 			runs.append(_run(0, int(s), threat, deck, steps, difficulty, run_id, level_map, hero_id, level_hero, override_bal, tool_ids))
 		_boss_mechanic = null
 		var waves: int = _median_waves(runs)
-		var delta: int = waves - reference_waves
-		var ok: bool = absi(delta) <= within
-		all_pass = all_pass and ok
+		var level_rows: Array = []
+		var level_pass: bool = true
+		for i in range(runs.size()):
+			var mine: Dictionary = runs[i]
+			var theirs: Dictionary = reference[i] if i < reference.size() else {}
+			var judged: Dictionary = _judge_seed(mine, theirs, hp_margin, wave_floor)
+			level_rows.append(judged)
+			level_pass = level_pass and bool(judged["pass"])
+			print("bench_runner: case %s level %d seed %d: %d waves castle %.0f | reference %d waves castle %.0f: %s on %s" % [
+				case_name, int(level), int(judged["seed"]), int(judged["case_wave"]), float(judged["case_hp"]),
+				int(judged["reference_wave"]), float(judged["reference_hp"]),
+				"ok" if bool(judged["pass"]) else "OUT", String(judged["judged_on"])])
+		var failed: int = 0
+		for j in level_rows:
+			if not bool(j["pass"]):
+				failed += 1
+		all_pass = all_pass and level_pass
 		rows.append({
 			"level": int(level), "waves_median": waves, "reference_waves_median": reference_waves,
-			"delta": delta, "within": within, "runs": runs,
+			"seeds": level_rows, "seeds_failed": failed, "within_hp": hp_margin, "within_waves": wave_floor,
+			"runs": runs,
 		})
-		checks.append({"check": "median waves within %d of the reference" % within, "level": int(level), "value": delta, "pass": ok})
-		print("bench_runner: case %s level %d: median %d waves cleared, reference %d (%+d), %s" % [
-			case_name, int(level), waves, reference_waves, delta, "ok" if ok else "OUT"])
+		checks.append({"check": "every seed holds its side of the comparison", "level": int(level), "value": failed, "pass": level_pass})
+		print("bench_runner: case %s level %d: median %d waves cleared, reference %d; %d of %d seeds out" % [
+			case_name, int(level), waves, reference_waves, failed, level_rows.size()])
 
 	# A case may also hold a run to a share of its income. The bible caps all tool spend at 8% of
 	# what the run earned, and every tool's own price inside a 3.5%-7% band (ARCHITECTURE 5.9);
@@ -250,7 +274,7 @@ func _run_case(path_or_id: String) -> int:
 		"case": case_path, "name": case_name, "card": card, "deck": _names(deck), "reference_deck": _names(reference_deck),
 		"levels": levels, "seeds": seeds, "threat_tier": threat, "difficulty": difficulty,
 		"run_id": run_id, "hero": String(hero_id), "hero_level": hero_level, "tools": _names(tool_ids),
-		"checks": checks, "pass": all_pass, "rows": rows, "share": share_row,
+		"checks": checks, "pass": all_pass, "rows": rows, "share": share_row, "within": within,
 	}
 	var path: String = _write(payload, String(_args.get("out", OUT_DIR)))
 	print("bench_runner: case %s: %s" % [case_name, "PASS" if all_pass else "FAIL"])
@@ -320,6 +344,31 @@ func _check_cases() -> int:
 			print("bench_runner: %s: %s, one level (%s)" % [f, case_name, String(case.get("single_level", ""))])
 	print("bench_runner: %d cases, %d problems" % [seen, problems])
 	return 0 if problems == 0 else 1
+
+
+## One seed's case run against the reference run of the same seed. The two are only comparable
+## where they measured the same thing: on a seed where both sides reached the same wave, the number
+## to compare is the castle health they ended on, and on a seed where the waves differ the only
+## honest comparison is won against lost. A median hides both of those, because half the runs on
+## either side of the cliff land on a number no single run reached.
+func _judge_seed(mine: Dictionary, theirs: Dictionary, margin: float, floor_waves: int) -> Dictionary:
+	var my_wave: int = int(mine.get("waves_logged", 0))
+	var ref_wave: int = int(theirs.get("waves_logged", 0))
+	var my_hp: float = float(mine.get("base_hp", 0.0))
+	var ref_hp: float = float(theirs.get("base_hp", 0.0))
+	var same: bool = my_wave == ref_wave
+	var ok: bool = false
+	var on: String = "castle health"
+	if same:
+		ok = my_hp >= ref_hp - margin
+	else:
+		on = "won or lost"
+		ok = my_hp > 0.0 or (ref_hp <= 0.0 and my_wave >= ref_wave - floor_waves)
+	return {
+		"seed": int(mine.get("seed", 0)), "case_wave": my_wave, "case_hp": snappedf(my_hp, 0.1),
+		"reference_wave": ref_wave, "reference_hp": snappedf(ref_hp, 0.1),
+		"judged_on": on, "pass": ok,
+	}
 
 
 ## The median waves a set of runs logged. Even counts take the lower middle rounded towards it,
