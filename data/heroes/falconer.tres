@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="HeroDef" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/hero_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/weapon_def.gd" id="2"]
+[ext_resource type="Script" path="res://sim/data/defs/hero_perk.gd" id="3"]
+
+[sub_resource type="Resource" id="sword"]
+script = ExtResource("2")
+kind = 0
+damage = 1.2
+range = 1.4
+cooldown = 0.4
+
+[sub_resource type="Resource" id="alt"]
+script = ExtResource("2")
+kind = 1
+damage = 1.2
+range = 5.0
+cooldown = 0.5
+
+[sub_resource type="Resource" id="signature"]
+script = ExtResource("3")
+kind = 6
+params = PackedFloat64Array(1.5, 0.2, 1.0)
+
+[sub_resource type="Resource" id="passive"]
+script = ExtResource("3")
+kind = 6
+params = PackedFloat64Array(2.4, 0.2, 1.0)
+
+[sub_resource type="Resource" id="active"]
+script = ExtResource("3")
+kind = 6
+params = PackedFloat64Array(2.4, 0.35, 3.0)
+
+[resource]
+script = ExtResource("1")
+id = &"falconer"
+schema_version = 1
+name_key = "hero.falconer.name"
+desc_key = "hero.falconer.desc"
+icon_path = "res://assets/icons/heroes/hero_falconer.png"
+unlock_tier = 4
+scene_path = "res://scenes/units/heroes/hero_falconer.tscn"
+sword = SubResource("sword")
+alt = SubResource("alt")
+speed = 4.5
+magnet_radius = 2.0
+signature = SubResource("signature")
+passive = SubResource("passive")
+active = SubResource("active")
+active_button = false

@@ -50,6 +50,7 @@ func _run() -> int:
 	_check_tinker()
 	_check_bannerlord()
 	_check_alchemist()
+	_check_falconer()
 	_check_button()
 	if problems.is_empty():
 		print("test_hero: %d checks, %d heroes, 0 problems" % [checks, reg.heroes.size()])
@@ -511,3 +512,86 @@ func _check_alchemist() -> void:
 	if st.shots.size() == 5:
 		_expect(st.shots[4].potion == 1, "the fifth flask did not carry a potion")
 	_expect(not hero.active_button, "the alchemist has an active button")
+
+
+# --- the Falconer (T9.2) -------------------------------------------------------------------
+
+func _check_falconer() -> void:
+	var hero: HeroDef = reg.heroes.get(&"falconer") as HeroDef
+	_expect(hero != null, "the falconer is missing from data/heroes")
+	if hero == null:
+		return
+	_expect(hero.unlock_tier == 4, "the falconer is not behind a threat 4 clear")
+	_near(hero.sword.damage, 1.2, "the falconer's sword damage is not the bible's")
+	_near(hero.sword.range, 1.4, "the falconer's sword range is not the bible's")
+	_near(hero.alt.damage, 1.2, "the falconer's bow damage is not the bible's")
+	_near(hero.alt.range, 5.0, "the falconer's bow range is not the bible's")
+	_near(hero.speed, 4.5, "the falconer's speed is not the bible's")
+	_expect(hero.signature != null and hero.signature.kind == HeroPerk.Kind.FALCON, "the falconer has no falcon")
+	# the falcon exists from the first step, and only for a hero that has one
+	var st1 := _sim(&"falconer", 1)
+	var falcons: int = 0
+	for h in st1.helpers:
+		if h.kind == &"falcon":
+			falcons += 1
+	_expect(falcons == 1, "the falconer's run does not start with exactly one falcon")
+	var r := _sim(&"rogue", 1)
+	for h in r.helpers:
+		_expect(h.kind != &"falcon", "a rogue run has a falcon")
+	# 1.5 dps and a 20% mark, 2.4 dps at level 4, 35% and three targets at level 7
+	_near(HeroPerks.falcon_dps(st1), 1.5, "the falcon's damage is not 1.5 dps")
+	_near(HeroPerks.falcon_mark(st1), 1.2, "the falcon's mark is not +20%")
+	var st4 := _sim(&"falconer", 4)
+	_near(HeroPerks.falcon_dps(st4), 2.4, "the level 4 falcon is not 2.4 dps")
+	var st7 := _sim(&"falconer", 7)
+	_near(HeroPerks.falcon_mark(st7), 1.35, "the level 7 mark is not +35%")
+	_expect(HeroPerks.falcon_mark_targets(st1) == 1, "the falcon marks more than one target at level 1")
+	_expect(HeroPerks.falcon_mark_targets(st7) == 3, "the level 7 falcon does not mark three targets")
+	# it flies at a flyer before anything else, even a farther one
+	_clear(st1)
+	var ground := _enemy(st1, 1.0)
+	ground.fly = 0.0
+	var flyer := _enemy(st1, 4.0)
+	flyer.fly = 1.0
+	flyer.x = st1.player.x - 4.0
+	flyer.y = st1.player.y
+	var falcon: SimState.HelperState = null
+	for h in st1.helpers:
+		if h.kind == &"falcon":
+			falcon = h
+	if falcon == null:
+		return
+	var falcon_x: float = falcon.x
+	Helpers.update_falcon(st1, falcon, DT)
+	_expect(falcon.x < falcon_x, "the falcon did not fly at the flyer")
+	_expect(not ground.dead and flyer.mark == 1.0, "the falcon struck before it arrived")
+	# it strikes what it reaches, marks it, and a marked enemy takes more from the hero
+	_clear(st1)
+	var prey := _enemy(st1, 0.4)
+	falcon.x = prey.x
+	falcon.y = prey.y
+	var hp_before: float = prey.hp
+	Helpers.update_falcon(st1, falcon, 1.0)
+	_expect(prey.hp < hp_before, "the falcon did not damage what it reached")
+	_near(prey.mark, 1.2, "the falcon did not mark what it reached")
+	var plain: float = _sword_hit(_sim(&"falconer", 1), false)
+	var marked: float = _sword_hit(_sim(&"falconer", 1), true)
+	_near(marked, plain * 1.2, "a marked enemy did not take 20% more from the sword", 0.001)
+	# the mark runs out
+	prey.mark_t = 0.1
+	HeroPerks.marks_tick(st1, 1.0)
+	_expect(prey.mark == 1.0, "the mark did not run out")
+	_expect(not hero.active_button, "the falconer has an active button")
+
+
+## One sword hit's damage on one enemy, marked or not.
+func _sword_hit(st: SimState, marked: bool) -> float:
+	_clear(st)
+	var e := _enemy(st, (reg.heroes[&"falconer"] as HeroDef).sword.range - 0.4)
+	e.hp = 1000.0
+	e.max_hp = 1000.0
+	if marked:
+		e.mark = 1.2
+		e.mark_t = 5.0
+	PlayerSim.update_player(st, DT, 0.0, 0.0)
+	return e.max_hp - e.hp

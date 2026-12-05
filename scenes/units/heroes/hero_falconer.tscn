@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/units/character.tscn" id="1_hero"]
+[ext_resource type="PackedScene" path="res://assets/models/quaternius/monsters/bat.glb" id="2_bird"]
+
+[node name="Hero_falconer" instance=ExtResource("1_hero")]
+
+[node name="Falcon" parent="." instance=ExtResource("2_bird")]
+transform = Transform3D(0.9, 0, 0, 0, 0.9, 0, 0, 0, 0.9, 0.32, 0.72, 0.0)

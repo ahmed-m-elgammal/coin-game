@@ -245,6 +245,11 @@ extends Resource
 @export var active_cooldown: float = 20.0
 ## The share of the sword hit a hero's own cleave deals to the enemies around the target.
 @export var hero_cleave_share: float = 0.5
+## The Falconer's familiar: how fast it flies, how close it has to be to strike, and how long a
+## mark it leaves lasts (T9.2). Its damage and its mark come from the hero's signature.
+@export var falcon_speed: float = 6.0
+@export var falcon_reach: float = 0.9
+@export var falcon_mark_seconds: float = 3.0
 ## Level-up gold: 1 to 2, 2 to 3, ... 6 to 7.
 @export var gold_steps: Array[int] = [10, 30, 80, 200, 500, 1000]
 ## Copies to level a card of each rarity; the sums are 92, 53 and 30.

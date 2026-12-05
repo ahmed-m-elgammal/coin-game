@@ -255,6 +255,9 @@ class EnemyState extends RefCounted:
 	var strip_t: float = 0.0
 	## Seconds left frozen: a frozen enemy does not move at all (the Alchemist's potion, T9.2).
 	var freeze_t: float = 0.0
+	## The Falconer's mark: a damage multiplier on this enemy while `mark_t` runs (T9.2).
+	var mark: float = 1.0
+	var mark_t: float = 0.0
 	## Suppressing Fire: the slow a hit left behind, and how long it has left. The amount is
 	## stored on the record so the field is read once, where the hit lands.
 	var slow: float = 0.0
@@ -301,6 +304,8 @@ class EnemyState extends RefCounted:
 		slow = 0.0
 		slow_t = 0.0
 		freeze_t = 0.0
+		mark = 1.0
+		mark_t = 0.0
 		burn_dps = 0.0
 		burn_t = 0.0
 		vuln = 1.0

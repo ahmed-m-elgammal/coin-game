@@ -226,3 +226,73 @@ static func potion_land(st: SimState, potion: int, x: float, y: float) -> void:
 		for e in st.enemies:
 			if SimCollision.dist(e.x, e.y, x, y) < f.y:
 				e.freeze_t = maxf(e.freeze_t, f.x)
+
+
+# --- the Falconer ---------------------------------------------------------------------------
+
+## The falcon's damage per second: the signature states it and the level 4 passive raises it.
+static func falcon_dps(st: SimState) -> float:
+	var sig: HeroPerk = of_kind(st, 1, HeroPerk.Kind.FALCON)
+	if sig == null:
+		return 0.0
+	var dps: float = param(sig, 0)
+	var l4: HeroPerk = of_kind(st, 4, HeroPerk.Kind.FALCON)
+	if l4 != null:
+		dps = maxf(dps, param(l4, 0, dps))
+	return dps
+
+
+## The multiplier the falcon's mark puts on what everything else deals to the marked enemy:
+## 1 + the signature's bonus, raised by the level 7 rule.
+static func falcon_mark(st: SimState) -> float:
+	var sig: HeroPerk = of_kind(st, 1, HeroPerk.Kind.FALCON)
+	if sig == null:
+		return 1.0
+	var bonus: float = param(sig, 1)
+	var l7: HeroPerk = of_kind(st, 7, HeroPerk.Kind.FALCON)
+	if l7 != null:
+		bonus = maxf(bonus, param(l7, 1, bonus))
+	return 1.0 + maxf(0.0, bonus)
+
+
+## How many enemies the falcon's mark can hold at once: one, or the level 7 rule's three.
+static func falcon_mark_targets(st: SimState) -> int:
+	var sig: HeroPerk = of_kind(st, 1, HeroPerk.Kind.FALCON)
+	if sig == null:
+		return 0
+	var n: int = int(round(param(sig, 2, 1.0)))
+	var l7: HeroPerk = of_kind(st, 7, HeroPerk.Kind.FALCON)
+	if l7 != null:
+		n = maxi(n, int(round(param(l7, 2, float(n)))))
+	return maxi(1, n)
+
+
+## The marks run out on the step: a mark is a timer on the enemy, and this is the only place it
+## is lowered.
+static func marks_tick(st: SimState, dt: float) -> void:
+	for e in st.enemies:
+		if e.mark_t <= 0.0:
+			continue
+		e.mark_t = maxf(0.0, e.mark_t - dt)
+		if e.mark_t == 0.0:
+			e.mark = 1.0
+
+
+## Puts a falcon on the run when the hero has one. It is the hero's familiar, so it is created
+## once at the start, beside the hero.
+static func spawn_falcon(st: SimState) -> void:
+	var sig: HeroPerk = of_kind(st, 1, HeroPerk.Kind.FALCON)
+	if sig == null:
+		return
+	for h in st.helpers:
+		if h.kind == &"falcon":
+			return
+	var h := SimState.HelperState.new()
+	h.id = SimState.take_id(st)
+	h.kind = &"falcon"
+	h.x = st.player.x + 0.6
+	h.y = st.player.y
+	h.home_x = st.player.x
+	h.home_y = st.player.y
+	h.level = 1
+	st.helpers.append(h)

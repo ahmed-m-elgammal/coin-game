@@ -286,6 +286,8 @@ static func update_helpers(st: SimState, dt: float) -> void:
 		h.attack_t = maxf(0.0, h.attack_t - dt)
 		if h.kind == &"dog":
 			update_dog(st, h, dt, reserved, dogs_on)
+		elif h.kind == &"falcon":
+			update_falcon(st, h, dt)
 		else:
 			update_peon(st, h, dt, peon_load)
 	collide_helpers(st)
@@ -333,3 +335,59 @@ static func collide_helpers(st: SimState) -> void:
 			a.y = p.y + dy / d * min_d
 		SimCollision.push_out_of_castle(bal, a, bal.castle_half + bal.helper_body_pad)
 		SimCollision.avoid_solids(st.solids, a, _radius(st, a.kind))
+
+
+## The Falconer's falcon (T9.2). It flies straight at its target, ignoring solids because it is
+## in the air, prefers a flyer when there is one, deals its damage per second, and leaves its
+## mark on what it is on. The numbers come from the hero's signature and its two milestones.
+static func update_falcon(st: SimState, h: SimState.HelperState, dt: float) -> void:
+	var dps: float = HeroPerks.falcon_dps(st)
+	var target = null
+	var bd: float = INF
+	var best_flyer = null
+	var bf: float = INF
+	for e in st.enemies:
+		if e.dead or e.submerged:
+			continue
+		var d: float = SimCollision.dist(h.x, h.y, e.x, e.y)
+		if e.fly != 0.0 and d < bf:
+			bf = d
+			best_flyer = e
+		if d < bd:
+			bd = d
+			target = e
+	# a flyer anywhere on the board comes first: that is what the falcon is for
+	if best_flyer != null:
+		target = best_flyer
+		bd = bf
+	if target == null:
+		# no prey: circle home
+		var hx: float = st.player.x
+		var hy: float = st.player.y
+		var dx0: float = hx - h.x
+		var dy0: float = hy - h.y
+		var d0: float = SimCollision.hypot(dx0, dy0)
+		if d0 > 1.5:
+			h.x += dx0 / d0 * st.bal.falcon_speed * dt
+			h.y += dy0 / d0 * st.bal.falcon_speed * dt
+			h.face_x = dx0 / d0
+			h.face_y = dy0 / d0
+		h.moving = d0 > 1.5
+		return
+	var dx: float = target.x - h.x
+	var dy: float = target.y - h.y
+	var d: float = SimCollision.hypot(dx, dy)
+	if d > st.bal.falcon_reach:
+		var step_len: float = minf(d, st.bal.falcon_speed * dt)
+		h.x += dx / d * step_len
+		h.y += dy / d * step_len
+		h.moving = true
+		h.face_x = dx / d
+		h.face_y = dy / d
+	else:
+		h.moving = false
+		h.target_id = target.id
+		if dps > 0.0:
+			Enemies.damage_enemy(st, target, dps * dt, null, "falcon")
+		target.mark = maxf(target.mark, HeroPerks.falcon_mark(st))
+		target.mark_t = maxf(target.mark_t, st.bal.falcon_mark_seconds)

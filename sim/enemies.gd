@@ -82,6 +82,9 @@ static func card_damage(st: SimState, e: SimState.EnemyState, dmg: float, source
 		k *= m.get_field(&"boss_dmg")
 	if e.undead:
 		k *= m.get_field(&"undead_dmg")
+	# the Falconer's falcon marks what it is on, and everything hits a marked enemy harder
+	if e.mark > 1.0:
+		k *= e.mark
 	# Hunter's Mark: a finishing bonus on a target already below the line
 	if e.max_hp > 0.0 and e.hp <= e.max_hp * bal.execute_below:
 		k *= m.get_field(&"execute_dmg")
@@ -197,6 +200,8 @@ static func castle_turret(st: SimState, dt: float) -> void:
 
 
 static func update_enemies(st: SimState, dt: float) -> void:
+	# the Falconer's marks run out on the same step the enemies move
+	HeroPerks.marks_tick(st, dt)
 	var bal: Balance = st.bal
 	var m: CardMods = st.mods
 	castle_turret(st, dt)

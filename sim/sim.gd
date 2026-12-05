@@ -93,6 +93,8 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 	st.hero_level = maxi(1, hero_level)
 	_apply_hero(st, p, st.hero)
 	st.player = p
+	# the hero's familiar, if it has one, exists from the first step
+	HeroPerks.spawn_falcon(st)
 	st.base_hp = st.bal.base_hp
 	st.base_max = st.bal.base_hp
 	st.castle_level = 1
