@@ -63,6 +63,10 @@ var _reveal_t: float = 0.0
 var _reveal_done: bool = true
 ## Bumped by every fit request, so a stale wait cannot resize a newer hand.
 var _fit_gen: int = 0
+## The HUD row the sheet covered, and whether it was showing before, so it comes back.
+var _hud: CanvasItem = null
+var _hud_was_visible: bool = true
+var _hud_hidden: bool = false
 
 
 func _ready() -> void:
@@ -127,6 +131,7 @@ func open(ids: Array) -> void:
 
 
 func close() -> void:
+	_set_hud_shown(true)
 	if not _open:
 		return
 	_open = false
@@ -317,7 +322,8 @@ func _fit_height() -> void:
 		return
 	# the sheet's own height: it already sits inside the safe area, and the canvas may be scaled
 	var room := size.y
-	if room <= 1.0:
+	# a sheet that is mid resize reports a size no card can live in: wait for the real one
+	if room < 240.0:
 		return
 	var box := _panel.get_theme_stylebox("panel") as StyleBoxFlat
 	var need := box.get_minimum_size().y + absf(_panel.offset_bottom)
@@ -336,6 +342,9 @@ func _fit_height() -> void:
 	var base_top: float = room * (1.0 - _base_ratio())
 	var top: float = clampf(room + _panel.offset_bottom - need, TOP_GAP, base_top)
 	_panel.anchor_top = top / room
+	# a sheet that has to reach the top would leave a half covered HUD row showing above it,
+	# which reads as a rendering fault: hide the row for as long as the sheet needs the height
+	_set_hud_shown(not (top < base_top - 0.5))
 ## Wait for the layout to settle before measuring: a tile has no width on the frame it is
 ## added, and a label that wraps at zero width reports a height nothing can fit.
 func _fit_soon() -> void:
@@ -346,6 +355,24 @@ func _fit_soon() -> void:
 	if gen != _fit_gen or not _open:
 		return
 	_fit_height()
+
+
+## Show or hide the HUD row the sheet would otherwise cut in half. Restored on close.
+func _set_hud_shown(shown: bool) -> void:
+	if _hud == null:
+		_hud = get_node_or_null("../Hud") as CanvasItem
+	if _hud == null:
+		return
+	if shown:
+		if _hud_hidden:
+			_hud.visible = _hud_was_visible
+			_hud_hidden = false
+		return
+	if _hud_hidden:
+		return
+	_hud_was_visible = _hud.visible
+	_hud.visible = false
+	_hud_hidden = true
 
 
 ## The share of the screen the sheet takes when the hand is small enough for it.

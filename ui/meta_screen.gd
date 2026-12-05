@@ -21,6 +21,7 @@ var _title_box: VBoxContainer = null
 var _header: HBoxContainer = null
 var _notice: Label = null
 var _list: VBoxContainer = null
+var _scroll_wrap: Control = null
 var _footer: VBoxContainer = null
 var _panel: PanelContainer = null
 var _scrim: ColorRect = null
@@ -139,7 +140,33 @@ func _build() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_child(scroll)
+	# the list lives in a plain Control so its bottom edge can carry a fade: a row clipped by
+	# the scroll otherwise ends in a button cut through the middle, right above the footer
+	_scroll_wrap = Control.new()
+	_scroll_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_scroll_wrap)
+	_scroll_wrap.add_child(scroll)
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var fade := Gradient.new()
+	fade.set_color(0, Color(UiKit.INK.r, UiKit.INK.g, UiKit.INK.b, 0.0))
+	fade.set_color(1, Color(UiKit.INK.r, UiKit.INK.g, UiKit.INK.b, 1.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = fade
+	tex.fill_from = Vector2(0.0, 0.0)
+	tex.fill_to = Vector2(0.0, 1.0)
+	var edge := TextureRect.new()
+	edge.name = "ListFade"
+	edge.texture = tex
+	edge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edge.anchor_left = 0.0
+	edge.anchor_top = 1.0
+	edge.anchor_right = 1.0
+	edge.anchor_bottom = 1.0
+	edge.offset_top = -22.0
+	_scroll_wrap.add_child(edge)
 	_list = UiKit.vbox(ROW_GAP)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_list)
