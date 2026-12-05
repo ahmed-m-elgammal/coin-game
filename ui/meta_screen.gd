@@ -349,15 +349,15 @@ func _fill_bestiary(profile: Profile, reg: DataRegistry) -> void:
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text.add_child(UiKit.label(Loc.key(def.name_key), UiKit.SIZE_BODY, UiKit.PAPER if open else UiKit.DIM))
 		UiKit.used_keys.append_array(["meta.bestiary.wave", "meta.bestiary.hp", "meta.bestiary.armour", "meta.bestiary.flies"])
-		# a locked kind is known by name and by when it arrives; what it does is the discovery
-		var parts: Array[String] = [Loc.key("meta.bestiary.wave", {"n": def.from_wave})]
+		# a locked kind is its icon, its name and the lock line: the threat is the gate, and
+		# from_wave only counts once that threat is reached, so a wave number would mislead
 		if open:
-			parts.append(Loc.key("meta.bestiary.hp", {"n": Loc.num(snappedf(def.hp_mult, 0.1))}))
+			var parts: Array[String] = [Loc.key("meta.bestiary.wave", {"n": def.from_wave}), Loc.key("meta.bestiary.hp", {"n": Loc.num(snappedf(def.hp_mult, 0.1))})]
 			if def.armour > 0:
 				parts.append(Loc.key("meta.bestiary.armour", {"n": def.armour}))
 			if def.flying:
 				parts.append(Loc.key("meta.bestiary.flies"))
-		text.add_child(UiKit.label("  ·  ".join(parts), UiKit.SIZE_SMALL, UiKit.GOLD if open else UiKit.DIM))
+			text.add_child(UiKit.label("  ·  ".join(parts), UiKit.SIZE_SMALL, UiKit.GOLD))
 		var does := _enemy_does(def) if open else ""
 		if does != "":
 			text.add_child(UiKit.label(does, UiKit.SIZE_SMALL, UiKit.PAPER))
