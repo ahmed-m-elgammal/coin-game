@@ -24,11 +24,11 @@ const REVEAL_SECONDS := 0.22
 const REVEAL_STAGGER := 0.09
 ## How much of the screen the sheet takes. The rest is the fight, still running behind it.
 const HEIGHT_RATIO_PORTRAIT := 0.70
-const HEIGHT_RATIO_LANDSCAPE := 0.72
+const HEIGHT_RATIO_LANDSCAPE := 0.65
 ## Card tile minimum height: roomy upright, tight on a short landscape screen so name,
 ## two lines of text and the stack count all fit above the bottom edge.
 const CARD_HEIGHT_PORTRAIT := 120.0
-const CARD_HEIGHT_LANDSCAPE := 170.0
+const CARD_HEIGHT_LANDSCAPE := 140.0
 
 ## The ids on show, in the order the sheet lists them. Left card first, which is the one an
 ## ignored sheet takes.
