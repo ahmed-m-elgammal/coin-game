@@ -18,10 +18,21 @@ const SCALE := {
 	&"knight": 0.41,      # 2.4666 at 1.0, the widest shoulders of the four
 	&"mage": 0.40,        # 3.0028 at 1.0, but the body is 2.4 of it: the hat rides over the rest
 	&"hooded": 0.45,      # 2.2513 at 1.0, the rogue's hooded release
+	&"ranger": 0.46,      # 2.2750 at 1.0 -> 1.05, the bow hero, Adventurers 2.0 (the same Rig_Medium bones)
 	&"skeleton": 0.44,
 	&"minion": 0.4,
 	&"boss": 0.8,
 	&"bat": 0.0016,   # the bat came from FBX in centimetres: 0.16 cm, not a typo
+	# the Quaternius monsters, measured the same way: file height in the comment, the world
+	# height it gives in the game, next to the skeleton's 0.44 (a skeleton is about 1.0 tall)
+	&"burrower": 0.34,      # 2.985 at 1.0 -> 1.00
+	&"golem": 0.31,         # 2.828 -> 0.88 at this scale, and the widest body in the cast
+	&"harpy": 0.38,         # 2.745 -> 1.04
+	&"hexer": 0.42,         # 2.601 -> 1.09
+	&"leech": 0.38,         # 1.987 -> 0.76
+	&"necromancer": 0.44,   # 3.101 -> 1.36, the tallest of the eight
+	&"sapper": 0.33,        # 3.021 -> 1.00
+	&"shieldbearer": 0.36,  # 3.209 -> 1.16
 	&"wolf": 0.19,
 	&"peon": 1.25,
 	&"towers": 0.95,
@@ -43,6 +54,11 @@ const CLIPS := {
 @export var animation_player: AnimationPlayer
 ## Animation library GLBs (the KayKit rigs ship them separately from the meshes).
 @export var clip_sources: Array[PackedScene] = []
+## Play-as name -> the clip's own name inside the model, for a model that carries its own
+## animations instead of a KayKit clip library: the Quaternius monsters call the same two
+## cycles `Run`/`Idle` and `Fast_Flying`/`Flying_Idle`. Empty means the model's clips are
+## already named `run` and `idle`, which is what a copied library gives.
+@export var clip_map: Dictionary = {}
 ## How fast the unit turns to face a new direction, in radians-ish per second at 60 fps.
 @export var turn_rate := 14.0
 
@@ -84,8 +100,18 @@ func set_moving(moving: bool) -> void:
 
 
 func _play(clip: StringName) -> void:
-	if animation_player != null and animation_player.has_animation(clip):
-		animation_player.play(clip)
+	if animation_player == null:
+		return
+	var in_model: StringName = clip_map.get(clip, clip)
+	if not animation_player.has_animation(in_model):
+		return
+	# a model that carries its own clips imports them unlooped: the run and idle cycles are
+	# loops in the game whatever the file says
+	if clip == &"run" or clip == &"idle":
+		var anim := animation_player.get_animation(in_model)
+		if anim != null and anim.loop_mode == Animation.LOOP_NONE:
+			anim.loop_mode = Animation.LOOP_LINEAR
+	animation_player.play(in_model)
 
 
 ## The one AnimationLibrary per clip source set, shared by every instance of that unit kind.

@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://render/units.gd" id="1_units"]
+[ext_resource type="PackedScene" path="res://assets/models/quaternius/monsters/Ninja.gltf" id="2_model"]
+
+[node name="enemy_sapper" type="Node3D" node_paths=PackedStringArray("model", "animation_player")]
+script = ExtResource("1_units")
+unit_id = &"sapper"
+start_clip = &"run"
+model = NodePath("Model")
+animation_player = NodePath("Model/AnimationPlayer")
+clip_map = {
+&"idle": &"Idle",
+&"run": &"Run"
+}
+
+[node name="Model" type="Node3D" parent="." instance=ExtResource("2_model")]

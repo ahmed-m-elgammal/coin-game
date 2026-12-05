@@ -164,12 +164,23 @@ between two and twenty-five of each.
 | KayKit Skeletons 1.1 | 1.1 | `assets/models/kaykit/skeletons/` (warrior, minion, mage and their blade, axe, staff, shield) | CC0 1.0 | `assets/models/LICENSE-kaykit-skeletons-1.1.txt`, verbatim from the pack | kaylousberg.itch.io/kaykit-skeletons, "Creative Commons Zero v1.0 Universal" |
 | Quaternius Ultimate Animated Animals | 1.0 | `assets/models/quaternius/animals/wolf.glb` | CC0 1.0 on the copy committed here | `assets/models/LICENSE-quaternius.txt`, verbatim from the pack | quaternius.com/packs/ultimateanimatedanimals.html |
 | Quaternius Animated Monster Pack | 2018 | `assets/models/quaternius/monsters/bat.glb` | CC0 1.0 on the copy committed here | same file | quaternius.com/packs/animatedmonster.html |
+| Quaternius Ultimate Monsters | October 2022 | `assets/models/quaternius/monsters/` (8 models: Orc, Yeti, Ghost_Skull, Hywirl, Monkroose, Ninja, Wizard, Squidle, each a `.gltf` with its buffer and atlas embedded, plus the `*_Atlas_Monsters.png` the importer needs beside it) | CC0 1.0 on the copy committed here, and the pack page says "free to use in personal and commercial projects" | `assets/models/LICENSE-quaternius-monsters.txt`, verbatim from the pack download | quaternius.com/packs/ultimatemonsters.html, listed through poly.pizza/bundle/Ultimate-Monsters-Bundle-5oyGWAmOB6; the download is a Google Drive folder linked from the pack page |
+| KayKit Adventurers 2.0 (Ranger body) | 2.0 | `assets/models/heroes/hero_ranger.glb` (Ranger, animations already absent from the file, driven by the shared `Rig_Medium` library) | CC0 1.0 | `assets/models/LICENSE-kaykit-adventurers-2.0.txt`, already committed | kaylousberg.itch.io/kaykit-adventurers; the file was fetched from the pack's own `Characters/gltf/Ranger.glb` as mirrored at github.com/GeorgeQLe/assets-kaykit-3d-characters, whose `LICENSES/KayKit-CC0-License.txt` is the same CC0 grant |
 
 Two things to know about the Quaternius rows. The packs' own licence file, which ships inside
 the download and is committed here verbatim, says CC0 1.0. So do the two release pages, checked
 on 2026-12-05: quaternius.com/packs/ultimateanimatedanimals.html and
 quaternius.itch.io/lowpoly-animated-monsters both still mark the pack CC0. So these two files are
 CC0 by the publisher's current words, not only by a non-retroactivity clause.
+
+The Ultimate Monsters pack's own `License.txt` is committed verbatim as
+`assets/models/LICENSE-quaternius-monsters.txt` and says CC0 1.0, but its header line names
+"Ultimate Platformer Pack": Quaternius shipped the same text file with another pack's name in
+it. The body is the standard Quaternius CC0 1.0 grant, the pack page still offers the models
+free for personal and commercial use (checked 2026-12-05), and the pack is from October 2022,
+which is before the QAL v1.0 update, so the same non-retroactivity reading recorded for the
+wolf and the bat applies here too. It is the weakest provenance record in this section and is
+written down rather than smoothed over.
 
 quaternius.com also publishes a general Quaternius Asset License v1.0 (updated 2026-08-28) that
 forbids redistributing the assets as assets. It applies to assets released under it, and its
@@ -487,7 +498,7 @@ model record.
 |---|---|---|---|---|---|---|
 | 1 | `rogue` | `assets/models/heroes/hero_rogue.glb` **committed (E1)** | `assets/icons/heroes/hero_rogue.png` | `assets/icons/heroes/hero_rogue_portrait.png` | KayKit Adventurers, Rogue | CC0 |
 | 2 | `tinker` | `assets/models/heroes/hero_rogue.glb`, the rogue's own body (T9.2/T9.3) | `assets/icons/heroes/hero_tinker.png` | `assets/icons/heroes/hero_tinker_portrait.png` | KayKit Adventurers, Rogue body, kitbashed pack | CC0 |
-| 3 | `ranger` | not built: there is no `hero_ranger.glb`. The Ranger body ships in Adventurers 2.0 and the published repository is the 1.0 release | `assets/icons/heroes/hero_ranger.png` | `assets/icons/heroes/hero_ranger_portrait.png` | KayKit Adventurers, Ranger | CC0 |
+| 3 | `ranger` | `assets/models/heroes/hero_ranger.glb` **committed** (Adventurers 2.0, Ranger), scene `scenes/units/heroes/hero_ranger.tscn`, driven by the shared `Rig_Medium` library: the 2.0 rig has the same 23 bones by name. No `data/heroes/ranger.tres` exists yet, so the body is ready but the hero is not in the roster | `assets/icons/heroes/hero_ranger.png` | `assets/icons/heroes/hero_ranger_portrait.png` | KayKit Adventurers 2.0, Ranger | CC0 |
 | 4 | `falconer` | `assets/models/heroes/hero_falconer.glb` **committed (T9.3)** | `assets/icons/heroes/hero_falconer.png` | `assets/icons/heroes/hero_falconer_portrait.png` | KayKit Adventurers 1.0, Rogue_Hooded, the nearest body to a Ranger in the published pack + Quaternius bat as the falcon | CC0 |
 | 5 | `warden` | `assets/models/heroes/hero_warden.glb` **committed (T9.3)** | `assets/icons/heroes/hero_warden.png` | `assets/icons/heroes/hero_warden_portrait.png` | KayKit Adventurers 1.0, Barbarian | CC0 |
 | 6 | `alchemist` | `assets/models/heroes/hero_alchemist.glb` **committed (T9.3)** | `assets/icons/heroes/hero_alchemist.png` | `assets/icons/heroes/hero_alchemist_portrait.png` | KayKit Adventurers 1.0, Mage + Kenney cannonball as the flask | CC0 |
@@ -522,20 +533,20 @@ Flying kinds also need a `fly` idle. A kind whose mechanic changes its silhouett
 submerged, Sapper with a pick) needs that variant in the same file as a second animation or a
 second mesh node, not a second file. The 12 icons are CC0 pack glyphs (3.5).
 
-| # | Enemy id | Tier | From wave | Model | Icon | Source | Licence |
+| # | Enemy id | Tier | From wave | Model (scene over file) | Icon | Source | Licence |
 |---|---|---|---|---|---|---|---|
-| 1 | `warrior` | 0 | 1 | `assets/models/enemies/enemy_warrior.glb` | `assets/icons/enemies/enemy_warrior.png` | KayKit Skeletons, Warrior | CC0 |
-| 2 | `minion` | 0 | 3 | `assets/models/enemies/enemy_minion.glb` | `assets/icons/enemies/enemy_minion.png` | KayKit Skeletons, Minion | CC0 |
-| 3 | `bat` | 0 | 6 | `assets/models/enemies/enemy_bat.glb` | `assets/icons/enemies/enemy_bat.png` | KayKit Monsters, Bat | CC0 |
-| 4 | `mage` | 0 | 8 | `assets/models/enemies/enemy_mage.glb` | `assets/icons/enemies/enemy_mage.png` | KayKit Skeletons, Mage | CC0 |
-| 5 | `shieldbearer` | 1 | 7 | `assets/models/enemies/enemy_shieldbearer.glb` | `assets/icons/enemies/enemy_shieldbearer.png` | KayKit Skeletons, Warrior + shield | CC0 |
-| 6 | `golem` | 2 | 7 | `assets/models/enemies/enemy_golem.glb` | `assets/icons/enemies/enemy_golem.png` | KayKit Monsters, Golem | CC0 |
-| 7 | `necromancer` | 3 | 7 | `assets/models/enemies/enemy_necromancer.glb` | `assets/icons/enemies/enemy_necromancer.png` | KayKit Skeletons, Mage, dark material | CC0 |
-| 8 | `harpy` | 4 | 7 | `assets/models/enemies/enemy_harpy.glb` | `assets/icons/enemies/enemy_harpy.png` | KayKit Monsters, Harpy | CC0 |
-| 9 | `burrower` | 5 | 7 | `assets/models/enemies/enemy_burrower.glb` | `assets/icons/enemies/enemy_burrower.png` | KayKit Monsters, Worm | CC0 |
-| 10 | `sapper` | 6 | 7 | `assets/models/enemies/enemy_sapper.glb` | `assets/icons/enemies/enemy_sapper.png` | KayKit Skeletons, Minion + pick | CC0 |
-| 11 | `hexer` | 7 | 7 | `assets/models/enemies/enemy_hexer.glb` | `assets/icons/enemies/enemy_hexer.png` | KayKit Skeletons, Mage, hooded | CC0 |
-| 12 | `leech` | 8 | 7 | `assets/models/enemies/enemy_leech.glb` | `assets/icons/enemies/enemy_leech.png` | KayKit Monsters, Leech | CC0 |
+| 1 | `warrior` | 0 | 1 | `scenes/units/enemies/enemy_warrior.tscn` over `assets/models/kaykit/skeletons/Skeleton_Warrior.glb` | `assets/icons/enemies/enemy_warrior.png` | KayKit Skeletons, Warrior | CC0 1.0 |
+| 2 | `minion` | 0 | 3 | `scenes/units/enemies/enemy_minion.tscn` over `assets/models/kaykit/skeletons/Skeleton_Minion.glb` | `assets/icons/enemies/enemy_minion.png` | KayKit Skeletons, Minion | CC0 1.0 |
+| 3 | `bat` | 0 | 6 | `scenes/units/enemies/enemy_bat.tscn` over `assets/models/quaternius/monsters/bat.glb` | `assets/icons/enemies/enemy_bat.png` | Quaternius Animated Monster Pack, Bat | CC0 1.0 |
+| 4 | `mage` | 0 | 8 | `scenes/units/enemies/enemy_mage.tscn` over `assets/models/kaykit/skeletons/Skeleton_Mage.glb` | `assets/icons/enemies/enemy_mage.png` | KayKit Skeletons, Mage | CC0 1.0 |
+| 5 | `shieldbearer` | 1 | 7 | `scenes/units/enemies/enemy_shieldbearer.tscn` over `assets/models/quaternius/monsters/Orc.gltf` | `assets/icons/enemies/enemy_shieldbearer.png` | Quaternius Ultimate Monsters, Orc | CC0 1.0 |
+| 6 | `golem` | 2 | 7 | `scenes/units/enemies/enemy_golem.tscn` over `assets/models/quaternius/monsters/Yeti.gltf` | `assets/icons/enemies/enemy_golem.png` | Quaternius Ultimate Monsters, Yeti | CC0 1.0 |
+| 7 | `necromancer` | 3 | 7 | `scenes/units/enemies/enemy_necromancer.tscn` over `assets/models/quaternius/monsters/Ghost_Skull.gltf` | `assets/icons/enemies/enemy_necromancer.png` | Quaternius Ultimate Monsters, Ghost Skull | CC0 1.0 |
+| 8 | `harpy` | 4 | 7 | `scenes/units/enemies/enemy_harpy.tscn` over `assets/models/quaternius/monsters/Hywirl.gltf` | `assets/icons/enemies/enemy_harpy.png` | Quaternius Ultimate Monsters, Hywirl | CC0 1.0 |
+| 9 | `burrower` | 5 | 7 | `scenes/units/enemies/enemy_burrower.tscn` over `assets/models/quaternius/monsters/Monkroose.gltf` | `assets/icons/enemies/enemy_burrower.png` | Quaternius Ultimate Monsters, Monkroose | CC0 1.0 |
+| 10 | `sapper` | 6 | 7 | `scenes/units/enemies/enemy_sapper.tscn` over `assets/models/quaternius/monsters/Ninja.gltf` | `assets/icons/enemies/enemy_sapper.png` | Quaternius Ultimate Monsters, Ninja | CC0 1.0 |
+| 11 | `hexer` | 7 | 7 | `scenes/units/enemies/enemy_hexer.tscn` over `assets/models/quaternius/monsters/Wizard.gltf` | `assets/icons/enemies/enemy_hexer.png` | Quaternius Ultimate Monsters, Wizard | CC0 1.0 |
+| 12 | `leech` | 8 | 7 | `scenes/units/enemies/enemy_leech.tscn` over `assets/models/quaternius/monsters/Squidle.gltf` | `assets/icons/enemies/enemy_leech.png` | Quaternius Ultimate Monsters, Squidle | CC0 1.0 |
 
 ## 7. Bosses (11 models)
 
