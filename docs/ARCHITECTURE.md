@@ -156,8 +156,11 @@ reads it and translators can work in a spreadsheet.
 ## 5. Data schemas
 
 Types are GDScript types on the `@export` field. `int`, `float`, `bool`, `String`,
-`StringName`, `Vector2`, `Array[X]`, or an enum declared on the class. Every resource has
-`id: StringName` and the loader requires `id == file basename` in `snake_case` form.
+`StringName`, `Vector2`, `Array[X]`, or an enum declared on the class. Every content
+resource has `id: StringName` in `camelCase`, matching the content bible, and lives in a file
+named after it in `snake_case`: `id.to_snake_case()` equals the file basename, so
+`sharpArrows` is `data/cards/sharp_arrows.tres`. The loader enforces the pair, not one half of
+it (V1).
 
 ### 5.1 `Balance` (`data/balance.tres`)
 
@@ -231,7 +234,7 @@ One file, grouped by category. Nothing in here is read by the renderer.
 
 | Field | Type | Notes |
 |---|---|---|
-| `id` | StringName | camelCase, matches the bible |
+| `id` | StringName | camelCase, matches the bible; the file is its snake_case form (`sharp_arrows.tres`) |
 | `family` | enum `Family` | archery, siege, hero, castle, economy, helpers, counters, risk |
 | `rarity` | enum `Rarity` | common, rare, epic |
 | `max_stacks` | int | 1 to 3 |
@@ -473,7 +476,7 @@ can override them without a code change.
 
 | Rule | Check |
 |---|---|
-| V1 | `id` is unique within its category and equals the file basename in snake_case |
+| V1 | `id` is unique within its category, is `camelCase`, and `id.to_snake_case()` equals the file basename: `sharpArrows` in `data/cards/sharp_arrows.tres` |
 | V2 | required fields are non-null (strings non-empty, arrays non-empty where the schema says so) |
 | V3 | numeric fields are in range: costs > 0, cooldown > 0, `range > min_range`, shares in (0, 1], multipliers > 0 |
 | V4 | `l7 == l1 * (1 + level_step * (level_max - 1))` when `level_scaling == standard` |
