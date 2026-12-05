@@ -342,6 +342,10 @@ func _write_data(root: String, bad: bool) -> bool:
 			var name := String(f)
 			if not (name.ends_with(".tres") or name.ends_with(".csv")):
 				continue
+			# The tier files and bosses are written below, one per kind, so only tier 0 is copied:
+			# whatever tiers the shipped data has or gains cannot collide with these (V10, V18).
+			if (String(d) == "threats" or String(d) == "bosses") and not _is_tier_zero("res://data/%s/%s" % [d, name]):
+				continue
 			if DirAccess.copy_absolute("res://data/%s/%s" % [d, name], "%s/%s/%s" % [root, d, name]) != OK:
 				_expect(false, "could not copy data/%s/%s" % [d, name])
 				return false
@@ -381,8 +385,8 @@ func _append_strings(root: String) -> bool:
 	var text := csv.get_as_text()
 	csv.close()
 	for i in range(1, 11):
-		text += "threat.tier_%02d.name,Tier %d,Tier %d\n" % [i, i, i]
-		text += "boss.%s.name,Boss %d,Jefe %d\n" % [String(BOSS_IDS[i - 1]).to_snake_case(), i, i]
+		text += "threat.t11_tier_%02d.name,Tier %d,Tier %d\n" % [i, i, i]
+		text += "boss.t11_%s.name,Boss %d,Jefe %d\n" % [String(BOSS_IDS[i - 1]).to_snake_case(), i, i]
 	var out := FileAccess.open("%s/i18n/strings.csv" % root, FileAccess.WRITE)
 	if out == null:
 		_expect(false, "the copied strings.csv could not be written")
@@ -390,6 +394,14 @@ func _append_strings(root: String) -> bool:
 	out.store_string(text)
 	out.close()
 	return true
+
+
+## True for the tier 0 threat and the tier 0 boss, the only two the temp data set keeps.
+func _is_tier_zero(path: String) -> bool:
+	var res: Resource = load(path)
+	if res == null:
+		return false
+	return int(res.get("tier")) == 0
 
 
 ## A root from an earlier run of this test would leave a second boss on a tier (V10), so the
@@ -417,7 +429,7 @@ func _write_tier(root: String, tier: int, row: Array) -> bool:
 	mod.at_waves = waves
 	var threat := ThreatDef.new()
 	threat.id = StringName("tier_%02d" % tier)
-	threat.name_key = "threat.tier_%02d.name" % tier
+	threat.name_key = "threat.t11_tier_%02d.name" % tier
 	threat.tier = tier
 	threat.m_t = 1.0
 	var mods: Array[Modifier] = [mod]
@@ -428,7 +440,7 @@ func _write_tier(root: String, tier: int, row: Array) -> bool:
 		return false
 	var boss := BossDef.new()
 	boss.id = StringName(BOSS_IDS[tier - 1])
-	boss.name_key = "boss.%s.name" % String(boss.id).to_snake_case()
+	boss.name_key = "boss.t11_%s.name" % String(boss.id).to_snake_case()
 	boss.scene_path = BOSS_SCENE
 	boss.tier = tier
 	boss.hp_mult = 1.0
