@@ -160,6 +160,7 @@ between two and twenty-five of each.
 | Kenney Mini Characters | 2.0 | `assets/models/kenney/mini_characters/character-male-b.glb` + colormap | CC0 1.0 | same | kenney.nl/assets/mini-characters |
 | Kenney Impact Sounds | 1.0 | `assets/audio/kenney-impact/` (45 samples) | CC0 1.0 | `assets/audio/kenney-impact/LICENSE-cc0-1.0.txt` | kenney.nl/assets/impact-sounds |
 | KayKit Adventurers 2.0 | 2.0 | `assets/models/kaykit/adventurers/` (dagger, crossbow). The rogue and the Rig_Medium clip libraries were already committed at E1 and are the same files | CC0 1.0 | `assets/models/LICENSE-kaykit-adventurers-2.0.txt`, verbatim from the pack | kaylousberg.itch.io/kaykit-adventurers, "Creative Commons Zero v1.0 Universal" |
+| KayKit Adventurers 1.0 | 1.0 | `assets/models/heroes/hero_warden.glb`, `hero_bannerlord.glb`, `hero_alchemist.glb`, `hero_falconer.glb` (Barbarian, Knight, Mage, Rogue_Hooded, with the pack's own animations stripped: the shared Rig_Medium library drives them) | CC0 1.0 | `assets/models/LICENSE-kaykit-adventurers-1.0.txt`, verbatim from the pack | github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0, `LICENSE.txt` says "Creative Commons Zero, CC0" |
 | KayKit Skeletons 1.1 | 1.1 | `assets/models/kaykit/skeletons/` (warrior, minion, mage and their blade, axe, staff, shield) | CC0 1.0 | `assets/models/LICENSE-kaykit-skeletons-1.1.txt`, verbatim from the pack | kaylousberg.itch.io/kaykit-skeletons, "Creative Commons Zero v1.0 Universal" |
 | Quaternius Ultimate Animated Animals | 1.0 | `assets/models/quaternius/animals/wolf.glb` | CC0 1.0 on the copy committed here | `assets/models/LICENSE-quaternius.txt`, verbatim from the pack | quaternius.com/packs/ultimateanimatedanimals.html |
 | Quaternius Animated Monster Pack | 2018 | `assets/models/quaternius/monsters/bat.glb` | CC0 1.0 on the copy committed here | same file | quaternius.com/packs/animatedmonster.html |
@@ -280,17 +281,29 @@ file; Godot's forward is -Z, so the facing helper in `render/units.gd` handles i
 | # | Hero id | Model | Icon | Portrait | Source | Licence |
 |---|---|---|---|---|---|---|
 | 1 | `rogue` | `assets/models/heroes/hero_rogue.glb` **committed (E1)** | `assets/icons/heroes/hero_rogue.png` | `assets/icons/heroes/hero_rogue_portrait.png` | KayKit Adventurers, Rogue | CC0 |
-| 2 | `tinker` | `assets/models/heroes/hero_tinker.glb` | `assets/icons/heroes/hero_tinker.png` | `assets/icons/heroes/hero_tinker_portrait.png` | KayKit Adventurers, Rogue body, kitbashed pack | CC0 |
-| 3 | `ranger` | `assets/models/heroes/hero_ranger.glb` | `assets/icons/heroes/hero_ranger.png` | `assets/icons/heroes/hero_ranger_portrait.png` | KayKit Adventurers, Ranger | CC0 |
-| 4 | `falconer` | `assets/models/heroes/hero_falconer.glb` | `assets/icons/heroes/hero_falconer.png` | `assets/icons/heroes/hero_falconer_portrait.png` | KayKit Adventurers + KayKit animals, falcon | CC0 |
-| 5 | `warden` | `assets/models/heroes/hero_warden.glb` | `assets/icons/heroes/hero_warden.png` | `assets/icons/heroes/hero_warden_portrait.png` | KayKit Adventurers, Barbarian | CC0 |
-| 6 | `alchemist` | `assets/models/heroes/hero_alchemist.glb` | `assets/icons/heroes/hero_alchemist.png` | `assets/icons/heroes/hero_alchemist_portrait.png` | KayKit Adventurers, Mage, reskinned | CC0 |
-| 7 | `necromancer` | `assets/models/heroes/hero_necromancer.glb` | `assets/icons/heroes/hero_necromancer.png` | `assets/icons/heroes/hero_necromancer_portrait.png` | KayKit Skeletons, Mage variant | CC0 |
-| 8 | `bannerlord` | `assets/models/heroes/hero_bannerlord.glb` | `assets/icons/heroes/hero_bannerlord.png` | `assets/icons/heroes/hero_bannerlord_portrait.png` | KayKit Adventurers, Knight + banner prop | CC0 |
+| 2 | `tinker` | `assets/models/heroes/hero_rogue.glb`, the rogue's own body (T9.2/T9.3) | `assets/icons/heroes/hero_tinker.png` | `assets/icons/heroes/hero_tinker_portrait.png` | KayKit Adventurers, Rogue body, kitbashed pack | CC0 |
+| 3 | `ranger` | not built: there is no `hero_ranger.glb`. The Ranger body ships in Adventurers 2.0 and the published repository is the 1.0 release | `assets/icons/heroes/hero_ranger.png` | `assets/icons/heroes/hero_ranger_portrait.png` | KayKit Adventurers, Ranger | CC0 |
+| 4 | `falconer` | `assets/models/heroes/hero_falconer.glb` **committed (T9.3)** | `assets/icons/heroes/hero_falconer.png` | `assets/icons/heroes/hero_falconer_portrait.png` | KayKit Adventurers 1.0, Rogue_Hooded, the nearest body to a Ranger in the published pack + Quaternius bat as the falcon | CC0 |
+| 5 | `warden` | `assets/models/heroes/hero_warden.glb` **committed (T9.3)** | `assets/icons/heroes/hero_warden.png` | `assets/icons/heroes/hero_warden_portrait.png` | KayKit Adventurers 1.0, Barbarian | CC0 |
+| 6 | `alchemist` | `assets/models/heroes/hero_alchemist.glb` **committed (T9.3)** | `assets/icons/heroes/hero_alchemist.png` | `assets/icons/heroes/hero_alchemist_portrait.png` | KayKit Adventurers 1.0, Mage + Kenney cannonball as the flask | CC0 |
+| 7 | `necromancer` | `assets/models/kaykit/skeletons/Skeleton_Mage.glb` **committed (E1)** | `assets/icons/heroes/hero_necromancer.png` | `assets/icons/heroes/hero_necromancer_portrait.png` | KayKit Skeletons, Mage variant | CC0 |
+| 8 | `bannerlord` | `assets/models/heroes/hero_bannerlord.glb` **committed (T9.3)** | `assets/icons/heroes/hero_bannerlord.png` | `assets/icons/heroes/hero_bannerlord_portrait.png` | KayKit Adventurers 1.0, Knight + Kenney banner as the prop | CC0 |
 
 Animation libraries are not content: they are the KayKit `Rig_Medium` clips, shared by every
 character built on that skeleton, and they ship as their own GLB because the rig is authored
 that way (port plan 2.5). One file per library, committed once, imported with animations on.
+
+Three things about the four bodies committed at T9.3. The pack is the 1.0 release of the same
+Adventurers pack the rogue came from; 2.0 is the one that ships the Ranger, and it is published
+only on itch, so the falconer wears `Rogue_Hooded` instead and the ranger row above stays empty
+rather than borrowing a body that does not exist. Each body shipped with all 76 of the pack's
+clips embedded, 3.6 MB apiece, so the animations were stripped out of the file (mesh, skin,
+materials and the embedded texture kept) and the body is driven by the shared `Rig_Medium`
+library instead, which is 310 to 380 KB per hero. That library is authored against the
+`Rig_Medium` armature and the 1.0 bodies call theirs `Rig`, so `render/units.gd` re-points every
+track at the body's own skeleton and binds it by bone name; the two rigs share all 23 bones.
+The Skeletons pack ships no animation files at all (no `Animations` folder, and each character
+GLB carries zero clips), which is why the necromancer's body is driven the same way.
 
 | # | File | Clips used | Source | Licence |
 |---|---|---|---|---|
