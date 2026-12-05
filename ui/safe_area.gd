@@ -44,13 +44,20 @@ func apply_safe_rect(safe: Rect2i, screen: Vector2i) -> void:
 	var viewport: Vector2 = get_viewport_rect().size
 	var sx: float = viewport.x / maxf(1.0, float(screen.x))
 	var sy: float = viewport.y / maxf(1.0, float(screen.y))
-	var floor_px: float = MOBILE_MIN if OS.has_feature("mobile") else MIN_MARGIN
+	# a phone's notch and gesture bar sit on the long edges' ends: the sides in landscape, the
+	# top and bottom in portrait. The floor is the deep one on that axis and the small one on
+	# the other, so a landscape phone does not lose 48 px of a 375 px height to a notch that is
+	# not there.
+	var landscape: bool = viewport.x >= viewport.y
+	var deep: float = MOBILE_MIN if OS.has_feature("mobile") else MIN_MARGIN
+	var floor_x: float = deep if landscape else MIN_MARGIN
+	var floor_y: float = MIN_MARGIN if landscape else deep
 	var right_px: int = screen.x - (safe.position.x + safe.size.x)
 	var bottom_px: int = screen.y - (safe.position.y + safe.size.y)
-	add_theme_constant_override("margin_left", int(maxf(float(safe.position.x) * sx, floor_px)))
-	add_theme_constant_override("margin_top", int(maxf(float(safe.position.y) * sy, floor_px)))
-	add_theme_constant_override("margin_right", int(maxf(float(right_px) * sx, floor_px)))
-	add_theme_constant_override("margin_bottom", int(maxf(float(bottom_px) * sy, floor_px)))
+	add_theme_constant_override("margin_left", int(maxf(float(safe.position.x) * sx, floor_x)))
+	add_theme_constant_override("margin_top", int(maxf(float(safe.position.y) * sy, floor_y)))
+	add_theme_constant_override("margin_right", int(maxf(float(right_px) * sx, floor_x)))
+	add_theme_constant_override("margin_bottom", int(maxf(float(bottom_px) * sy, floor_y)))
 
 
 ## Use a fixed safe rectangle from now on. Test and screenshot tools only.

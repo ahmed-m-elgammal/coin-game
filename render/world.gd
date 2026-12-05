@@ -74,6 +74,11 @@ var _game = null
 
 
 func _ready() -> void:
+	# the one scaling policy: the design size follows the window's orientation
+	if get_node_or_null("ViewportPolicy") == null:
+		var policy := ViewportPolicy.new()
+		policy.name = "ViewportPolicy"
+		add_child(policy)
 	set_process(true)
 	set_physics_process(true)
 	_resolve()

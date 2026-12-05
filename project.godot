@@ -28,18 +28,18 @@ Sfx="*res://autoload/sfx.gd"
 
 [display]
 
-; Portrait, and one design size the UI scales with. The base is a 9:16 phone in game units;
-; `expand` keeps that height and shows more of the board when the device is taller, so the
-; framing the camera computes is the same as it was at 375x812 and the HUD keeps its
-; proportions on a tablet. Without the stretch a 3x phone would draw 19 px text.
-window/size/viewport_width=540
-window/size/viewport_height=960
+; Landscape, with one scaling policy for every screen: the UI is laid out against a design
+; size and `expand` keeps that size and gives a device whatever extra room its aspect has, so a
+; phone, a tablet and an ultrawide all draw the same text size. The design size here is the
+; narrowest landscape phone (667x375, so a 812x375 phone keeps the UI size and gains width);
+; `ui/viewport_policy.gd` swaps in the portrait design size (375x667) when a window is taller than it is wide, so a rotated tablet or a desktop window
+; never shrinks the UI to fit the wrong axis.
+window/size/viewport_width=667
+window/size/viewport_height=375
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-; Portrait lock (T6.4). The port plan's 3.2 wanted landscape kept; the task list is newer and
-; asks for the lock, so the game is one-handed portrait and the layout is tested at both
-; reference sizes.
-window/handheld/orientation=1
+; Landscape on a phone: sensor landscape, so either side may hold the notch.
+window/handheld/orientation=6
 
 [internationalization]
 

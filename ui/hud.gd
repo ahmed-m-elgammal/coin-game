@@ -27,6 +27,10 @@ var writes: int = 0
 ## a beat and not a crawl.
 const COIN_TICK_MIN := 24.0
 
+## The top bar's height in design units. A landscape phone is 375 tall, so the bar is a touch
+## target and no more: the board is the thing the screen is for.
+const BAR_HEIGHT := 48.0
+
 var _coins: Label = null
 var _wave: Label = null
 var _hp: Label = null
@@ -82,7 +86,7 @@ func _build_bar() -> void:
 	strip.name = "TopStrip"
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strip.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	strip.offset_bottom = UiKit.TOUCH
+	strip.offset_bottom = BAR_HEIGHT
 	var strip_box := StyleBoxFlat.new()
 	strip_box.bg_color = Color(UiKit.INK.r, UiKit.INK.g, UiKit.INK.b, 0.55)
 	strip_box.set_corner_radius_all(0)
@@ -94,7 +98,7 @@ func _build_bar() -> void:
 	top.offset_left = 0.0
 	top.offset_right = 0.0
 	top.offset_top = 0.0
-	top.offset_bottom = UiKit.TOUCH
+	top.offset_bottom = BAR_HEIGHT
 	top.alignment = BoxContainer.ALIGNMENT_BEGIN
 	add_child(top)
 

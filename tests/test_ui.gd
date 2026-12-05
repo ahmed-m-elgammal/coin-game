@@ -128,15 +128,22 @@ func _check_hud() -> void:
 # =====================================================================================
 
 func _check_safe_insets() -> void:
-	_check(int(ProjectSettings.get_setting("display/window/handheld/orientation")) == 1, "the project is not locked to portrait")
+	_check(int(ProjectSettings.get_setting("display/window/handheld/orientation")) == 6, "the project is not locked to sensor landscape")
 	_check(String(ProjectSettings.get_setting("display/window/stretch/mode")) == "canvas_items", "the project does not scale the UI with the device")
-	# a 375x812 phone: a 44 px notch at the top and a 34 px gesture bar at the bottom
-	safe.use_insets(Rect2i(0, 44, 375, 812 - 44 - 34), Vector2i(375, 812))
+	_check(ViewportPolicy.design_for(Vector2(812.0, 375.0)) == ViewportPolicy.LANDSCAPE, "a landscape window does not use the landscape design size")
+	_check(ViewportPolicy.design_for(Vector2(375.0, 812.0)) == ViewportPolicy.PORTRAIT, "a portrait window does not use the portrait design size")
+	_check(ViewportPolicy.design_for(Vector2(1024.0, 768.0)) == ViewportPolicy.LANDSCAPE and ViewportPolicy.design_for(Vector2(768.0, 1024.0)) == ViewportPolicy.PORTRAIT, "a tablet does not follow its orientation")
+	# an 812x375 phone: a 47 px notch on the left, 47 px on the right and a 21 px gesture bar
+	safe.use_insets(Rect2i(47, 0, 812 - 94, 375 - 21), Vector2i(812, 375))
 	var insets := safe.insets()
-	var scale: float = safe.get_viewport_rect().size.y / 812.0
-	_check(float(insets["top"]) >= 44.0 * scale - 1.0, "the top inset %d is under the 44 px notch" % int(insets["top"]))
-	_check(float(insets["bottom"]) >= 34.0 * scale - 1.0, "the bottom inset %d is under the gesture bar" % int(insets["bottom"]))
-	_check(float(insets["left"]) >= SafeArea.MIN_MARGIN, "the left inset %d is under the floor" % int(insets["left"]))
+	var scale: float = safe.get_viewport_rect().size.x / 812.0
+	var scale_y: float = safe.get_viewport_rect().size.y / 375.0
+	_check(float(insets["left"]) >= 47.0 * scale - 1.0, "the left inset %d is under the 47 px notch" % int(insets["left"]))
+	_check(float(insets["right"]) >= 47.0 * scale - 1.0, "the right inset %d is under the 47 px notch" % int(insets["right"]))
+	_check(float(insets["bottom"]) >= 21.0 * scale_y - 1.0, "the bottom inset %d is under the gesture bar" % int(insets["bottom"]))
+	_check(float(insets["top"]) >= SafeArea.MIN_MARGIN, "the top inset %d is under the floor" % int(insets["top"]))
+	# the same phone upright puts the notch back on the top and bottom
+	safe.use_insets(Rect2i(0, 47, 375, 812 - 47 - 34), Vector2i(375, 812))
 
 
 func _check_safe_layout() -> void:
