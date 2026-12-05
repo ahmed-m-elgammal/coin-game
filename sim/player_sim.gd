@@ -245,7 +245,7 @@ static func _pads_and_tables(st: SimState, dt: float) -> void:
 	else:
 		st.pad_dwell_id = on_pad.id if on_pad != null else -1
 		st.pad_dwell = 0.0
-	if on_pad != null and st.pad_dwell < bal.player_pad_delay:
+	if on_pad != null and st.pad_dwell < HeroPerks.pad_delay(st):
 		on_pad = null
 
 	if on_table != null:
@@ -260,7 +260,7 @@ static func _pads_and_tables(st: SimState, dt: float) -> void:
 			SimState.add_sfx(st, &"coin")
 	elif on_pad != null and p.coins > 0.0 and on_pad.cool <= 0.0:
 		var left: float = on_pad.cost - on_pad.paid
-		st.transfer_acc += dt * maxf(bal.transfer_pad_base, left * bal.transfer_pad_mult)
+		st.transfer_acc += dt * HeroPerks.pad_rate_mult(st) * maxf(bal.transfer_pad_base, left * bal.transfer_pad_mult)
 		var n: float = minf(minf(floor(st.transfer_acc), p.coins), left)
 		st.transfer_acc -= floor(st.transfer_acc)
 		if n > 0.0:

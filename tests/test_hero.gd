@@ -47,6 +47,7 @@ func _run() -> int:
 	_check_weapon()
 	_check_passive()
 	_check_active()
+	_check_tinker()
 	_check_button()
 	if problems.is_empty():
 		print("test_hero: %d checks, %d heroes, 0 problems" % [checks, reg.heroes.size()])
@@ -305,3 +306,63 @@ func _check_button() -> void:
 	_expect(not active.intersects(stick), "the active button overlaps the touch stick's rest ring")
 	_expect(not active.intersects(build), "the active button overlaps the build button")
 	print("test_hero: active button %s, stick rest ring %s, build button %s" % [active, stick, build])
+
+
+# --- the Tinker (T9.2) ---------------------------------------------------------------------
+
+func _check_tinker() -> void:
+	var tinker: HeroDef = reg.heroes.get(&"tinker") as HeroDef
+	_expect(tinker != null, "the tinker is missing from data/heroes")
+	if tinker == null:
+		return
+	# the bible's numbers, tier 1
+	_expect(tinker.unlock_tier == 1, "the tinker is not behind a threat 1 clear")
+	_near(tinker.sword.damage, 1.4, "the tinker's sword damage is not the bible's")
+	_near(tinker.sword.range, 1.4, "the tinker's sword range is not the bible's")
+	_near(tinker.sword.cooldown, 0.40, "the tinker's sword cooldown is not the bible's")
+	_near(tinker.alt.damage, 0.8, "the tinker's bow damage is not the bible's")
+	_near(tinker.alt.range, 4.5, "the tinker's bow range is not the bible's")
+	_near(tinker.alt.cooldown, 0.60, "the tinker's bow cooldown is not the bible's")
+	_near(tinker.speed, 4.5, "the tinker's speed is not the bible's")
+	_near(tinker.magnet_radius, 2.0, "the tinker's magnet is not the bible's")
+	_expect(tinker.signature != null and tinker.signature.kind == HeroPerk.Kind.REPAIR_PULSE, "the tinker has no repair pulse signature")
+	# the signature at level 1: a plot stands 0.24 s and pays 1.4x, and the ring is 10% cheaper
+	var t1 := _sim(&"tinker", 1)
+	_near(HeroPerks.pad_delay(t1), 0.24, "the tinker's plot standing time is not 0.24", 0.001)
+	_near(HeroPerks.pad_rate_mult(t1), 1.4, "the tinker's payment rate is not 1.4x")
+	_near(HeroPerks.pad_cost_mult(t1), 0.9, "the tinker's plots are not 10% cheaper")
+	_near(Pads.cost_of(t1, 100.0), 90.0, "the tinker's plot price is not 90 for a 100 plot", 0.001)
+	# the level 4 passive: 0.18 s and a 30% repair
+	var t4 := _sim(&"tinker", 4)
+	_near(HeroPerks.pad_delay(t4), 0.18, "the tinker's level 4 standing time is not 0.18", 0.001)
+	_near(HeroPerks.repair_share(t4), 0.3, "the tinker's level 4 repair share is not 30%")
+	# the pulse: a damaged castle gets 20% of its maximum back every 6 s, and 30% at level 4
+	for case in [[t1, 0.2], [t4, 0.3]]:
+		var st: SimState = case[0]
+		st.base_max = 100.0
+		st.base_hp = 50.0
+		var dt: float = 1.0 / 60.0
+		var steps: int = int(ceil(6.0 / dt)) + 2
+		for i in range(steps):
+			Towers.update_buildings(st, dt)
+		_near(st.base_hp, 50.0 + 100.0 * float(case[1]), "the repair pulse did not heal its share", 0.001)
+	# and a full castle is left alone
+	t1.base_max = 100.0
+	t1.base_hp = 100.0
+	for i in range(400):
+		Towers.update_buildings(t1, 1.0 / 60.0)
+	_near(t1.base_hp, 100.0, "the repair pulse overfilled the castle")
+	# the rogue has none of it
+	var r := _sim(&"rogue", 7)
+	_near(HeroPerks.pad_delay(r), bal.player_pad_delay, "the rogue's plot standing time is not the balance's")
+	_near(HeroPerks.pad_cost_mult(r), 1.0, "the rogue's plots are discounted")
+	r.base_max = 100.0
+	r.base_hp = 50.0
+	for i in range(400):
+		Towers.update_buildings(r, 1.0 / 60.0)
+	_near(r.base_hp, 50.0, "the rogue's castle was repaired")
+	# the level 7 rule is data with no button: the trap pad, and the flag keeps the control off
+	_expect(not tinker.active_button, "the tinker has an active button")
+	_expect(tinker.active != null and tinker.active.kind == HeroPerk.Kind.TRAP_PAD, "the tinker's level 7 rule is not the trap pad")
+	var t7 := _sim(&"tinker", 7)
+	_expect(not PlayerSim.active_ready(t7), "the tinker's active is ready even though it has no button")

@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/units/character.tscn" id="1_hero"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/town/lantern.glb" id="2_lantern"]
+
+[node name="Hero_tinker" instance=ExtResource("1_hero")]
+
+[node name="Lantern" parent="." instance=ExtResource("2_lantern")]
+transform = Transform3D(0.3, 0, 0, 0, 0.3, 0, 0, 0, 0.3, 0.34, 0.52, 0.18)

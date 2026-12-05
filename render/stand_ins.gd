@@ -672,9 +672,14 @@ static func shot_mesh(type: StringName) -> Mesh:
 
 
 ## The hero. The player is the KayKit rogue with a dagger and a crossbow, drawn with the same
-## UnitView the E1 spike used.
-static func hero() -> Node3D:
-	var packed := load("res://scenes/units/character.tscn") as PackedScene
+## UnitView the E1 spike used. A run whose hero names its own scene gets that scene (T9.2), so
+## a hero's silhouette is its data and this file never branches on a hero id.
+static func hero(scene_path: String = "") -> Node3D:
+	var packed: PackedScene = null
+	if scene_path != "":
+		packed = load(scene_path) as PackedScene
+	if packed == null:
+		packed = load("res://scenes/units/character.tscn") as PackedScene
 	if packed != null:
 		var inst := packed.instantiate() as Node3D
 		if inst != null:

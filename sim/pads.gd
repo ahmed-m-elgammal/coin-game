@@ -15,7 +15,7 @@ extends RefCounted
 ## `upgrade_cost` field, everything else takes `pad_cost`.
 static func cost_of(st: SimState, list_cost: float, upgrade: bool = false) -> float:
 	var field: StringName = &"upgrade_cost" if upgrade else &"pad_cost"
-	var price: float = list_cost * st.mods.get_field(field)
+	var price: float = list_cost * st.mods.get_field(field) * HeroPerks.pad_cost_mult(st)
 	if st.bal == null or st.bal.caps == null:
 		return price
 	return maxf(price, list_cost * st.bal.caps.cost_floor)

@@ -13,6 +13,9 @@ extends ContentDef
 ## Tiles per second, 4.0 to 4.6 in the roster.
 @export var speed: float = 4.4
 @export var magnet_radius: float = 1.8
+## The hero's level 1 signature, the mechanic it is picked for (T9.2). Consumed in
+## `sim/hero_perks.gd`, one function per kind.
+@export var signature: HeroPerk = null
 ## Granted at hero_passive_level (4).
 @export var passive: HeroPerk = null
 ## Granted at hero_active_level (7), on the active_cooldown timer.

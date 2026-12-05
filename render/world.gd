@@ -233,7 +233,7 @@ func _sync_player(force: bool) -> void:
 	if p == null:
 		return
 	if _player == null:
-		_player = StandIns.hero()
+		_player = StandIns.hero(state.hero.scene_path if state.hero != null else "")
 		_player.name = "Player"
 		units.add_child(_player)
 		if rig != null:

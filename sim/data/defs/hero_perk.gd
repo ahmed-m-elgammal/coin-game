@@ -22,9 +22,26 @@ enum Kind {
 	OPENING_STRIKE,
 	## The hero's own cleave reaches value further out (Warden, level 4).
 	CLEAVE,
+	## The Tinker's repair pulse. On the signature, params are
+	## [pad time share, payment rate multiplier, pad cost share, repair interval, repair share];
+	## on the level 4 passive, [pad time share, repair share] replace the first and last.
+	REPAIR_PULSE,
+	## The Tinker's level 7 rule, params [every N waves, trap damage multiplier].
+	TRAP_PAD,
+	## The Bannerlord's tower aura, params [damage multiplier, radius in tiles].
+	TOWER_AURA,
+	## The Alchemist's potion cycle, params [every Nth flask, heal share, freeze seconds,
+	## freeze radius]. FALCON below is the Falconer's, params [dps, mark bonus, marked targets].
+	POTION,
+	## The Necromancer's skeletons, params [kills per skeleton, cap, hp, dps].
+	SKELETONS,
 }
 
 @export var kind: Kind = Kind.NONE
 @export var value: float = 0.0
 @export var radius: float = 0.0
 @export var duration: float = 0.0
+## The extra numbers a mechanic needs beyond value, radius and duration, in the order the kind's
+## comment states them. A kind reads only its own indices, so a short array is a neutral
+## mechanic and never an error.
+@export var params: PackedFloat64Array = PackedFloat64Array()

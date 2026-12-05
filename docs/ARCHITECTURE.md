@@ -424,13 +424,18 @@ is why 60 cards do not mean 60 code paths.
 | `sword` / `alt` | `WeaponDef` | see below |
 | `speed` | float | tiles per second, 4.0 to 4.6 in the roster |
 | `magnet_radius` | float | tiles |
+| `signature` | `HeroPerk` | the level 1 mechanic the hero is picked for (T9.2) |
 | `passive` | `HeroPerk` | granted at level 4 |
 | `active` | `HeroPerk` | granted at level 7, `active_cooldown` seconds |
 | `active_button` | bool | whether the run shows the active's button at all (D9). Off means the active is unreachable and the HUD builds no control |
 
 `WeaponDef`: `kind` (sword, bow, flask, falcon), `damage`, `range`, `cooldown`, `splash`,
-`cleave_radius`, `projectile_scene`. `HeroPerk`: `kind` (enum), `value`, `radius`, `duration`.
-A perk kind that does not exist yet is a schema change; the eight heroes use thirteen kinds.
+`cleave_radius`, `projectile_scene`. `HeroPerk`: `kind` (enum), `value`, `radius`, `duration`,
+`params` (the extra numbers a mechanic needs, in the order the kind's comment states them; a
+short array is a neutral mechanic, never an error). A perk kind that does not exist yet is a
+schema change; the eight heroes use eighteen kinds. Every kind is consumed in exactly one
+function of `sim/hero_perks.gd`, which is the only reader of a perk's numbers, and nothing
+there branches on a hero id.
 
 The run's player takes the hero's numbers at create (`Sim._apply_hero`): `sword` and `alt` give
 `sword_dmg`, `bow_dmg`, `sword_range`, `bow_range`, `sword_cd`, `bow_cd` and `cleave_radius`,
@@ -627,6 +632,7 @@ a diff. `Data.ids()` is sorted at load because dictionary order is not part of t
 | 2 | `Balance` gains `offer_auto_pick_seconds`, `pad_tap_stop_radius`, `haptic_ms_tap`, `haptic_ms_heavy` | none, each has a default |
 | 2 (no bump) | New content category `audio`: one `AudioDef` in `data/audio/sfx_map.tres`, the event to sound map, the bus levels, the voice pool and the per-sound gap (T7.2). `Perf` gains `battery_saver_fps` (T7.3) | none: a new category and a new field with a default, and neither can invalidate a saved profile |
 | 2 (no bump) | `TowerDef` gains `range_mod`, `per_tower_mod`; `EnemyDef` gains `undead`; `Balance` gains the fourteen card timers `slow_duration`, `burn_duration`, `armour_strip_duration`, `execute_below`, `berserk_below`, `second_wind_below`, `coin_charge_seconds`, `tower_aura_radius`, `castle_turret_interval`, `castle_turret_radius`, `interest_cap_base`, `multi_shot_share`, `chain_every`, `dash_interval` (T8.1) | none: every new field has a default that keeps the existing files valid, and none of them is saved into a profile |
+| 2 (no bump) | `HeroDef` gains `signature`; `HeroPerk` gains `params`; `HeroPerk.Kind` gains `REPAIR_PULSE`, `TRAP_PAD`, `TOWER_AURA`, `POTION` and `SKELETONS`; `SimState` gains `hero_timer` (T9.2) | none: a hero with no signature plays as before, and an empty `params` array is neutral |
 | 2 (no bump) | `HeroDef` gains `active_button`; `HeroPerk.Kind` gains `OPENING_STRIKE` and `CLEAVE`; `PlayerState` gains `hero_id`, `sword_range`, `bow_range`, `sword_cd`, `bow_cd`, `cleave_radius`, `magnet_radius`, `active_cd`, `boost`; `Balance` gains `hero_cleave_share` (T9.1) | none: the flag defaults on, the two perk kinds have no hero using them until a hero file says so, the player fields are filled at create, and the share has a default |
 | 2 (no bump) | `EffectFields` gains `arrow_rain_every` (the interval Arrow Rain volleys come at, floor 2) and `whirlwind_reach` (extra cleave tiles, capped at 2.0); `Caps` gains `blood_pact_cap` 2.1 (T8.3) | none: a field with no card on it is neutral, and the cap only lowers a value a card could not reach before |
 | | *append new rows here* | |

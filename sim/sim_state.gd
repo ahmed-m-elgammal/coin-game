@@ -90,6 +90,8 @@ var hero_level: int = 1
 ## The hero record the run plays (T9.1). Its level 4 passive and level 7 active are read from
 ## here; `hero_level` is the level that unlocks them.
 var hero: HeroDef = null
+## Seconds since the hero's own repeating mechanic last fired (the Tinker's repair pulse).
+var hero_timer: float = 0.0
 var transfer_acc: float = 0.0
 var helper_levels: Dictionary = {}
 var built: int = 0

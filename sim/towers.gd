@@ -8,6 +8,9 @@ const TAU := 6.283185307179586
 
 static func update_buildings(st: SimState, dt: float) -> void:
 	var bal: Balance = st.bal
+	# the hero's own repeating mechanic (the Tinker's repair pulse) runs with the towers, which
+	# is the only system that owns a building's health
+	HeroPerks.repair_tick(st, dt)
 	var m: CardMods = st.mods
 	# the deck's tower fields, read once per step: they are the same for every tower
 	var focus: float = m.get_field(&"focus_dmg")
