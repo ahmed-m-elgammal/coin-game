@@ -147,7 +147,7 @@ static func _bake(root: Node3D) -> Dictionary:
 				group = _new_group(material)
 				groups[key] = group
 				order.append(key)
-			_append(group, arrays, Transform3D.IDENTITY, -1, _vertex_colour(material))
+			_append(group, arrays, Transform3D.IDENTITY, -1, _vertex_colour(material), material)
 	# the weapons: a static mesh under a BoneAttachment3D with no offset of its own rides the
 	# hand bone, so it is baked in weighted entirely to that bone instead of drawn apart
 	var skeleton := _skeleton_of(root)
@@ -181,7 +181,7 @@ static func _bake(root: Node3D) -> Dictionary:
 						group = _new_group(material)
 						groups[key] = group
 						order.append(key)
-					_append(group, arrays, xf, bone, _vertex_colour(material))
+					_append(group, arrays, xf, bone, _vertex_colour(material), material)
 	if order.is_empty():
 		return {"ok": false}
 	var out := ArrayMesh.new()
@@ -205,10 +205,17 @@ static func _bake(root: Node3D) -> Dictionary:
 ## Concatenates one surface of one part into its material's group, rebasing the indices.
 ## `xf` moves a static part into the skeleton's bind space; `forced_bone` weights every vertex
 ## to one bone, which is how a weapon in a hand becomes part of the skinned mesh.
-static func _append(group: Dictionary, arrays: Array, xf := Transform3D.IDENTITY, forced_bone := -1, colour := Color.WHITE) -> void:
+static func _append(group: Dictionary, arrays: Array, xf := Transform3D.IDENTITY, forced_bone := -1, colour := Color.WHITE, material: Material = null) -> void:
 	var vertex: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	if vertex.is_empty():
 		return
+	# One surface draws with one material, so when two materials that share a key land in the
+	# same group one of them has to give. The largest contributor wins: a skeleton's blade is
+	# 1125 of the 1205 vertices in the white group, and the eighty vertex trim piece that the
+	# bake happened to meet first should not decide what the sword is drawn with.
+	if material != null and not bool(group["tinted"]) and vertex.size() > int(group["winner"]):
+		group["material"] = _drawn_material(material)
+		group["winner"] = vertex.size()
 	# a static part (a weapon) carries no bone data at all, and a missing attribute comes back
 	# as null rather than as an empty array
 	var normal: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] if arrays[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
@@ -346,21 +353,26 @@ static func _vertex_colour(material: Material) -> Color:
 	return (material as StandardMaterial3D).albedo_color if _collapse and _is_plain_flat(material) else Color.WHITE
 
 
+## The material a group draws with, from the material one of its surfaces arrived with: a plain
+## flat material becomes a copy with a white albedo that multiplies the vertex colour.
+static func _drawn_material(material: Material) -> Material:
+	if not (_collapse and _is_plain_flat(material)):
+		return material
+	var copy := (material as StandardMaterial3D).duplicate() as StandardMaterial3D
+	copy.albedo_color = Color.WHITE
+	copy.vertex_color_use_as_albedo = true
+	copy.vertex_color_is_srgb = true
+	return copy
+
+
 ## A merge group for one material key. A plain flat material starts a vertex coloured group:
 ## a copy of that material with a white albedo that multiplies the vertex colour, which is
 ## read as sRGB so the colour the material would have drawn is the colour that is drawn.
 static func _new_group(material: Material) -> Dictionary:
-	var tinted := _collapse and _is_plain_flat(material)
-	var drawn: Material = material
-	if tinted:
-		var copy := (material as StandardMaterial3D).duplicate() as StandardMaterial3D
-		copy.albedo_color = Color.WHITE
-		copy.vertex_color_use_as_albedo = true
-		copy.vertex_color_is_srgb = true
-		drawn = copy
 	return {
-		"material": drawn,
-		"tinted": tinted,
+		"material": _drawn_material(material),
+		"tinted": _collapse and _is_plain_flat(material),
+		"winner": 0,
 		"colour": PackedColorArray(),
 		"vertex": PackedVector3Array(),
 		"normal": PackedVector3Array(),
