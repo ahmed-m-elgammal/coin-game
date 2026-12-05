@@ -167,6 +167,7 @@ func _layout() -> void:
 		play_size = Vector2(w - 2.0 * gap, 76.0)
 	_tabs.visible = not wide
 	_bottom.visible = wide
+	_side.visible = wide
 	if wide:
 		_set_box(_play, Vector2(w - play_size.x, h - play_size.y), play_size)
 	else:
@@ -286,6 +287,32 @@ func _on_tab(tab: StringName) -> void:
 			_on_meta(MetaScreen.Mode.COLLECTION)
 		&"upgrade":
 			_on_meta(MetaScreen.Mode.UPGRADE)
+		&"daily":
+			_on_meta(MetaScreen.Mode.QUESTS)
+		&"more":
+			_show_more()
+
+
+## The systems that are not built yet, listed once, locked, with no counters.
+func _show_more() -> void:
+	var modal := GModal.make("title.tab.more")
+	for key in ["title.tile.rewards", "title.tile.achievements", "title.tile.shop"]:
+		UiKit.used_keys.append(key)
+		UiKit.used_keys.append("title.soon")
+		var row := Button.new()
+		row.theme_type_variation = &"BtnLocked"
+		row.text = "%s   %s" % [Loc.key(key), Loc.key("title.soon")]
+		row.disabled = true
+		row.custom_minimum_size = Vector2(0.0, 48.0)
+		modal.body.add_child(row)
+	var close := Button.new()
+	close.theme_type_variation = &"BtnSecondary"
+	UiKit.used_keys.append("meta.back")
+	close.text = Loc.key("meta.back")
+	close.custom_minimum_size = Vector2(0.0, 48.0)
+	close.pressed.connect(modal.close)
+	modal.body.add_child(close)
+	add_child(modal)
 
 
 func _on_meta(which: int) -> void:

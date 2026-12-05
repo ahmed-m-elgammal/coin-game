@@ -1,9 +1,8 @@
 class_name LobbyTabs
 extends PanelContainer
-## The upright lobby's bottom tab bar: Heroes, Cards, Home, Upgrade, Shop. The tabs are the
-## same destinations as the landscape tiles (one list, two presentations). Home is the screen
-## you are on, so it is the lit tab; Shop has no system behind it, so it is dimmed with
-## "Soon" and cannot be pressed. No counters.
+## The upright lobby's only nav: Heroes, Cards, Upgrade, Daily, More. The same destinations as
+## the landscape tiles (one nav per orientation). More opens the locked systems, each marked
+## Soon and not pressable. No counters.
 
 signal tab_pressed(tab: StringName)
 
@@ -16,10 +15,11 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	add_child(row)
-	# id, caption key, state: 0 live, 1 current, 2 locked
+	# id, caption key, state: 0 live. Portrait's only nav: the landscape tiles live here too.
+	# The locked systems (Rewards, Achievements, Shop) sit behind More, each marked Soon.
 	for t in [[&"heroes", "title.tile.heroes", 0], [&"cards", "title.tab.cards", 0],
-			[&"home", "title.tab.home", 1], [&"upgrade", "title.tile.upgrade", 0],
-			[&"shop", "title.tile.shop", 2]]:
+			[&"upgrade", "title.tile.upgrade", 0], [&"daily", "title.tile.daily", 0],
+			[&"more", "title.tab.more", 0]]:
 		row.add_child(_tab(t[0], t[1], t[2]))
 
 
