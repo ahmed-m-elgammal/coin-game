@@ -28,11 +28,14 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var bal: Balance = null
 	var crowd := 0
+	var threat := 0
 	for i in range(args.size() - 1):
 		if args[i] == "--seed":
 			seed_value = int(args[i + 1])
 		if args[i] == "--steps":
 			steps = int(args[i + 1])
+		if args[i] == "--threat":
+			threat = int(args[i + 1])
 		if args[i] == "--crowd":
 			crowd = int(args[i + 1])
 		if args[i] == "--balance":
@@ -40,7 +43,7 @@ func _initialize() -> void:
 			for pair in args[i + 1].split(","):
 				var kv := pair.split("=")
 				bal.set(kv[0], float(kv[1]))
-	var st: SimState = Sim.create(seed_value, 0, [], bal)
+	var st: SimState = Sim.create(seed_value, threat, [], bal)
 	var dt: float = Sim.step_dt(st)
 	var steer := PackedFloat64Array([0.0, 0.0])
 	var cols := {}
@@ -114,6 +117,7 @@ func _initialize() -> void:
 		peak["buildings"] = maxi(peak["buildings"], st.buildings.size())
 		prev_enemies = st.enemies.size()
 		ran += 1
+	print("sim_profile: threat %d" % threat)
 	print("sim_profile: seed %d, %d steps, final wave %d, outcome %s" % [seed_value, ran, st.wave, st.outcome])
 	print("sim_profile: state hash %d, ids %d, base hp %.3f" % [Sim._world_hash(st), st.next_id_counter, st.base_hp])
 	print("sim_profile: peaks %s" % JSON.stringify(peak))
