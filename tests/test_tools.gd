@@ -41,6 +41,7 @@ func _run() -> int:
 	bal = reg.balance
 
 	_charges()
+	_unlocks()
 	_price()
 	_spend()
 	_ceiling()
@@ -143,13 +144,44 @@ func _charges() -> void:
 	Tools.fill_charges(one, two, [&"b"])
 	_expect(Tools.charges_of(one, b) > 0, "a run given one tool did not take it")
 	_expect(Tools.charges_of(one, a) == 0, "a run given one tool took another")
-	# the real data: a run fills the five tools T10.2 landed, each with its own charges
+	# the real data: every tool is open at tier 0 today, because data/threats holds only tier 0
+	# and the bible's tiers are recorded in ASSETS 9 to switch on when the tiers land. Each one is
+	# also filled when the run names it, which is how a bench case prices a single tool.
 	var real: SimState = _sim()
 	Tools.fill_charges(real, reg)
-	_expect(real.tool_charges.size() == reg.tools.size(), "a run did not fill every tool in data")
+	_expect(real.tool_charges.size() == reg.tools.size(), "a tier 0 run was not given the tools data opens")
 	for id in reg.tools:
 		var def: ToolDef = reg.tools[id] as ToolDef
+		_expect(def.unlock_tier == -1, "a tool is gated behind a tier no run can play yet")
 		_expect(Tools.charges_of(real, def) == def.charges, "a tool did not start with its own charges")
+
+
+## Unlock tiers: a tool is in a run's row only from the tier it unlocks at, and -1 means always.
+func _unlocks() -> void:
+	var late: ToolDef = _tool(&"late", ToolEffect.Kind.HEAL)
+	late.unlock_tier = 5
+	var always: ToolDef = _tool(&"always", ToolEffect.Kind.HEAL)
+	always.unlock_tier = -1
+	var r: DataRegistry = _registry([late, always])
+	# tier 0: the always tool is there, the tier 5 tool is not
+	var low: SimState = _sim()
+	_expect(Tools.run_tier(low) == 0, "a tier 0 run does not read as tier 0")
+	Tools.fill_charges(low, r)
+	_expect(Tools.charges_of(low, always) > 0, "an always-on tool was left out of a tier 0 run")
+	_expect(Tools.charges_of(low, late) == 0, "a tier 5 tool was handed to a tier 0 run")
+	_expect(not Tools.unlocked_for(low, late), "a tier 5 tool reads as unlocked at tier 0")
+	# the same run at tier 5: both
+	var high: SimState = _sim()
+	var threat: ThreatDef = ThreatDef.new()
+	threat.tier = 5
+	high.threat_def = threat
+	_expect(Tools.run_tier(high) == 5, "a tier 5 run does not read as tier 5")
+	Tools.fill_charges(high, r)
+	_expect(Tools.charges_of(high, late) > 0, "a tier 5 tool was left out of a tier 5 run")
+	# a run with no ThreatDef reads tier 0 rather than crashing
+	var bare: SimState = _sim()
+	bare.threat_def = null
+	_expect(Tools.run_tier(bare) == 0, "a run with no ThreatDef does not read as tier 0")
 
 
 func _price() -> void:

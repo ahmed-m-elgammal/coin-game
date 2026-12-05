@@ -40,6 +40,22 @@ static func charges_of(st: SimState, def: ToolDef) -> int:
 
 ## Fills a fresh run's tools: one entry per tool in data, with its own charges, and nothing
 ## carried over. Called once from `Sim.create`, so a second run starts full again.
+## The threat tier this run plays at: what an `unlock_tier` is compared against. A run with no
+## ThreatDef (a bare test run) reads 0, the tier every run starts at.
+static func run_tier(st: SimState) -> int:
+	return st.threat_def.tier if st.threat_def != null else 0
+
+
+## Whether this run may buy this tool at all: `unlock_tier` -1 is always, and anything above the
+## run's tier is content for a tier the run is not playing (bible 4.2).
+static func unlocked_for(st: SimState, def: ToolDef) -> bool:
+	if def == null:
+		return false
+	if def.unlock_tier < 0:
+		return true
+	return def.unlock_tier <= run_tier(st)
+
+
 static func fill_charges(st: SimState, data: DataRegistry, only: Array = []) -> void:
 	st.tool_charges.clear()
 	st.tool_timers.clear()
@@ -53,7 +69,11 @@ static func fill_charges(st: SimState, data: DataRegistry, only: Array = []) -> 
 		# a run given a short list buys only those: the bench isolates one tool at a time to
 		# read its own price band, because five tools at once cannot each be inside a cap the
 		# whole lot has to share (T10.2)
-		if not only.is_empty() and not only.has(def.id):
+		if not only.is_empty():
+			if not only.has(def.id):
+				continue
+		elif not unlocked_for(st, def):
+			# a tool gated behind a tier this run is not playing stays out of the row (bible 4.2)
 			continue
 		st.tool_defs[def.id] = def
 		st.tool_charges[def.id] = maxi(0, def.charges)

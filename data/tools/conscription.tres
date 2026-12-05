@@ -17,6 +17,8 @@ schema_version = 1
 name_key = "tool.conscription.name"
 desc_key = "tool.conscription.desc"
 rarity = 2
+# the bible opens this at T9 (ASSETS 9); it stays open at every tier until data/threats
+# holds the tiers, because tier 0 is the only tier a run can play today
 unlock_tier = -1
 charges = 2
 price_base = 50

@@ -17,6 +17,8 @@ schema_version = 1
 name_key = "tool.frost_flask.name"
 desc_key = "tool.frost_flask.desc"
 rarity = 2
+# the bible opens this at T1 (ASSETS 9); it stays open at every tier until data/threats
+# holds the tiers, because tier 0 is the only tier a run can play today
 unlock_tier = -1
 charges = 2
 price_base = 50

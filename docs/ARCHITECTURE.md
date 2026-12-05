@@ -531,6 +531,18 @@ the seconds the gate holds shut and nobody swings (`Waves.update_waves`, `Enemie
 `rally` and `volley` have no consumer yet, and `Tools.can_apply` refuses them rather than selling a
 charge that lands nothing.
 
+`unlock_tier` is the threat tier a tool opens at, the same field and the same meaning as a card's:
+`Tools.unlocked_for` compares it to the run's tier (`Tools.run_tier`, the ThreatDef's `tier`, 0 for
+a run with no ThreatDef) and `Tools.fill_charges` leaves out anything above it, so a tier 0 run is
+never offered a tool that opens at tier 5. `-1` is always.
+
+Every tool in `data/tools` is `-1` today, and that is deliberate: `data/threats` holds only tier 0,
+so the bible's tiers (ASSETS 9: T1, T5, T6, T9, T10) would take all five tools out of the only tier
+a run can play. The gate is code that is right and is switched on by data: when the tiers land, a
+tool's `unlock_tier` becomes its bible number and it appears at that tier with no code change. A run that names its tools (`only`, which
+is what a bench case does to price one tool on its own) takes them by name: the case is stating
+that this run has that tool, so a case can price a tool whose tier it is not playing.
+
 `sim/tools.gd` is the framework around that data (T10.1). `Sim.create` calls `fill_charges`, so a
 run starts with each tool's own `charges` in `SimState.tool_charges` and the next run fills them
 again rather than carrying the spent count over. `Tools.buy` is the one way a charge is bought: it

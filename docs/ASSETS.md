@@ -607,13 +607,13 @@ The eight icons are CC0 pack glyphs (3.5).
 | # | Tool id | Rarity | Unlock | Charges | Price | Icon file |
 |---|---|---|---|---|---|---|
 | 1 | `masonry` | common | start | 3 | 60 + 8w | `assets/icons/tools/tool_masonry.png` |
-| 2 | `frostFlask` | common | 1 | 2 | 50 + 8w | `assets/icons/tools/tool_frost_flask.png` |
+| 2 | `frostFlask` | common | T1 | 2 | 50 + 8w | `assets/icons/tools/tool_frost_flask.png` |
 | 3 | `rally` | rare | 3 | 2 | 180 | `assets/icons/tools/tool_rally.png` |
-| 4 | `barricade` | rare | 5 | 2 | 50 + 8w | `assets/icons/tools/tool_barricade.png` |
-| 5 | `powderKeg` | common | 6 | 2 | 55 + 9w | `assets/icons/tools/tool_powder_keg.png` |
+| 4 | `barricade` | rare | T5 | 2 | 50 + 8w | `assets/icons/tools/tool_barricade.png` |
+| 5 | `powderKeg` | common | T6 | 2 | 55 + 9w | `assets/icons/tools/tool_powder_keg.png` |
 | 6 | `volley` | rare | 7 | 2 | 100 + 6w | `assets/icons/tools/tool_volley.png` |
-| 7 | `conscription` | epic | 9 | 2 | 50 + 8w | `assets/icons/tools/tool_conscription.png` |
-| 8 | `truce` | epic | 10 | 2 | 50 + 8w | `assets/icons/tools/tool_truce.png` |
+| 7 | `conscription` | epic | T9 | 2 | 50 + 8w | `assets/icons/tools/tool_conscription.png` |
+| 8 | `truce` | epic | T10 | 2 | 50 + 8w | `assets/icons/tools/tool_truce.png` |
 
 Tool icons are 256x256 and read at 96x96 in the button row, so the silhouette has to survive a
 70% downscale.
@@ -623,6 +623,13 @@ carried: the earlier `70 + 9w` for the Frost Flask was never affordable to the b
 a price a run never pays is not a price. Each of the five is in `tests/bench/cases/<tool>.json`
 with the measured share in `docs/TASKS.md` T10.2. Charges are 2 across the five so a charge is
 small enough to be bought mid run and the total still lands in the 3.5% to 7% band.
+
+The Unlock column is the threat tier the tool opens at and is what the data's `unlock_tier` becomes
+when that tier exists: the bible's own values, T1, T5, T6, T9 and T10. The data carries `-1` today,
+so a tier 0 run still has all five, because `data/threats` holds only tier 0 and a tool gated behind
+a tier nobody can play is content that is simply gone. When the tiers land, each tool's
+`unlock_tier` becomes the number in this column and it switches on at that tier with no code
+change; `Tools.fill_charges` already enforces it.
 
 **Icons.** The five tools point at the icon files already committed in `assets/icons/tools`, so
 the row has its picture from the day the tool lands and nothing waits on art. Every one of those
