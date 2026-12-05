@@ -220,7 +220,7 @@ func _free_voice() -> AudioStreamPlayer3D:
 
 ## Play a sound by id at a world point. Without a point it is a screen sound, played at the
 ## listener so it does not pan. Returns false when the map has no such cue, when the gap for
-## that sound has not passed, or when every voice is busy.
+## that sound has not passed, or when every voice is busy and the cue is not a priority one.
 func play(sound_id: StringName, x: float = NAN, y: float = NAN) -> bool:
 	if map == null or muted:
 		return false
@@ -234,7 +234,14 @@ func play(sound_id: StringName, x: float = NAN, y: float = NAN) -> bool:
 			return false
 	var player := _free_voice()
 	if player == null:
-		return false
+		# a full pool refuses an ordinary sound and takes the quietest voice for a front-end
+		# one: a card offer or a button that makes no sound is a bug the player sees, and a
+		# combat sound cut short by one is not.
+		if not bool(cue.get("priority", false)):
+			return false
+		player = _quietest_voice()
+		if player == null:
+			return false
 	var stream := _stream(String(cue.get("file", "")))
 	if stream == null:
 		return false
@@ -245,6 +252,19 @@ func play(sound_id: StringName, x: float = NAN, y: float = NAN) -> bool:
 	player.play()
 	_follow_music(sound_id)
 	return true
+
+
+## The voice to take when the pool is full: the quietest one playing, which is the one the
+## player is least likely to be hearing as itself. A free voice is returned first if one
+## exists, so this never cuts a sound for no reason.
+func _quietest_voice() -> AudioStreamPlayer3D:
+	var quietest: AudioStreamPlayer3D = null
+	for player in _voices:
+		if not player.playing:
+			return player
+		if quietest == null or player.volume_db < quietest.volume_db:
+			quietest = player
+	return quietest
 
 
 ## The prototype's volAt: full volume inside a fifth of the range, then a straight falloff to

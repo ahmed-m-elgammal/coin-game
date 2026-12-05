@@ -15,7 +15,8 @@ cues = {
 &"ui_tap": {
 "file": "res://assets/audio/sfx/ui_tap.wav",
 "gain": 1.0,
-"gap": 0.04
+"gap": 0.04,
+"priority": true
 },
 &"ui_open": {
 "file": "res://assets/audio/sfx/ui_open.wav",
@@ -35,12 +36,14 @@ cues = {
 &"card_offer": {
 "file": "res://assets/audio/sfx/card_offer.wav",
 "gain": 1.0,
-"gap": 0.0
+"gap": 0.0,
+"priority": true
 },
 &"card_pick": {
 "file": "res://assets/audio/sfx/card_pick.wav",
 "gain": 1.0,
-"gap": 0.0
+"gap": 0.0,
+"priority": true
 },
 &"coin": {
 "file": "res://assets/audio/sfx/coin_pickup.wav",
@@ -240,27 +243,32 @@ cues = {
 &"level_up": {
 "file": "res://assets/audio/sfx/level_up.wav",
 "gain": 1.0,
-"gap": 0.2
+"gap": 0.2,
+"priority": true
 },
 &"chest_open": {
 "file": "res://assets/audio/sfx/chest_open.wav",
 "gain": 1.0,
-"gap": 0.2
+"gap": 0.2,
+"priority": true
 },
 &"run_win": {
 "file": "res://assets/audio/sfx/run_win.wav",
 "gain": 1.0,
-"gap": 0.5
+"gap": 0.5,
+"priority": true
 },
 &"game_over": {
 "file": "res://assets/audio/sfx/run_lose.wav",
 "gain": 1.0,
-"gap": 0.5
+"gap": 0.5,
+"priority": true
 },
 &"run_lose": {
 "file": "res://assets/audio/sfx/run_lose.wav",
 "gain": 1.0,
-"gap": 0.5
+"gap": 0.5,
+"priority": true
 }
 }
 events = {

@@ -18,7 +18,9 @@ extends ContentDef
 ## Each row is `{file, gain, gap}`: the WAV under `res://assets/audio/sfx/`, the gain the
 ## prototype played that sound at, and the minimum time between two plays (the prototype's
 ## `MIN_GAP`, which is what keeps thirty towers from clipping). A row with no gap may repeat
-## as fast as the voice pool allows.
+## as fast as the voice pool allows. A row may also carry `priority`, which lets it take the
+## quietest voice when all of them are busy: the front end's sounds are the ones that may, so a
+## card offer or a button is never silent because a wave is loud.
 ##
 ## `events` maps a structured simulation event type to a sound id, for the events that carry
 ## no sound name of their own (`boom`, `enemy_died`, `built`, ...). A `sfx` event already

@@ -45,6 +45,7 @@ func _run() -> void:
 	_check_button_press()
 	_check_button_rehook()
 	_check_muted_press()
+	_check_full_pool()
 	_finish()
 
 
@@ -109,6 +110,39 @@ func _check_muted_press() -> void:
 	_check(sfx.presses == presses, "a muted game still sounded a button press")
 	sfx.set_muted(false)
 	button.queue_free()
+
+
+# --- a full pool -----------------------------------------------------------------------
+
+## The card sheet opens in the middle of a wave, which is exactly when every voice is busy. The
+## hand's two sounds are priority rows, so they are heard anyway; an ordinary sound is still
+## refused, so the pool stays a budget.
+func _check_full_pool() -> void:
+	_fill_pool()
+	_check(sfx.active_voices() == sfx.voice_limit(),
+		"the pool did not fill: %d of %d" % [sfx.active_voices(), sfx.voice_limit()])
+	var plain := &""
+	for id in map.cues:
+		if not bool(map.cues[id].get("priority", false)) and float(map.cues[id].get("gap", 0.0)) <= 0.0:
+			plain = id
+			break
+	_check(plain != &"", "every cue is a priority cue, so the pool is not a budget")
+	if plain != &"":
+		_check(not sfx.play(plain, NAN, NAN), "an ordinary sound played into a full pool")
+	_check(bool(map.cue(&"card_offer").get("priority", false)), "the card offer is not a priority cue")
+	_check(bool(map.cue(&"card_pick").get("priority", false)), "the card pick is not a priority cue")
+	_check(sfx.play(&"card_offer", NAN, NAN), "the card offer was swallowed by a full pool")
+	_check(sfx.play(&"card_pick", NAN, NAN), "the card pick was swallowed by a full pool")
+	_check(sfx.active_voices() == sfx.voice_limit(),
+		"a priority cue changed the voice count: %d" % sfx.active_voices())
+
+
+## Every voice busy: one play of every cue in the map, in map order, until the pool is full.
+func _fill_pool() -> void:
+	for id in map.cues:
+		if sfx.active_voices() >= sfx.voice_limit():
+			return
+		sfx.play(id, NAN, NAN)
 
 
 # --- helpers ---------------------------------------------------------------------------
