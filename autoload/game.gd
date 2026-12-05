@@ -76,6 +76,8 @@ func start_run(run_id: StringName = &"threat", threat_tier: int = 0, seed_value:
 	state = Sim.create(seed_value, threat_tier, run_deck, null, difficulty, run_id, reg, levels, hero_id, hero_level, [], owned)
 	jump_to_wave(state, _debug_start_wave())
 	_offer_shown = false
+	if _debug_offer():
+		open_debug_offer(state)
 	run_started.emit(state)
 	if state.offer_active:
 		_announce_offer()
@@ -94,22 +96,66 @@ static func jump_to_wave(st: SimState, n: int) -> bool:
 	st.wave_timer = 0.0
 	st.spawn_left = 0
 	st.enemies.clear()
+	# the offers of the waves the jump flies over are behind the run, so the next one it owes is
+	# the first at or after the wave it lands on. Without this the run still owes the run's first
+	# offer, a wave it has already passed, `Cards.due` never matches again, and a jumped run opens
+	# no hand for the rest of the run: the sheet at wave 6 or 9 could not be reached at all.
+	st.offer_index = offers_passed(st.offer_waves, n)
 	return true
+
+
+## How many of `offer_waves` come before `wave`: the offers a jump to `wave` leaves behind. The
+## one at `wave` itself is not counted, so landing on an offer wave still owes that offer when
+## the wave clears, the way a run that played to it would.
+static func offers_passed(offer_waves: Array[int], wave: int) -> int:
+	var count := 0
+	for offer_wave in offer_waves:
+		if offer_wave < wave:
+			count += 1
+	return count
+
+
+## A hand at run start, for `?offer=1` on the web page or `--offer` on the command line: the
+## sheet opens without a wave to clear, so it can be captured and tapped in a build nobody has
+## played to wave 3 yet. It is the run's own hand out of the run's own generator, and the offer
+## the run would have owed next is left owed, so a run opened this way still gets its offers in
+## order afterwards. Returns true when a hand opened.
+static func open_debug_offer(st: SimState) -> bool:
+	if st == null or st.offer_active:
+		return false
+	var owed: int = st.offer_index
+	var opened := Cards.open(st)
+	st.offer_index = owed
+	return opened
 
 
 ## The wave a debug jump asked for: `?wave=N` on the web page, or `--wave N` on the command line
 ## (which is what a shot script uses). 0 means no jump. This is a debug hook and it ships in the
 ## web build as asked; it is read once, at run start, and it changes nothing else.
 func _debug_start_wave() -> int:
+	return _debug_int("wave")
+
+
+## True when the page asked for a hand at run start: `?offer=1`, or `--offer` on the command
+## line. Read once, at run start, like the wave jump and by the same reader.
+func _debug_offer() -> bool:
+	return _debug_int("offer") > 0
+
+
+## One debug number off the command line (`--key=N` or `--key N`) or, in the web build, off the
+## page's query string (`?key=N`). 0 when it is not there or is not a number, so a hook nobody
+## asked for reads as off.
+func _debug_int(key: String) -> int:
 	var raw: String = ""
 	var argv: PackedStringArray = OS.get_cmdline_user_args()
+	var flag := "--" + key
 	for i in range(argv.size()):
-		if argv[i].begins_with("--wave="):
-			raw = argv[i].substr(7)
-		elif argv[i] == "--wave" and i + 1 < argv.size():
+		if argv[i].begins_with(flag + "="):
+			raw = argv[i].substr(flag.length() + 1)
+		elif argv[i] == flag and i + 1 < argv.size():
 			raw = argv[i + 1]
 	if raw == "" and OS.has_feature("web"):
-		raw = _query_value(String(JavaScriptBridge.eval("location.search", true)), "wave")
+		raw = _query_value(String(JavaScriptBridge.eval("location.search", true)), key)
 	return int(raw) if raw.is_valid_int() else 0
 
 

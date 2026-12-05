@@ -806,9 +806,18 @@ separate from `enemy_stats`, so logging cannot advance the gameplay RNG.
 `?wave=N` on the web page, or `--wave N` on the command line, starts a run at wave N instead of
 wave 1 (`Game.jump_to_wave`, read once at run start by `Game._debug_start_wave`). The run is set up
 as if wave `N-1` had just ended, so the next step starts wave N the ordinary way; it grants no
-coins, so it is a way to look at a run and not a way to win one. It exists so a screen that only
-appears later, the first card offer at wave 3, can be reached in a browser without playing to it.
-It ships in the web build.
+coins, so it is a way to look at a run and not a way to win one. The offers of the waves it flies
+over are behind it (`Game.offers_passed` sets `offer_index`), so a jump to wave 6 owes the wave 6
+hand rather than a wave it has already passed. It exists so a screen that only appears later, the
+card offers at waves 3, 6 and 9, can be reached in a browser without playing to it.
+
+`?offer=1` on the web page, or `--offer` on the command line, opens a card hand at run start
+(`Game.open_debug_offer`), so the sheet can be captured and tapped with no wave to clear. The hand
+is the run's own, out of the run's own generator, and the offer the run would have owed next is
+left owed, so a run opened this way still gets its offers in order.
+
+Both ship in the web build. Both are read once, at run start, by one reader (`Game._debug_int`),
+which takes `--key=N` or `--key N` from the command line and `?key=N` from the page.
 
 ### 7.4 The bench
 

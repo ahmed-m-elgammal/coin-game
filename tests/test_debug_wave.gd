@@ -9,6 +9,10 @@ extends SceneTree
 ##            starts wave 3 with its spawns, so the run is the run and not a dressed-up state.
 ##   offer    wave 3 is the first card offer, so a jump to 3 reaches the card sheet without
 ##            playing to it: the offer opens when wave 3 is cleared.
+##   owed     a jump past an offer wave leaves that offer behind and still owes the one it lands
+##            on, so a run jumped to wave 6 opens the wave 6 hand and not nothing at all.
+##   hand     a hand can be opened at run start (`?offer=1`) for a build nobody has played to
+##            wave 3 yet, and the run's own next offer is still owed after it.
 ##   query    the page's search string is read for one value, and nothing is invented.
 
 const DT := 1.0 / 60.0
@@ -57,6 +61,48 @@ func _run() -> int:
 			break
 	_expect(offer.offer_active, "the offer never opened after a jump to wave 3")
 	_expect(offer.offer_cards.size() > 0, "the offer opened with no cards in it")
+
+	# a jump past an offer wave leaves that offer behind, so the run still owes the one it lands
+	# on: with offer_index left at 0 the run owes a wave it has already passed, `Cards.due` never
+	# matches again, and the sheet at wave 6 or 9 is unreachable however well the run plays
+	var past: SimState = _fresh()
+	_expect(game.jump_to_wave(past, 4), "wave 4 did not jump")
+	_expect(past.offer_index == 1, "a jump to wave 4 left offer_index at %d, expected 1" % past.offer_index)
+	var at_six: SimState = _fresh()
+	game.jump_to_wave(at_six, 6)
+	_expect(at_six.offer_index == 1, "a jump to wave 6 left offer_index at %d, expected 1" % at_six.offer_index)
+	_expect(Cards.due(at_six, 6), "a jump to wave 6 did not owe the wave 6 offer")
+	_expect(not Cards.due(at_six, 5), "a jump to wave 6 owed an offer for wave 5")
+	var at_nine: SimState = _fresh()
+	game.jump_to_wave(at_nine, 9)
+	_expect(at_nine.offer_index == 2, "a jump to wave 9 left offer_index at %d, expected 2" % at_nine.offer_index)
+	_expect(Cards.due(at_nine, 9), "a jump to wave 9 did not owe the wave 9 offer")
+
+	# and the wave 6 hand really opens in a played run, not only in the index arithmetic. The
+	# autopilot takes the card, so the proof is the offer count and the wave it followed
+	var played: SimState = _fresh()
+	game.jump_to_wave(played, 6)
+	var offered := false
+	for i in range(200000):
+		if played.stats.offers > 0:
+			offered = true
+			break
+		if played.over:
+			break
+		SimAutopilot.steer(played, dir)
+		Sim.step(played, DT, dir[0], dir[1])
+		SimAutopilot.economy(played)
+		SimAutopilot.resolve_offer(played)
+	_expect(offered, "a run jumped to wave 6 never opened a hand")
+	_expect(played.offer_wave == 6, "the jumped run's first hand followed wave %d, expected 6" % played.offer_wave)
+
+	# a hand at run start, so the sheet can be captured in a build nobody has played to wave 3
+	var hand: SimState = _fresh()
+	_expect(game.open_debug_offer(hand), "the debug hand did not open at run start")
+	_expect(hand.offer_active, "the debug hand left the run unpaused")
+	_expect(hand.offer_cards.size() > 0, "the debug hand opened with nothing to pick")
+	_expect(hand.offer_index == 0, "the debug hand consumed the run's own first offer")
+	_expect(not game.open_debug_offer(hand), "a second debug hand opened on top of an open one")
 
 	_expect(game._query_value("?wave=6", "wave") == "6", "the query reader missed its only value")
 	_expect(game._query_value("?seed=2&wave=9&x=1", "wave") == "9", "the query reader missed a later value")
