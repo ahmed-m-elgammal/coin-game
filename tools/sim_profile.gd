@@ -2,6 +2,15 @@ extends SceneTree
 ## Where the simulation step's time goes, by system, over one fixed seeded run.
 ##
 ##   godot --headless --path . --script tools/sim_profile.gd -- --seed 2026 --steps 72000
+##   ... -- --balance count_per_wave=8   # the crowd case: tests/bench/cases/crowd90.json
+##
+## `--crowd N` holds N live enemies from wave 10 on, topped up through the simulation's own
+## spawner (Waves.spawn_enemy) on a ring around the castle, and makes the castle unkillable so
+## the run lasts. It is a harness stress, not a gameplay change: it is how a 90 enemy tier is
+## measured before one is authored. Same seed, same autopilot, so it can be re-run.
+##
+## `--balance k=v,k=v` sets Balance numbers on this run only, the same override a bench case's
+## "balance" block applies, so the crowd case and this tool play the same run.
 ##
 ## Replays Sim.step's own call list with a timer round each system, driven by the bench
 ## autopilot, so the run is the one the bench plays. Reports avg / p99 / max in microseconds
@@ -17,12 +26,21 @@ func _initialize() -> void:
 	var seed_value := 2026
 	var steps := 72000
 	var args := OS.get_cmdline_user_args()
+	var bal: Balance = null
+	var crowd := 0
 	for i in range(args.size() - 1):
 		if args[i] == "--seed":
 			seed_value = int(args[i + 1])
 		if args[i] == "--steps":
 			steps = int(args[i + 1])
-	var st: SimState = Sim.create(seed_value)
+		if args[i] == "--crowd":
+			crowd = int(args[i + 1])
+		if args[i] == "--balance":
+			bal = Sim.balance().duplicate()
+			for pair in args[i + 1].split(","):
+				var kv := pair.split("=")
+				bal.set(kv[0], float(kv[1]))
+	var st: SimState = Sim.create(seed_value, 0, [], bal)
 	var dt: float = Sim.step_dt(st)
 	var steer := PackedFloat64Array([0.0, 0.0])
 	var cols := {}
@@ -31,10 +49,24 @@ func _initialize() -> void:
 	var total := PackedFloat64Array()
 	var peak := {"enemies": 0, "shots": 0, "drops": 0, "helpers": 0, "buildings": 0}
 	var ran := 0
-	var wave_peak := {}
+	var slow: Array = []
+	var prev_enemies := 0
+	if crowd > 0:
+		st.base_hp = 1.0e9
+		st.base_max = 1.0e9
+	var ring := 0
 	for n in range(steps):
 		if st.over:
 			break
+		if crowd > 0 and st.wave >= 10:
+			while st.enemies.size() < crowd:
+				var e: SimState.EnemyState = Waves.spawn_enemy(st)
+				var a: float = PI * 2.0 * float(ring % 97) / 97.0
+				var r: float = 8.0 + 3.0 * float(ring % 3)
+				e.x = st.bal.base_x + cos(a) * r
+				e.y = st.bal.base_y + sin(a) * r
+				ring += 1
+			st.events.clear()
 		var t0 := Time.get_ticks_usec()
 		Autopilot.steer(st, steer)
 		var t1 := Time.get_ticks_usec()
@@ -57,6 +89,15 @@ func _initialize() -> void:
 		Autopilot.resolve_offer(st)
 		st.events.clear()
 		var t9 := Time.get_ticks_usec()
+		if t8 - t1 > 2500:
+			var parts := {"waves": t2 - t1, "player": t3 - t2, "enemies": t4 - t3, "towers": t5 - t4, "shots": t6 - t5, "drops": t7 - t6, "helpers": t8 - t7}
+			var worst := ""
+			var wv := -1
+			for k in parts:
+				if parts[k] > wv:
+					wv = parts[k]
+					worst = k
+			slow.append("step %d wave %d: %d us, worst %s %d us, enemies %d (was %d), drops %d, spawn_left %d" % [n, st.wave, t8 - t1, worst, wv, st.enemies.size(), prev_enemies, st.drops.size(), st.spawn_left])
 		cols["autopilot"].append((t1 - t0) + (t9 - t8))
 		cols["waves"].append(t2 - t1)
 		cols["player"].append(t3 - t2)
@@ -71,6 +112,7 @@ func _initialize() -> void:
 		peak["drops"] = maxi(peak["drops"], st.drops.size())
 		peak["helpers"] = maxi(peak["helpers"], st.helpers.size())
 		peak["buildings"] = maxi(peak["buildings"], st.buildings.size())
+		prev_enemies = st.enemies.size()
 		ran += 1
 	print("sim_profile: seed %d, %d steps, final wave %d, outcome %s" % [seed_value, ran, st.wave, st.outcome])
 	print("sim_profile: peaks %s" % JSON.stringify(peak))
@@ -84,6 +126,13 @@ func _initialize() -> void:
 		var share := "" if s == "autopilot" else "%.1f%%" % (100.0 * _avg(c) / sum_avg)
 		print("%-10s %9.1f %9.1f %9.1f %10s" % [s, _avg(c), _pct(c, 0.99), _max(c), share])
 	print("%-10s %9.1f %9.1f %9.1f   (sim only, budget %.0f us)" % ["STEP", _avg(total), _pct(total, 0.99), _max(total), BUDGET_US])
+	var over_budget := 0
+	for v in total:
+		if v > BUDGET_US:
+			over_budget += 1
+	print("sim_profile: %d of %d steps over %.0f us; %d steps over 2500 us" % [over_budget, ran, BUDGET_US, slow.size()])
+	for line in slow.slice(0, 25):
+		print("slow: " + line)
 	quit(0)
 
 
