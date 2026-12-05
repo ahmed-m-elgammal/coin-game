@@ -10,6 +10,7 @@ sfx_gain = 1.0
 music_gain = 0.42
 max_voices = 14
 hear_range = 14.0
+ui_press = &"ui_tap"
 cues = {
 &"ui_tap": {
 "file": "res://assets/audio/sfx/ui_tap.wav",

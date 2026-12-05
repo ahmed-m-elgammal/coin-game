@@ -16,6 +16,13 @@
 ## The two switches the HUD owns (mute and music) and the settings screen's battery saver are
 ## pushed in by `Services`, which owns the save (T7.3); this node only holds the state the
 ## mixer reads, so a button is never lying about what it does.
+##
+## The front end's sounds live here too: the lobby bed, a press for every button, and the
+## moments a screen has but the simulation does not (the chest, the run's last stinger, the
+## level 7 active). They hook the scene tree and the `Game` signals, never a screen: the audio
+## layer listens for a `BaseButton` entering the tree and for `Game.run_ended`, so a screen can
+## be rebuilt, renamed or replaced and still make its sounds. What each of those moments sounds
+## like is data in the same map as everything else.
 extends Node
 
 ## Emitted when either switch changes, so a button can redraw without polling.
@@ -26,6 +33,9 @@ const MUSIC_BUS := &"Music"
 ## A muted bus is turned all the way down rather than stopped, so a sound already playing
 ## fades out instead of being cut.
 const SILENT_DB := -80.0
+## Set on a button this node has already hooked, so a button that leaves the tree and comes
+## back does not sound its press twice.
+const PRESS_HOOK := &"sfx_press_hooked"
 
 ## Every sound off. Music is a separate switch, as it is on every phone game.
 var muted: bool = false
@@ -36,6 +46,8 @@ var haptics_on: bool = true
 ## Battery saver: fewer frames, and the music stops, which is where a phone run spends its
 ## battery. The setting itself is `Services.settings`.
 var battery_saver: bool = false
+## How many button presses this node has sounded. A test reads it.
+var presses: int = 0
 
 ## The audio map (T7.2). Loaded from the registry at boot; a test can inject one.
 var map: AudioDef = null
@@ -54,6 +66,7 @@ func _ready() -> void:
 	_build_pool()
 	_build_music()
 	_apply_levels()
+	_hook_buttons()
 	# the game opens on the lobby, so the lobby has a bed from the first frame. `play_music`
 	# is a no-op when that context is already playing, so a screen that re-shows itself never
 	# restarts it.
@@ -297,6 +310,47 @@ func handle(state: SimState, events: Array) -> void:
 			x = state.player.x
 			y = state.player.y
 		play(sound, x, y)
+
+
+# --- the front end: every button -------------------------------------------------------
+
+## A press for every button, wherever it lives. The audio layer watches the tree instead of
+## the screens: `node_added` catches a button built by any screen, including one built later,
+## and the walk at boot catches the ones the scene already had. Nothing in `ui/` has to know
+## that a button makes a sound, which is what lets a screen be rebuilt without losing it.
+func _hook_buttons() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	tree.node_added.connect(_on_node_added)
+	_hook_buttons_under(tree.root)
+
+
+func _on_node_added(node: Node) -> void:
+	if node is BaseButton:
+		_hook_button(node as BaseButton)
+
+
+func _hook_buttons_under(node: Node) -> void:
+	if node is BaseButton:
+		_hook_button(node as BaseButton)
+	for child in node.get_children():
+		_hook_buttons_under(child)
+
+
+func _hook_button(button: BaseButton) -> void:
+	if button == null or button.has_meta(PRESS_HOOK):
+		return
+	button.set_meta(PRESS_HOOK, true)
+	button.pressed.connect(_on_button_pressed.bind(button))
+
+
+## The press itself. A muted game is silent, which is the point of the switch.
+func _on_button_pressed(_button: BaseButton) -> void:
+	if map == null:
+		return
+	if play(map.ui_press):
+		presses += 1
 
 
 # --- music -----------------------------------------------------------------------------

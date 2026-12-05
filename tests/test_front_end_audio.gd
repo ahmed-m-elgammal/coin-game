@@ -1,0 +1,130 @@
+extends SceneTree
+## Proves the front end's sound: the lobby has a bed from the first frame, and every button
+## in the tree sounds its press wherever it was built and whoever built it.
+##
+##   godot --headless --path . --script tests/test_front_end_audio.gd
+##
+## Nothing here needs a speaker: a sound that played is a sound id in the map's play log, and
+## the pool, the bus and the context are all state the audio server exposes.
+##
+## Exit: 0 pass, 1 failure.
+
+const MAP_PATH := "res://data/audio/sfx_map.tres"
+
+var failures := 0
+var checks := 0
+var phase := 0
+var sfx: Node = null
+var map: AudioDef = null
+
+
+func _process(_delta: float) -> bool:
+	phase += 1
+	if phase < 2:
+		# the autoloads run `_ready` on the first frame, so the bed is only playing from here
+		return false
+	_run()
+	return true
+
+
+func _run() -> void:
+	var reg := DataRegistry.load_all("res://data")
+	_check(reg.problems.is_empty(), "the data set does not validate: %s" % str(reg.problems))
+	if not reg.problems.is_empty():
+		_finish()
+		return
+	map = load(MAP_PATH) as AudioDef
+	_check(map != null, "there is no audio map at %s" % MAP_PATH)
+	sfx = get_root().get_node_or_null("Sfx")
+	_check(sfx != null, "there is no Sfx autoload")
+	if map == null or sfx == null:
+		_finish()
+		return
+	sfx.use_map(map)
+	_check_lobby_bed()
+	_check_button_press()
+	_check_button_rehook()
+	_check_muted_press()
+	_finish()
+
+
+# --- the lobby -------------------------------------------------------------------------
+
+## The front door has music before anything is pressed, and it is the lobby bed.
+func _check_lobby_bed() -> void:
+	_check(sfx.music_context() == &"menu", "the game opened on %s, not the lobby" % sfx.music_context())
+	var music: AudioStreamPlayer = sfx.get_node_or_null("Music")
+	_check(music != null, "there is no music player")
+	if music == null:
+		return
+	_check(music.playing, "the lobby bed is not playing")
+	var track: Dictionary = map.track(&"menu")
+	_check(String(track.get("file", "")) == "res://assets/audio/music/music_menu.ogg",
+		"the lobby context plays %s, not the bed" % track.get("file", "nothing"))
+	_check(music.stream != null and music.stream is AudioStreamOggVorbis, "the bed is not an Ogg stream")
+	_check(music.bus == &"Music", "the bed is on %s, not the Music bus" % music.bus)
+
+
+# --- every button ----------------------------------------------------------------------
+
+## A button built after the audio layer booted, inside a container that is added in one go.
+func _check_button_press() -> void:
+	var presses: int = sfx.presses
+	var parent := Control.new()
+	var button := Button.new()
+	button.name = "AnyButton"
+	parent.add_child(button)
+	get_root().add_child(parent)
+	_check(button.has_meta(sfx.PRESS_HOOK), "a button added to the tree was not hooked")
+	OS.delay_msec(80)
+	button.pressed.emit()
+	_check(sfx.presses == presses + 1, "a button press did not sound (%d, was %d)" % [sfx.presses, presses])
+	_check(sfx._last_ms.has(map.ui_press), "the press did not play the map's ui_press cue")
+	parent.queue_free()
+
+
+## A button that leaves the tree and comes back sounds one press, not two.
+func _check_button_rehook() -> void:
+	var button := Button.new()
+	button.name = "TwiceButton"
+	get_root().add_child(button)
+	button.reparent(get_root())
+	var presses: int = sfx.presses
+	OS.delay_msec(80)
+	button.pressed.emit()
+	_check(sfx.presses == presses + 1,
+		"a re-added button sounded %d presses, not 1" % (sfx.presses - presses))
+	button.queue_free()
+
+
+## Mute means mute: the switch is a promise about what the device does.
+func _check_muted_press() -> void:
+	var button := Button.new()
+	button.name = "MutedButton"
+	get_root().add_child(button)
+	sfx.set_muted(true)
+	var presses: int = sfx.presses
+	OS.delay_msec(80)
+	button.pressed.emit()
+	_check(sfx.presses == presses, "a muted game still sounded a button press")
+	sfx.set_muted(false)
+	button.queue_free()
+
+
+# --- helpers ---------------------------------------------------------------------------
+
+func _check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		printerr("test_front_end_audio: FAIL %s" % message)
+
+
+func _finish() -> void:
+	if failures == 0:
+		print("test_front_end_audio: %d checks, 0 failures" % checks)
+		print("test_front_end_audio: RESULT: PASS")
+	else:
+		print("test_front_end_audio: %d checks, %d failures" % [checks, failures])
+		print("test_front_end_audio: RESULT: FAIL")
+	quit(1 if failures > 0 else 0)

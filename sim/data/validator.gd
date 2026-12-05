@@ -828,6 +828,8 @@ static func _check_v21_audio(reg: DataRegistry, problems: Array[String], warning
 		var sound: StringName = audio.events[type]
 		if not audio.cues.has(sound):
 			_problem(problems, rel, "V21", "event %s plays %s, which is not a cue" % [type, sound])
+	if not audio.cues.has(audio.ui_press):
+		_problem(problems, rel, "V21", "ui_press %s is not a cue, so no button can sound" % audio.ui_press)
 	for context in audio.music:
 		var track: Dictionary = audio.music[context]
 		var path := String(track.get("file", ""))

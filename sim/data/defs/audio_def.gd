@@ -26,6 +26,10 @@ extends ContentDef
 ##
 ## `music` is keyed by context (`menu`, `run`, `boss`): the OGG under
 ## `res://assets/audio/music/` and its gain relative to `music_gain`.
+##
+## `ui_press` is the cue a button plays when nothing more specific is said about it. It is a
+## row here rather than a name in `Sfx` for the same reason every other sound is: a button's
+## sound is a decision about the game, not about the code.
 
 ## The prototype's `out.gain`: the overall output the mute button takes to zero.
 @export var master_gain: float = 0.5
@@ -46,6 +50,8 @@ extends ContentDef
 ## Sound id -> music context, for a sound that changes the track (the boss arrival, an end
 ## screen). Empty for a sound that leaves the music alone.
 @export var music_cues: Dictionary = {}
+## The cue every button plays unless the map names a different one for it.
+@export var ui_press: StringName = &"ui_tap"
 
 
 ## The cue row for a sound id, or an empty dictionary.
