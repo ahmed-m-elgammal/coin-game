@@ -320,3 +320,5 @@ quest.reset,New quests come with the next day on this device.,Las misiones nueva
 quest.empty,No quests today.,No hay misiones hoy.
 quest.err.unknown,That quest is not one of today's.,Esa misión no es de hoy.
 quest.err.unfinished,Not finished yet.,Aún no está terminada.
+title.tab.home,Home,Inicio
+title.tab.cards,Cards,Cartas

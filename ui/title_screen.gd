@@ -12,6 +12,7 @@ extends Control
 var tier: int = 0
 
 var _play: Button = null
+var _tabs: LobbyTabs = null
 var _settings: Button = null
 var _logo: TitleLogo = null
 var _crest: Control = null
@@ -113,11 +114,19 @@ func _build() -> void:
 	_play.pressed.connect(_on_play)
 	add_child(_play)
 
+	# upright: the bottom tab bar replaces the two tile rows
+	_tabs = LobbyTabs.new()
+	_tabs.name = "Tabs"
+	_tabs.tab_pressed.connect(_on_tab)
+	add_child(_tabs)
+
 	# a soft prompt over the board
 	UiKit.used_keys.append("title.prompt")
 	_prompt = UiKit.outlined(UiKit.label(Loc.key("title.prompt"), 17, Color(1.0, 0.97, 0.88)))
 	_prompt.name = "Prompt"
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# the Play button already says it; the line was a second copy and ran off the edge at 1920
+	_prompt.visible = false
 	add_child(_prompt)
 
 	# the difficulty being played, a plain label (no tabs while there is one tier)
@@ -152,9 +161,16 @@ func _layout() -> void:
 	_set_box(_crest, Vector2.ZERO, crest_size)
 	# Play
 	var play_size := Vector2(clampf(w * 0.30, 200.0, 330.0), clampf(h * 0.22, 66.0, 104.0))
+	var tabs_h := LobbyTabs.HEIGHT
 	if not wide:
-		play_size = Vector2(w, 88.0)
-	_set_box(_play, Vector2(w - play_size.x, h - play_size.y), play_size)
+		play_size = Vector2(w - 2.0 * gap, 76.0)
+	_tabs.visible = not wide
+	_bottom.visible = wide
+	if wide:
+		_set_box(_play, Vector2(w - play_size.x, h - play_size.y), play_size)
+	else:
+		_set_box(_tabs, Vector2(0.0, h - tabs_h), Vector2(w, tabs_h))
+		_set_box(_play, Vector2(gap, h - tabs_h - gap - play_size.y), play_size)
 	# the bottom menu
 	var row_w := 4.0 * MenuTile.TILE + 3.0 * gap
 	if wide:
@@ -168,21 +184,20 @@ func _layout() -> void:
 		var col_h := 3.0 * tile_h + 2.0 * gap
 		_set_box(_side, Vector2(0.0, minf(h - col_h - gap, maxf(crest_size.y + gap, (h - col_h) * 0.5))), Vector2(MenuTile.TILE, col_h))
 	else:
-		_side.vertical = false
-		var rw := 3.0 * MenuTile.TILE + 2.0 * gap
-		_set_box(_side, Vector2(0.0, _bottom.position.y - gap - tile_h), Vector2(rw, tile_h))
+		# upright: a column on the right edge, under the gear, clear of the tab bar and Play
+		_side.vertical = true
+		var col_h2 := 3.0 * tile_h + 2.0 * gap
+		_set_box(_side, Vector2(w - MenuTile.TILE - 4.0, maxf(gear + gap, minf(crest_size.y + gap + w * 0.92 * (150.0 / 340.0) + gap, _play.position.y - DIFFICULTY_H - 6.0 - col_h2))), Vector2(MenuTile.TILE, col_h2))
 	# the logo: centred, between the crest and the gear
 	var logo_w := clampf(w * (0.38 if wide else 0.92), 240.0, 520.0)
 	var logo_h := logo_w * (150.0 / 340.0)
 	var logo_y := 4.0 if wide else crest_size.y + gap
 	_set_box(_logo, Vector2((w - logo_w) * 0.5, logo_y), Vector2(logo_w, logo_h))
-	_set_box(_difficulty, Vector2((w - DIFFICULTY_W) * 0.5, logo_y + logo_h + 2.0), Vector2(DIFFICULTY_W, DIFFICULTY_H))
+	# the tier label sits right above Play, so it reads as Play's label and not as a caption
+	_set_box(_difficulty, Vector2(_play.position.x + (play_size.x - DIFFICULTY_W) * 0.5, _play.position.y - DIFFICULTY_H - 2.0), Vector2(DIFFICULTY_W, DIFFICULTY_H))
 	# the prompt, over the board's lower middle
 	var prompt_w := play_size.x
-	if wide:
-		_set_box(_prompt, Vector2(w - prompt_w, _play.position.y - 30.0), Vector2(prompt_w, 26.0))
-	else:
-		_set_box(_prompt, Vector2(w * 0.5 - prompt_w * 0.5, _side.position.y - 30.0), Vector2(prompt_w, 26.0))
+	_set_box(_prompt, Vector2(w * 0.5 - prompt_w * 0.5, _play.position.y - 30.0), Vector2(prompt_w, 26.0))
 	if unit < 0.0:
 		return
 
@@ -260,6 +275,16 @@ func _on_settings() -> void:
 	if screen.has_signal("closed"):
 		screen.closed.connect(show_screen, CONNECT_ONE_SHOT)
 	screen.show_screen()
+
+
+func _on_tab(tab: StringName) -> void:
+	match tab:
+		&"heroes":
+			_on_meta(MetaScreen.Mode.HEROES)
+		&"cards":
+			_on_meta(MetaScreen.Mode.COLLECTION)
+		&"upgrade":
+			_on_meta(MetaScreen.Mode.UPGRADE)
 
 
 func _on_meta(which: int) -> void:
