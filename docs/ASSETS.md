@@ -1,0 +1,469 @@
+# Assets
+The complete asset inventory for coinkeep, derived from the content bible. Every file the
+game needs is listed here with its exact path, format, size and licence rule. This document is
+also the manifest: a file that is not in this table does not go in the repository, and a file
+in the repository that is not in this table is a review blocker (`agents.md` section 8).
+
+Placeholder art uses these exact paths and names. A placeholder is a flat silhouette or a
+solid colour at the stated pixel size or triangle budget, so swapping in the final asset is a
+file replacement with no code and no data change.
+
+## 1. Naming and paths
+
+Data ids are `camelCase` and match the content bible. File names are the same id in
+`snake_case`, prefixed with the category:
+
+```
+<category>_<snake_id>[_<variant>][_l<level>].<ext>
+```
+
+| Category | Path pattern | Example |
+|---|---|---|
+| Card icon | `assets/icons/cards/card_<id>.png` | `card_sharp_arrows.png` |
+| Hero model | `assets/models/heroes/hero_<id>.glb` | `hero_bannerlord.glb` |
+| Hero icon | `assets/icons/heroes/hero_<id>.png` | `hero_tinker.png` |
+| Enemy model | `assets/models/enemies/enemy_<id>.glb` | `enemy_shieldbearer.glb` |
+| Boss model | `assets/models/bosses/boss_<id>.glb` | `boss_grave_lord.glb` |
+| Tower model | `assets/models/towers/tower_<id>_l<1-7>.glb` | `tower_archer_l3.glb` |
+| Baked tower mesh | `assets/baked/tower_<id>_<1-7>.res` | `tower_archer_3.res` |
+| Prop model | `assets/models/props/<name>.glb` | `castle_l2.glb` |
+| Scenery model | `assets/models/scenery/<name>.glb` | `tree_pine_a.glb` |
+| Tool icon | `assets/icons/tools/tool_<id>.png` | `tool_powder_keg.png` |
+| UI element | `assets/icons/ui/<name>.png` | `icon_coin.png` |
+| Sound effect | `assets/audio/sfx/<name>.wav` | `tower_fire_cannon.wav` |
+| Music | `assets/audio/music/music_<name>.ogg` | `music_run.ogg` |
+| Font | `assets/fonts/font_<role>.<ext>` | `font_ui.ttf` |
+
+Two ids that exist in two categories keep the category prefix and stay distinguishable:
+`hero_necromancer` and `enemy_necromancer` are different files in different folders.
+
+## 2. Formats and budgets
+
+| Kind | Format | Size or budget | Import settings |
+|---|---|---|---|
+| Character, enemy, boss, tower model | GLB, embedded textures | hero 4,000 tris, enemy 2,000, boss 6,000, tower level 1,200 | Root Type `Node3D` (or `Skeleton3D` for characters), animations to `.res`, LODs off, shadows on for characters and towers |
+| Prop and scenery model | GLB | prop 3,000, scenery 800 | Same, shadows off for deep scenery |
+| Texture | PNG inside the GLB, or a shared `colormap.png` per pack | 1024 for heroes, bosses, towers; 512 for enemies and props | Metallic 0, roughness at least 0.75; ETC2/ASTC for Android, uncompressed for web |
+| Icon | PNG, RGBA, transparent background | 256x256 for cards, heroes, enemies, towers, tools; 128x128 for bosses' small badge | Filter on, mipmaps off, no compression on the icon atlas |
+| UI element | PNG, RGBA, nine-patch where stated | As listed per row | Filter on, nine-patch margins set in the theme |
+| Sound effect | WAV, mono, 44.1 kHz, 16 bit | As listed per row, under 0.3 MB total per file | No looping |
+| Music | OGG Vorbis, stereo, 44.1 kHz, quality 5 | 60 to 90 s loop, loop point at bar 0 | Loop on, single stream |
+| Font | TTF or OTF | Two weights, regular and bold, Latin plus the glyphs Spanish needs | Dynamic font, no bitmap |
+
+Budget for the whole set: models under 9 MB, icons under 5 MB, audio under 2 MB. The web pck
+target is 14 MB after Brotli, and the build reports the real size on every deploy
+(`docs/ARCHITECTURE.md` section 12).
+
+## 3. Licence and source rule
+
+Every asset is in one of these five categories, and a row that cannot name its category does
+not ship.
+
+| Category | Licence | Source rule |
+|---|---|---|
+| 3D models and their textures | CC0 1.0 | Kenney and KayKit kits only, from the same families the prototype used. A new model is a kitbash of pieces already in those kits, or a new CC0 model from the same authors. No commissioned or scraped models without a written licence recorded here |
+| Icons and UI art | Project owned, or CC0 | Drawn for this project, or CC0. One category never mixes the two: either every card icon is drawn here or every card icon is CC0 |
+| Fonts | SIL OFL 1.1 | One open font family, licence file committed beside it as `assets/fonts/OFL.txt` |
+| Sound effects | Project owned | Rendered once from the prototype's own synth (port plan 2.8), or synthesised for this project. No sampled third party audio |
+| Music | Project owned | Rendered from the prototype's own scheduler (port plan 2.8). No licensed tracks |
+
+Rules that follow:
+
+- No asset enters the repository without a row here naming its source and licence.
+- The CC0 packs are committed as GLB with their licence text in `assets/models/LICENSE-<pack>.txt`.
+- If a model is replaced by a commissioned one, the row's licence column changes and the old
+  file is deleted in the same commit. Two licences on one path is how a project loses track.
+- Attribution is not required by CC0, but the credits screen lists the kits anyway. That
+  screen reads from `data/i18n/strings.csv` like every other string.
+
+## 4. Cards (60 icons)
+
+One 256x256 PNG per card, `assets/icons/cards/card_<id>.png`. The icon shows the card's
+mechanic, not its rarity; rarity is the frame, which is a UI element shared by all cards.
+
+| # | Card | Family | Rarity | Unlock | Icon file |
+|---|---|---|---|---|---|
+| 1 | sharpArrows | archery | common | start | `assets/icons/cards/card_sharp_arrows.png` |
+| 2 | tautString | archery | common | start | `assets/icons/cards/card_taut_string.png` |
+| 3 | hawkEye | archery | rare | 0 | `assets/icons/cards/card_hawk_eye.png` |
+| 4 | bodkinPoints | archery | common | 0 | `assets/icons/cards/card_bodkin_points.png` |
+| 5 | focusFire | archery | rare | 4 | `assets/icons/cards/card_focus_fire.png` |
+| 6 | twinNock | archery | epic | 6 | `assets/icons/cards/card_twin_nock.png` |
+| 7 | arrowCart | archery | common | 3 | `assets/icons/cards/card_arrow_cart.png` |
+| 8 | suppressingFire | archery | rare | 7 | `assets/icons/cards/card_suppressing_fire.png` |
+| 9 | arrowRain | archery | epic | 10 | `assets/icons/cards/card_arrow_rain.png` |
+| 10 | blackPowder | siege | common | start | `assets/icons/cards/card_black_powder.png` |
+| 11 | grapeshot | siege | common | 0 | `assets/icons/cards/card_grapeshot.png` |
+| 12 | shatterShell | siege | epic | 2 | `assets/icons/cards/card_shatter_shell.png` |
+| 13 | siegeEngineer | siege | rare | 4 | `assets/icons/cards/card_siege_engineer.png` |
+| 14 | mortarEmplacement | siege | rare | 7 | `assets/icons/cards/card_mortar_emplacement.png` |
+| 15 | heavyShot | siege | common | 6 | `assets/icons/cards/card_heavy_shot.png` |
+| 16 | siegeShot | siege | rare | 8 | `assets/icons/cards/card_siege_shot.png` |
+| 17 | chainPowder | siege | epic | 8 | `assets/icons/cards/card_chain_powder.png` |
+| 18 | temperedBlade | hero | common | start | `assets/icons/cards/card_tempered_blade.png` |
+| 19 | magnet | hero | common | start | `assets/icons/cards/card_magnet.png` |
+| 20 | quickHands | hero | common | 0 | `assets/icons/cards/card_quick_hands.png` |
+| 21 | lightBoots | hero | common | 2 | `assets/icons/cards/card_light_boots.png` |
+| 22 | huntersMark | hero | rare | 5 | `assets/icons/cards/card_hunters_mark.png` |
+| 23 | longstride | hero | rare | 5 | `assets/icons/cards/card_longstride.png` |
+| 24 | piercingBolt | hero | rare | 6 | `assets/icons/cards/card_piercing_bolt.png` |
+| 25 | coinBlade | hero | epic | 7 | `assets/icons/cards/card_coin_blade.png` |
+| 26 | rallyCry | hero | epic | 7 | `assets/icons/cards/card_rally_cry.png` |
+| 27 | whirlwind | hero | epic | 9 | `assets/icons/cards/card_whirlwind.png` |
+| 28 | reinforcedWalls | castle | common | start | `assets/icons/cards/card_reinforced_walls.png` |
+| 29 | barbican | castle | common | 1 | `assets/icons/cards/card_barbican.png` |
+| 30 | spikes | castle | common | 1 | `assets/icons/cards/card_spikes.png` |
+| 31 | moat | castle | rare | 1 | `assets/icons/cards/card_moat.png` |
+| 32 | mortar | castle | rare | 3 | `assets/icons/cards/card_mortar.png` |
+| 33 | boilingOil | castle | rare | 3 | `assets/icons/cards/card_boiling_oil.png` |
+| 34 | arrowSlits | castle | rare | 4 | `assets/icons/cards/card_arrow_slits.png` |
+| 35 | secondWind | castle | epic | 8 | `assets/icons/cards/card_second_wind.png` |
+| 36 | discount | economy | common | start | `assets/icons/cards/card_discount.png` |
+| 37 | foundations | economy | common | 1 | `assets/icons/cards/card_foundations.png` |
+| 38 | purse | economy | common | 2 | `assets/icons/cards/card_purse.png` |
+| 39 | thrift | economy | common | 2 | `assets/icons/cards/card_thrift.png` |
+| 40 | tithe | economy | rare | 3 | `assets/icons/cards/card_tithe.png` |
+| 41 | interest | economy | rare | 4 | `assets/icons/cards/card_interest.png` |
+| 42 | cart | economy | rare | 4 | `assets/icons/cards/card_cart.png` |
+| 43 | assay | economy | rare | 5 | `assets/icons/cards/card_assay.png` |
+| 44 | compound | economy | epic | 8 | `assets/icons/cards/card_compound.png` |
+| 45 | bossBone | helpers | common | 5 | `assets/icons/cards/card_boss_bone.png` |
+| 46 | pack | helpers | rare | 5 | `assets/icons/cards/card_pack.png` |
+| 47 | litter | helpers | rare | 6 | `assets/icons/cards/card_litter.png` |
+| 48 | apprentice | helpers | epic | 6 | `assets/icons/cards/card_apprentice.png` |
+| 49 | kennelMaster | helpers | common | 8 | `assets/icons/cards/card_kennel_master.png` |
+| 50 | beacon | helpers | epic | 9 | `assets/icons/cards/card_beacon.png` |
+| 51 | batHunter | counters | common | start | `assets/icons/cards/card_bat_hunter.png` |
+| 52 | wardrum | counters | rare | 0 | `assets/icons/cards/card_wardrum.png` |
+| 53 | silence | counters | common | 1 | `assets/icons/cards/card_silence.png` |
+| 54 | graveSalt | counters | rare | 2 | `assets/icons/cards/card_grave_salt.png` |
+| 55 | tremorSense | counters | common | 3 | `assets/icons/cards/card_tremor_sense.png` |
+| 56 | giantSlayer | counters | rare | 7 | `assets/icons/cards/card_giant_slayer.png` |
+| 57 | bloodPact | risk | epic | 9 | `assets/icons/cards/card_blood_pact.png` |
+| 58 | goldFever | risk | epic | 9 | `assets/icons/cards/card_gold_fever.png` |
+| 59 | berserk | risk | epic | 9 | `assets/icons/cards/card_berserk.png` |
+| 60 | lastStand | risk | epic | 10 | `assets/icons/cards/card_last_stand.png` |
+
+Card icons are the largest single art block: 60 files. Placeholder policy: a solid silhouette
+of the card's family colour plus a 1-pixel border, at 256x256, so the card sheet reads
+correctly before any final art exists.
+
+## 5. Heroes (8 models, 8 icons, 8 portraits)
+
+Model budget per hero: 4,000 tris, one 1024x1024 atlas, eight animation clips (`idle`, `run`,
+`attack_sword`, `attack_alt`, `cast`, `hit`, `die`, `celebrate`). The model faces +Z in the
+file; Godot's forward is -Z, so the facing helper in `render/units.gd` handles it once
+(port plan 2.15, trap 1). Import scale per hero lives in the constant table in
+`render/units.gd`, not in the model, so an art change is one number.
+
+| # | Hero id | Model | Icon | Portrait | Source | Licence |
+|---|---|---|---|---|---|---|
+| 1 | `rogue` | `assets/models/heroes/hero_rogue.glb` | `assets/icons/heroes/hero_rogue.png` | `assets/icons/heroes/hero_rogue_portrait.png` | KayKit Adventurers, Rogue | CC0 |
+| 2 | `tinker` | `assets/models/heroes/hero_tinker.glb` | `assets/icons/heroes/hero_tinker.png` | `assets/icons/heroes/hero_tinker_portrait.png` | KayKit Adventurers, Rogue body, kitbashed pack | CC0 |
+| 3 | `ranger` | `assets/models/heroes/hero_ranger.glb` | `assets/icons/heroes/hero_ranger.png` | `assets/icons/heroes/hero_ranger_portrait.png` | KayKit Adventurers, Ranger | CC0 |
+| 4 | `falconer` | `assets/models/heroes/hero_falconer.glb` | `assets/icons/heroes/hero_falconer.png` | `assets/icons/heroes/hero_falconer_portrait.png` | KayKit Adventurers + KayKit animals, falcon | CC0 |
+| 5 | `warden` | `assets/models/heroes/hero_warden.glb` | `assets/icons/heroes/hero_warden.png` | `assets/icons/heroes/hero_warden_portrait.png` | KayKit Adventurers, Barbarian | CC0 |
+| 6 | `alchemist` | `assets/models/heroes/hero_alchemist.glb` | `assets/icons/heroes/hero_alchemist.png` | `assets/icons/heroes/hero_alchemist_portrait.png` | KayKit Adventurers, Mage, reskinned | CC0 |
+| 7 | `necromancer` | `assets/models/heroes/hero_necromancer.glb` | `assets/icons/heroes/hero_necromancer.png` | `assets/icons/heroes/hero_necromancer_portrait.png` | KayKit Skeletons, Mage variant | CC0 |
+| 8 | `bannerlord` | `assets/models/heroes/hero_bannerlord.glb` | `assets/icons/heroes/hero_bannerlord.png` | `assets/icons/heroes/hero_bannerlord_portrait.png` | KayKit Adventurers, Knight + banner prop | CC0 |
+
+## 6. Enemies (12 models, 12 icons)
+
+Model budget: 2,000 tris, 512x512 atlas, five clips (`idle`, `walk`, `attack`, `hit`, `die`).
+Flying kinds also need a `fly` idle. A kind whose mechanic changes its silhouette (Burrower
+submerged, Sapper with a pick) needs that variant in the same file as a second animation or a
+second mesh node, not a second file.
+
+| # | Enemy id | Tier | From wave | Model | Icon | Source | Licence |
+|---|---|---|---|---|---|---|---|
+| 1 | `warrior` | 0 | 1 | `assets/models/enemies/enemy_warrior.glb` | `assets/icons/enemies/enemy_warrior.png` | KayKit Skeletons, Warrior | CC0 |
+| 2 | `minion` | 0 | 3 | `assets/models/enemies/enemy_minion.glb` | `assets/icons/enemies/enemy_minion.png` | KayKit Skeletons, Minion | CC0 |
+| 3 | `bat` | 0 | 6 | `assets/models/enemies/enemy_bat.glb` | `assets/icons/enemies/enemy_bat.png` | KayKit Monsters, Bat | CC0 |
+| 4 | `mage` | 0 | 8 | `assets/models/enemies/enemy_mage.glb` | `assets/icons/enemies/enemy_mage.png` | KayKit Skeletons, Mage | CC0 |
+| 5 | `shieldbearer` | 1 | 7 | `assets/models/enemies/enemy_shieldbearer.glb` | `assets/icons/enemies/enemy_shieldbearer.png` | KayKit Skeletons, Warrior + shield | CC0 |
+| 6 | `golem` | 2 | 7 | `assets/models/enemies/enemy_golem.glb` | `assets/icons/enemies/enemy_golem.png` | KayKit Monsters, Golem | CC0 |
+| 7 | `necromancer` | 3 | 7 | `assets/models/enemies/enemy_necromancer.glb` | `assets/icons/enemies/enemy_necromancer.png` | KayKit Skeletons, Mage, dark material | CC0 |
+| 8 | `harpy` | 4 | 7 | `assets/models/enemies/enemy_harpy.glb` | `assets/icons/enemies/enemy_harpy.png` | KayKit Monsters, Harpy | CC0 |
+| 9 | `burrower` | 5 | 7 | `assets/models/enemies/enemy_burrower.glb` | `assets/icons/enemies/enemy_burrower.png` | KayKit Monsters, Worm | CC0 |
+| 10 | `sapper` | 6 | 7 | `assets/models/enemies/enemy_sapper.glb` | `assets/icons/enemies/enemy_sapper.png` | KayKit Skeletons, Minion + pick | CC0 |
+| 11 | `hexer` | 7 | 7 | `assets/models/enemies/enemy_hexer.glb` | `assets/icons/enemies/enemy_hexer.png` | KayKit Skeletons, Mage, hooded | CC0 |
+| 12 | `leech` | 8 | 7 | `assets/models/enemies/enemy_leech.glb` | `assets/icons/enemies/enemy_leech.png` | KayKit Monsters, Leech | CC0 |
+
+## 7. Bosses (11 models)
+
+Model budget: 6,000 tris, 1024x1024 atlas, the same five clips plus one `mechanic` clip. Nine
+of the eleven are scaled and re-materialled variants of an existing enemy, which is why the
+count is affordable. The other two are the Usurper and its ascended form, which use the knight
+model with a dark material and, in the ascended case, an emissive variant.
+
+| # | Boss id | Tier | Model | Built from | Licence |
+|---|---|---|---|---|---|
+| 1 | `skeleton_warlord` | 0 | `assets/models/bosses/boss_skeleton_warlord.glb` | KayKit Skeletons, Warrior, x1.4 scale, crown | CC0 |
+| 2 | `shield_captain` | 1 | `assets/models/bosses/boss_shield_captain.glb` | Shieldbearer, x1.4 scale, cape | CC0 |
+| 3 | `golem_heart` | 2 | `assets/models/bosses/boss_golem_heart.glb` | Golem, x1.3 scale, crystal core | CC0 |
+| 4 | `grave_lord` | 3 | `assets/models/bosses/boss_grave_lord.glb` | Necromancer enemy, x1.4 scale, staff | CC0 |
+| 5 | `harpy_queen` | 4 | `assets/models/bosses/boss_harpy_queen.glb` | Harpy, x1.4 scale, crest | CC0 |
+| 6 | `burrow_king` | 5 | `assets/models/bosses/boss_burrow_king.glb` | Burrower, x1.5 scale | CC0 |
+| 7 | `siege_master` | 6 | `assets/models/bosses/boss_siege_master.glb` | Sapper, x1.4 scale, banner | CC0 |
+| 8 | `hexer_lord` | 7 | `assets/models/bosses/boss_hexer_lord.glb` | Hexer, x1.4 scale, mask | CC0 |
+| 9 | `leech_mother` | 8 | `assets/models/bosses/boss_leech_mother.glb` | Leech, x1.5 scale | CC0 |
+| 10 | `usurper` | 9 | `assets/models/bosses/boss_usurper.glb` | KayKit Adventurers, Knight, dark material | CC0 |
+| 11 | `usurper_ascendant` | 10 | `assets/models/bosses/boss_usurper_ascendant.glb` | Reuse of usurper, emissive material + VFX | CC0 |
+
+## 8. Towers (8 towers, 7 levels each, 56 models)
+
+Each tower needs a model per level, because the level is visible in the silhouette and the
+player has to read the board at a glance. Cost is the reason the bake exists: 56 models is
+fine on disk, 56 draw calls is not, so every assembled level is merged into one `ArrayMesh`
+per material by `tools/merge_static.gd` and saved as `assets/baked/tower_<id>_<n>.res`.
+
+Budget per level: 1,200 tris, one shared 1024x1024 atlas per tower. Level 7 is the same
+silhouette as level 6 with one added element (a flag, a crystal, a second barrel), so the
+ladder reads at a glance without seven distinct models per tower.
+
+| Tower id | Unlock | Cost | Levels | Model pattern | Baked mesh pattern | Source |
+|---|---|---|---|---|---|---|
+| `watchtower` | start | 45 | 7 | `assets/models/towers/tower_watchtower_l<1-7>.glb` | `assets/baked/tower_watchtower_<1-7>.res` | KayKit Tower Defense, round base + lookout |
+| `archer` | start | 60 | 7 | `assets/models/towers/tower_archer_l<1-7>.glb` | `assets/baked/tower_archer_<1-7>.res` | KayKit Tower Defense, archer tower |
+| `cannon` | start | 120 | 7 | `assets/models/towers/tower_cannon_l<1-7>.glb` | `assets/baked/tower_cannon_<1-7>.res` | KayKit Tower Defense, cannon tower |
+| `mortar` | 1 | 180 | 7 | `assets/models/towers/tower_mortar_l<1-7>.glb` | `assets/baked/tower_mortar_<1-7>.res` | KayKit Tower Defense, cannon + elevated barrel |
+| `ballista` | 3 | 200 | 7 | `assets/models/towers/tower_ballista_l<1-7>.glb` | `assets/baked/tower_ballista_<1-7>.res` | KayKit Tower Defense, ballista |
+| `banner` | 5 | 160 | 2 | `assets/models/towers/tower_banner_l<1-7>.glb` | `assets/baked/tower_banner_<1-7>.res` | KayKit Castle Kit, banner pole |
+| `arc` | 6 | 240 | 7 | `assets/models/towers/tower_arc_l<1-7>.glb` | `assets/baked/tower_arc_<1-7>.res` | KayKit Tower Defense, crystal tower |
+| `frost` | 9 | 260 | 7 | `assets/models/towers/tower_frost_l<1-7>.glb` | `assets/baked/tower_frost_<1-7>.res` | KayKit Tower Defense, crystal tower, blue material |
+
+Banner has 2 levels and Frost scales its slow rather than its damage (bible 5.4), so those two
+use the same 7 models with the level 3 to 7 variants disabled in their `TowerDef`.
+
+## 9. Tools (8 icons)
+
+| # | Tool id | Rarity | Unlock | Charges | Price | Icon file |
+|---|---|---|---|---|---|---|
+| 1 | `masonry` | common | start | 3 | 60 + 8w | `assets/icons/tools/tool_masonry.png` |
+| 2 | `frost_flask` | common | 1 | 2 | 70 + 9w | `assets/icons/tools/tool_frost_flask.png` |
+| 3 | `rally` | rare | 3 | 2 | 180 | `assets/icons/tools/tool_rally.png` |
+| 4 | `barricade` | rare | 5 | 2 | 160 | `assets/icons/tools/tool_barricade.png` |
+| 5 | `powder_keg` | common | 6 | 2 | 130 | `assets/icons/tools/tool_powder_keg.png` |
+| 6 | `volley` | rare | 7 | 2 | 100 + 6w | `assets/icons/tools/tool_volley.png` |
+| 7 | `conscription` | epic | 9 | 1 | 400 | `assets/icons/tools/tool_conscription.png` |
+| 8 | `truce` | epic | 10 | 1 | 480 | `assets/icons/tools/tool_truce.png` |
+
+Tool icons are 256x256 and read at 96x96 in the button row, so the silhouette has to survive a
+70% downscale.
+
+## 10. Props, helpers and projectiles
+
+| Asset | Path | Budget | Notes |
+|---|---|---|---|
+| Castle, level 1 | `assets/models/props/castle_l1.glb` | 8,000 tris | Three levels, not five (port plan 3.12) |
+| Castle, level 2 | `assets/models/props/castle_l2.glb` | 8,000 tris | |
+| Castle, level 3 | `assets/models/props/castle_l3.glb` | 8,000 tris | Banners and the high roof |
+| Castle, damaged states | `assets/models/props/castle_l1_dmg.glb` etc. | 8,000 tris | One variant per level, cracks and rubble |
+| Hut, levels 1 to 5 | `assets/models/props/hut_l<1-5>.glb` | 1,500 tris | Capacity is visible |
+| Kennel, levels 1 to 5 | `assets/models/props/kennel_l<1-5>.glb` | 1,500 tris | |
+| Build pad | `assets/models/props/pad_build.glb` | 200 tris | Glowing ring |
+| Upgrade pad | `assets/models/props/pad_upgrade.glb` | 200 tris | |
+| Power pad | `assets/models/props/pad_power.glb` | 200 tris | |
+| Coin table | `assets/models/props/table.glb` | 600 tris | Coins stack on it |
+| Coin | `assets/models/props/coin.glb` | 60 tris | Drawn as a `MultiMesh`, 4,000 instances |
+| Peon | `assets/models/props/helper_peon.glb` | 1,200 tris | KayKit, CC0 |
+| Wolf | `assets/models/props/helper_wolf.glb` | 1,200 tris | KayKit animals, CC0 |
+| Hero skeleton | `assets/models/props/helper_skeleton.glb` | 1,200 tris | Necromancer hero's raised units |
+| Falcon | `assets/models/props/helper_falcon.glb` | 600 tris | Falconer hero |
+| Trap pad | `assets/models/props/trap.glb` | 150 tris | Tinker's level 7 trap |
+| Barricade | `assets/models/props/barricade.glb` | 400 tris | Barricade tool |
+| Arrow projectile | `assets/models/props/proj_arrow.glb` | 20 tris | |
+| Cannonball projectile | `assets/models/props/proj_cannonball.glb` | 40 tris | |
+| Mortar shell | `assets/models/props/proj_mortar.glb` | 40 tris | |
+| Ballista bolt | `assets/models/props/proj_bolt.glb` | 20 tris | |
+| Flask | `assets/models/props/proj_flask.glb` | 60 tris | Alchemist |
+| Arc bolt | `assets/models/props/proj_arc.glb` | 20 tris | Drawn with a chain shader |
+| Scenery: 3 tree species | `assets/models/scenery/tree_a.glb` (also `tree_b.glb`, `tree_c.glb`) | 800 tris each | 12 angular sectors, 3 species each, `MultiMesh` per species per sector |
+| Scenery: rocks | `assets/models/scenery/rock_a.glb` (also `rock_b.glb`) | 200 tris each | |
+| Scenery: grass tuft | `assets/models/scenery/grass.glb` | 40 tris | Instanced, shadows off |
+| Ground | `assets/models/scenery/ground.glb` | 2,000 tris | One plane with the play radius baked in |
+
+## 11. UI elements
+
+All UI art lives in `assets/icons/ui/`. Sizes are the source size; the theme scales by
+`Control` anchors and never by bitmap resampling, so a nine-patch is stretched only along its
+margins.
+
+| Element | File | Size | Notes |
+|---|---|---|---|
+| Panel 9patch | `assets/icons/ui/panel_9patch.png` | 64x64, 12px border | Frame for every panel |
+| Panel dark 9patch | `assets/icons/ui/panel_dark_9patch.png` | 64x64, 12px border | Modal and sheet background |
+| Button primary | `assets/icons/ui/button_primary.png` | 96x48, 8px border | Main action |
+| Button secondary | `assets/icons/ui/button_secondary.png` | 96x48, 8px border | Secondary action |
+| Button icon | `assets/icons/ui/button_icon.png` | 64x64 | Square icon button |
+| Bar frame | `assets/icons/ui/bar_frame.png` | 128x24, 6px border | Health and progress frame |
+| Bar fill | `assets/icons/ui/bar_fill.png` | 120x16, 4px border | Health and progress fill |
+| Card frame common | `assets/icons/ui/card_frame_common.png` | 180x240, 12px border | Card sheet frame |
+| Card frame rare | `assets/icons/ui/card_frame_rare.png` | 180x240, 12px border | Card sheet frame |
+| Card frame epic | `assets/icons/ui/card_frame_epic.png` | 180x240, 12px border | Card sheet frame |
+| Rarity gem common | `assets/icons/ui/rarity_gem_common.png` | 16x16 | Rarity pip |
+| Rarity gem rare | `assets/icons/ui/rarity_gem_rare.png` | 16x16 | Rarity pip |
+| Rarity gem epic | `assets/icons/ui/rarity_gem_epic.png` | 16x16 | Rarity pip |
+| Icon coin | `assets/icons/ui/icon_coin.png` | 48x48 | Coin counter |
+| Icon wave | `assets/icons/ui/icon_wave.png` | 48x48 | Wave counter |
+| Icon castle hp | `assets/icons/ui/icon_castle_hp.png` | 48x48 | Castle health |
+| Icon sound on | `assets/icons/ui/icon_sound_on.png` | 48x48 | Sound on |
+| Icon sound off | `assets/icons/ui/icon_sound_off.png` | 48x48 | Sound off |
+| Icon music on | `assets/icons/ui/icon_music_on.png` | 48x48 | Music on |
+| Icon music off | `assets/icons/ui/icon_music_off.png` | 48x48 | Music off |
+| Icon pause | `assets/icons/ui/icon_pause.png` | 48x48 | Pause |
+| Icon reroll | `assets/icons/ui/icon_reroll.png` | 48x48 | Reroll |
+| Icon lock | `assets/icons/ui/icon_lock.png` | 32x32 | Locked content |
+| Icon check | `assets/icons/ui/icon_check.png` | 32x32 | Completed |
+| Icon chevron | `assets/icons/ui/icon_chevron.png` | 32x32 | List affordance |
+| Joystick base | `assets/icons/ui/joystick_base.png` | 192x192 | Stick resting base |
+| Joystick knob | `assets/icons/ui/joystick_knob.png` | 96x96 | Stick knob |
+| Build button | `assets/icons/ui/build_button.png` | 128x128 | Build action |
+| Tool slot | `assets/icons/ui/tool_slot.png` | 96x96 | Tool slot frame |
+| Pad arrow | `assets/icons/ui/pad_arrow.png` | 64x64 | Off screen pad arrow |
+| Sheet handle | `assets/icons/ui/sheet_handle.png` | 96x12 | Card sheet grab handle |
+| Threat badge | `assets/icons/ui/threat_badge.png` | 64x64 | Threat tier badge |
+| Card back | `assets/icons/ui/card_back.png` | 180x240 | Unseen card |
+| Hero frame | `assets/icons/ui/hero_frame.png` | 160x160 | Hero portrait frame |
+| Deck slot | `assets/icons/ui/deck_slot.png` | 120x150 | Empty deck slot |
+| Stat icon dps | `assets/icons/ui/stat_icon_dps.png` | 24x24 | Damage stat |
+| Stat icon hp | `assets/icons/ui/stat_icon_hp.png` | 24x24 | Health stat |
+| Stat icon speed | `assets/icons/ui/stat_icon_speed.png` | 24x24 | Speed stat |
+| Stat icon magnet | `assets/icons/ui/stat_icon_magnet.png` | 24x24 | Magnet stat |
+| Toast bg | `assets/icons/ui/toast_bg.png` | 256x64, 8px border | Transient message background |
+| Safe area debug | `assets/icons/ui/safe_area_debug.png` | 1x1 white | Debug overlay for safe area |
+
+Fonts: `assets/fonts/font_ui.ttf` (regular and bold weights in one family) and
+`assets/fonts/font_display.ttf` for the title and the card names. Both SIL OFL 1.1, with
+`assets/fonts/OFL.txt` beside them. The theme sets four sizes: 14 for body, 18 for card text,
+24 for numbers, 40 for the title. Spanish accents and the inverted question mark have to be in
+the glyph set, which is why the font choice is a licence question and a coverage question at
+once.
+
+## 12. Audio
+
+### 12.1 Sound effects
+
+WAV, mono, 44.1 kHz, 16 bit, no loop. The rows marked `prototype` come from the prototype's
+own synth, rendered once offline (port plan 2.8): 25 effects, and with the five sample variants
+of nine groups that is 65 files and well under 1 MB. The rows marked `new` have no source in
+the prototype and need synthesising in the same style: short, dry, no reverb, one octave of
+variation across the five sample variants.
+
+| # | File | Sound | Length (s) | Source |
+|---|---|---|---|---|
+| 1 | `assets/audio/sfx/ui_tap.wav` | UI tap | 0.08 | prototype |
+| 2 | `assets/audio/sfx/ui_open.wav` | Panel open | 0.25 | prototype |
+| 3 | `assets/audio/sfx/ui_close.wav` | Panel close | 0.20 | prototype |
+| 4 | `assets/audio/sfx/ui_deny.wav` | Denied | 0.25 | prototype |
+| 5 | `assets/audio/sfx/card_offer.wav` | Card offer appears | 0.60 | prototype |
+| 6 | `assets/audio/sfx/card_pick.wav` | Card picked | 0.35 | prototype |
+| 7 | `assets/audio/sfx/coin_pickup.wav` | Coin pickup | 0.10 | prototype |
+| 8 | `assets/audio/sfx/coin_drop.wav` | Coin lands | 0.08 | prototype |
+| 9 | `assets/audio/sfx/build_start.wav` | Pad payment starts | 0.40 | prototype |
+| 10 | `assets/audio/sfx/build_done.wav` | Tower raised | 0.70 | prototype |
+| 11 | `assets/audio/sfx/upgrade.wav` | Tower upgraded | 0.55 | prototype |
+| 12 | `assets/audio/sfx/tower_fire_archer.wav` | Archer shot | 0.12 | prototype |
+| 13 | `assets/audio/sfx/tower_fire_cannon.wav` | Cannon shot | 0.30 | prototype |
+| 14 | `assets/audio/sfx/arrow_hit.wav` | Arrow impact | 0.10 | prototype |
+| 15 | `assets/audio/sfx/cannon_blast.wav` | Cannon impact | 0.40 | prototype |
+| 16 | `assets/audio/sfx/enemy_hit.wav` | Enemy hit | 0.08 | prototype |
+| 17 | `assets/audio/sfx/enemy_die.wav` | Enemy dies | 0.30 | prototype |
+| 18 | `assets/audio/sfx/boss_spawn.wav` | Boss arrives | 1.20 | prototype |
+| 19 | `assets/audio/sfx/boss_die.wav` | Boss dies | 1.60 | prototype |
+| 20 | `assets/audio/sfx/castle_hit.wav` | Castle damaged | 0.35 | prototype |
+| 21 | `assets/audio/sfx/wave_start.wav` | Wave starts | 0.50 | prototype |
+| 22 | `assets/audio/sfx/wave_clear.wav` | Wave cleared | 0.80 | prototype |
+| 23 | `assets/audio/sfx/hero_sword.wav` | Hero sword swing | 0.15 | prototype |
+| 24 | `assets/audio/sfx/hero_bow.wav` | Hero bow release | 0.12 | prototype |
+| 25 | `assets/audio/sfx/hero_hurt.wav` | Hero takes damage | 0.20 | prototype |
+| 26 | `assets/audio/sfx/hero_dash.wav` | Shadowstep | 0.30 | new |
+| 27 | `assets/audio/sfx/hero_shout.wav` | Warden shout | 0.60 | new |
+| 28 | `assets/audio/sfx/hero_volley.wav` | Ranger volley | 0.35 | new |
+| 29 | `assets/audio/sfx/falcon_cry.wav` | Falcon cry | 0.25 | new |
+| 30 | `assets/audio/sfx/tower_fire_mortar.wav` | Mortar launch | 0.35 | new |
+| 31 | `assets/audio/sfx/tower_fire_ballista.wav` | Ballista release | 0.30 | new |
+| 32 | `assets/audio/sfx/tower_fire_arc.wav` | Arc discharge | 0.25 | new |
+| 33 | `assets/audio/sfx/tower_slow.wav` | Frost pulse | 0.60 | new |
+| 34 | `assets/audio/sfx/banner_aura.wav` | Banner hum | 1.00 | new |
+| 35 | `assets/audio/sfx/mage_heal.wav` | Mage heal | 0.45 | new |
+| 36 | `assets/audio/sfx/skeleton_raise.wav` | Raise dead | 0.70 | new |
+| 37 | `assets/audio/sfx/submerge.wav` | Burrower submerges | 0.40 | new |
+| 38 | `assets/audio/sfx/hex_disable.wav` | Tower disabled | 0.50 | new |
+| 39 | `assets/audio/sfx/leech_drain.wav` | Leech drains | 0.50 | new |
+| 40 | `assets/audio/sfx/trap_trigger.wav` | Trap detonates | 0.35 | new |
+| 41 | `assets/audio/sfx/tool_use.wav` | Tool spent | 0.30 | new |
+| 42 | `assets/audio/sfx/freeze.wav` | Freeze applied | 0.50 | new |
+| 43 | `assets/audio/sfx/barricade_place.wav` | Barricade placed | 0.40 | new |
+| 44 | `assets/audio/sfx/keg_blast.wav` | Powder keg blast | 0.55 | new |
+| 45 | `assets/audio/sfx/truce.wav` | Truce begins | 0.70 | new |
+| 46 | `assets/audio/sfx/level_up.wav` | Card or hero levelled | 0.80 | new |
+| 47 | `assets/audio/sfx/chest_open.wav` | Chest opens | 0.90 | new |
+| 48 | `assets/audio/sfx/run_win.wav` | Run won | 1.80 | new |
+| 49 | `assets/audio/sfx/run_lose.wav` | Run lost | 1.80 | new |
+
+### 12.2 Music
+
+| File | Use | Length | Format | Source |
+|---|---|---|---|---|
+| `assets/audio/music/music_run.ogg` | A run, from wave 1 to the boss | 64 s loop | OGG Vorbis, stereo, 44.1 kHz | Rendered from the prototype's 16-bar scheduler |
+| `assets/audio/music/music_menu.ogg` | Title, collection, deck builder | 48 s loop | OGG Vorbis, stereo, 44.1 kHz | Same scheduler, intro-less variant, quieter mix |
+| `assets/audio/music/music_boss.ogg` | The final boss only, optional | 32 s loop | OGG Vorbis, stereo, 44.1 kHz | Same scheduler, transposed |
+
+Music is one `AudioStreamPlayer` per track, one stream at a time, loop points set in the
+import. If the boss track is cut for budget, nothing else changes.
+
+## 13. Application and store assets
+
+| Asset | Path | Size | Notes |
+|---|---|---|---|
+| App icon | `assets/branding/icon_1024.png` | 1024x1024 | No alpha on iOS, alpha allowed on Android |
+| Android adaptive icon, foreground | `assets/branding/icon_adaptive_fg.png` | 432x432 | Safe zone 66% |
+| Android adaptive icon, background | `assets/branding/icon_adaptive_bg.png` | 432x432 | Flat colour or gradient |
+| Web favicon | `assets/branding/favicon.png` | 64x64 | |
+| PWA icon | `assets/branding/icon_pwa_192.png`, `icon_pwa_512.png` | 192, 512 | Maskable safe zone |
+| Splash | `assets/branding/splash.png` | 1280x1920 | Portrait, logo centred |
+| Web social card | `assets/branding/og_1200x630.png` | 1200x630 | For the Pages link preview |
+| Google Play feature graphic | `assets/store/play_feature_1024x500.png` | 1024x500 | |
+| Play screenshots | `assets/store/play_<n>_1080x1920.png` | 1080x1920, 6 shots | Portrait phone |
+| Play tablet screenshots | `assets/store/play_tablet_<n>_1600x2560.png` | 1600x2560, 4 shots | Required for tablet listing |
+| App Store screenshots, 6.7 inch | `assets/store/ios_67_<n>_1290x2796.png` | 1290x2796, 6 shots | iPhone 15 Pro Max class |
+| App Store screenshots, 6.5 inch | `assets/store/ios_65_<n>_1242x2688.png` | 1242x2688, 6 shots | |
+| App Store screenshots, iPad | `assets/store/ios_ipad_<n>_2048x2732.png` | 2048x2732, 4 shots | If the tablet build ships |
+
+Screenshots are captures of the running game with the final UI, not mockups. Six per phone
+listing: title, a mid-run board, the card sheet, the collection, a boss, the run end chest.
+
+## 14. Localisation
+
+| File | Format | Contents |
+|---|---|---|
+| `data/i18n/strings.csv` | CSV, UTF-8, `keys,en,es` | Every player-visible string. About 128 carried over from the prototype plus roughly 400 new: 60 cards times name and description, 8 heroes, 12 enemies, 11 bosses, 8 towers, 8 tools, 11 threat tiers, and the UI |
+
+The CSV is data, not an asset, but it is listed here because it is authored content with the
+same review rules. Spanish is the second column from day one if decision D5 goes that way;
+if English ships first, the `es` column stays in the file and is filled before the store
+submission.
+
+## 15. Counts
+
+| Category | Files |
+|---|---|
+| Card icons | 60 |
+| Hero models, icons, portraits | 24 |
+| Enemy models, icons | 24 |
+| Boss models | 11 |
+| Tower models and baked meshes | 56 + 56 |
+| Tool icons | 8 |
+| Props, helpers, projectiles | 32 |
+| Scenery | 6 |
+| UI elements | 41 |
+| Sound effects | 49 |
+| Music | 3 |
+| Fonts and licence | 3 |
+| Branding and store | 15 |
+| **Total files** | **388** |
+
+The three art blocks that dominate the work are the 60 card icons, the 56 tower level models
+and the 12 enemy models. Everything else is small or is a kitbash of something already in a
+CC0 pack.

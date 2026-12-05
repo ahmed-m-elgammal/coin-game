@@ -1,0 +1,796 @@
+# Architecture
+
+How coinkeep is put together: a pure simulation, a data layer that content is written into,
+and a presentation layer that only reads. This document is the contract. If code disagrees
+with it, the code is wrong or this file gets updated in the same pull request.
+
+Engine facts that constrain everything below (from the port plan, section 2.1):
+
+- GDScript only. C# cannot export to the web in Godot 4, so it is not a candidate.
+- The Compatibility renderer, because it is the only one that runs on the web. Android could
+  use Mobile, but then the two builds diverge.
+- Web export is single threaded. No threads, no cross origin isolation, so the Supabase
+  calls keep working from the same page.
+- 3D with an orthographic `Camera3D`, fixed 60 Hz physics, rendering in `_process`.
+
+---
+
+## 1. The two rules, and what they cost
+
+**Data driven.** Content and balance are files. A card is a `.tres` with two numbers per
+effect. The wave curve is a `.tres`. The pad ring is a `.tres`. Code contains the machinery
+that reads those files and nothing about what the values are.
+
+**Modular.** The simulation is a pure function over a plain state object. It never sees a
+`Node`, an input event, a texture or a locale. Rendering reads state. UI sends intents.
+Data defines shapes.
+
+What that buys: a run is reproducible from a seed, the bench can play ten thousand runs
+without a window, a new card is a file, and a bug report is a seed plus a wave number.
+
+What it costs: indirection at the boundaries (the registry, the effect field table), and
+discipline at review time. There is no ECS and no event bus inside the simulation, because
+both would hide the update order that the balance depends on.
+
+---
+
+## 2. Module map
+
+```
+                       data/  (Resource files, no code)
+                          |
+        +-----------------+------------------+
+        |                                    |
+   sim/data/  (schema + registry + validator) |
+        |                                    |
+      sim/  (pure simulation, headless)      |
+        |                                    |
+   +----+----+-----------+                   |
+   |         |           |                   |
+render/     ui/      services/  -------------+
+   |         |
+ scenes/  (only place Node trees are authored)
+```
+
+| Module | Responsibility | Forbidden |
+|---|---|---|
+| `sim/data/` | Resource classes (`CardDef`, `HeroDef`, ...), the registry, the validator, the effect field table | Any gameplay logic, any reference to `Node` or scenes |
+| `sim/` | `SimState`, `Sim.step()`, the seven systems, the mods computation, the bench hooks | `Node`, `Input`, `AudioServer`, `TranslationServer`, `render/`, `ui/`, `services/`, `scenes/` |
+| `render/` | Sync `SimState` to the 3D world: pools, multimeshes, labels, camera, particles | Writing to `SimState` |
+| `ui/` | Screens, HUD, card sheet, deck builder, collection, threat select | Writing `SimState` fields; reading `render/` internals |
+| `services/` | Save and load, settings, leaderboard, telemetry | Anything gameplay |
+| `scenes/` | `.tscn` files: the only place a `Node` tree is authored | Gameplay constants, string literals |
+| `tools/` | Headless bench, data check, mesh bake (`@tool`) | Being called from a shipped run path |
+
+Autoloads, four, in this order: `Data` (registry, loads and validates), `Game` (run
+lifecycle, owns the current `SimState`), `Services` (save, leaderboard, telemetry, settings),
+`Sfx` (audio pool and the event to sound map). `Loc` is a static helper over
+`TranslationServer`, not an autoload. The renderer is never an autoload; the world scene owns
+it so the bench can run with no world.
+
+---
+
+## 3. Folder layout
+
+```
+project.godot
+export_presets.cfg              # preset named "Web", plus Android and iOS
+agents.md  README.md
+docs/
+  ARCHITECTURE.md  TASKS.md  ASSETS.md  DECISIONS.md
+  plans/                        # the three source documents, unchanged
+data/                           # content and balance, all .tres, all data
+  balance.tres                  # curves, caps, level curve, costs, rewards, perf budget
+  cards/<id>.tres               60 files
+  heroes/<id>.tres              8
+  enemies/<id>.tres             12
+  bosses/<id>.tres              11
+  towers/<id>.tres              8
+  tools/<id>.tres               8
+  threats/tier_00.tres .. tier_10.tres
+  runs/<id>.tres                threat run, depths, daily, free
+  pads/<id>.tres                pad rings
+  i18n/strings.csv              one table, every language column
+  theme/ui_theme.tres           font sizes, colours, nine-patches
+sim/
+  data/
+    defs/card_def.gd hero_def.gd enemy_def.gd boss_def.gd tower_def.gd
+         tool_def.gd threat_def.gd run_def.gd pad_def.gd balance.gd
+    effect_fields.gd            the closed list of card effect fields
+    registry.gd                 load, validate, freeze, publish
+    validator.gd                the rules in section 6
+  sim_state.gd sim.gd balance_math.gd collision.gd waves.gd enemies.gd
+  player_sim.gd towers.gd projectiles.gd drops.gd helpers.gd cards.gd
+  card_mods.gd pads.gd tools.gd stats.gd autopilot.gd rng.gd
+render/
+  world.gd scenery.gd units.gd labels.gd coins.gd camera_rig.gd debug_draw.gd
+ui/
+  hud.gd card_sheet.gd title.gd run_end.gd threat_select.gd collection.gd
+  deck_builder.gd board.gd news.gd safe_area.gd
+services/
+  save.gd settings.gd leaderboard.gd telemetry.gd
+scenes/
+  main.tscn title.tscn world.tscn
+  ui/*.tscn
+  units/character.tscn tower.tscn castle.tscn hut.tscn kennel.tscn pad.tscn
+        table.tscn coin.tscn enemies/*.tscn
+assets/
+  models/{heroes,enemies,bosses,towers,props,scenery}/
+  baked/                        # @tool merged ArrayMesh per tower and castle level
+  icons/{cards,heroes,enemies,towers,tools,ui}/
+  audio/{sfx,music}/
+  fonts/
+tools/
+  bench_runner.gd check_data.gd merge_static.gd
+tests/
+  test_determinism.gd test_card_mods.gd test_waves.gd
+  bench/cases/<content_id>.json
+config/
+  supabase.cfg
+.github/workflows/pages.yml
+```
+
+Rule of thumb for a new file: if it holds a number a player feels, it goes in `data/`. If it
+decides something, it goes in `sim/`. If it draws something, `render/`. If a person reads
+it, `ui/`.
+
+---
+
+## 4. Why `.tres` and not JSON
+
+The port plan already chose custom `Resource` classes for balance (section 2.2), and the
+reason holds for content too:
+
+- Typed fields. A misspelled field is a load error, not a silently missing value.
+- Inspector editing with `@export` ranges and enums, which is how a designer will tune cards.
+- Text format, so a diff shows exactly which number changed. Godot writes `.tres` as stable
+  key/value text; the noise is small and reviewable.
+- No runtime parser to maintain, no schema drift between a parser and the code.
+
+JSON is used only where Godot is not the reader: the save file, the telemetry payload and
+the bench output. CSV is used only for translation, because Godot's translation importer
+reads it and translators can work in a spreadsheet.
+
+---
+
+## 5. Data schemas
+
+Types are GDScript types on the `@export` field. `int`, `float`, `bool`, `String`,
+`StringName`, `Vector2`, `Array[X]`, or an enum declared on the class. Every resource has
+`id: StringName` and the loader requires `id == file basename` in `snake_case` form.
+
+### 5.1 `Balance` (`data/balance.tres`)
+
+One file, grouped by category. Nothing in here is read by the renderer.
+
+| Field | Type | Value today | Meaning |
+|---|---|---|---|
+| `sim_hz` | int | 60 | fixed step rate, `1.0 / sim_hz` per step |
+| `waves_per_run` | int | 20 | a run always starts at wave 1 |
+| `mini_boss_waves` | Array[int] | [5, 10, 15] | health multiplier from `mini_boss_hp_mult` |
+| `boss_wave` | int | 20 | the win condition |
+| `mini_boss_hp_mult` | float | 3.0 | |
+| `boss_hp_mult` | float | 8.0 | |
+| `offer_waves` | Array[int] | [3, 6, 9, 12, 15, 18] | card offers, 6 per run |
+| `hp_base` | float | 3.0 | `waveHp = hp_base * hp_growth^(w-1) * PI^pi_exponent * M_t` |
+| `hp_growth` | float | 1.21 | |
+| `pi_exponent` | float | 0.7 | the lever if levels read as invisible (bible 3.14) |
+| `count_base` | float | 4.0 | `waveCount = round((count_base + count_per_wave*w) * count_mult)` |
+| `count_per_wave` | float | 2.0 | |
+| `count_mult` | float | 1.4 | |
+| `loot_hp_base` | float | 3.0 | `lootHp = loot_hp_base * loot_growth^(min(w,25)-1) * 1.12^max(0,w-25)` |
+| `loot_growth` | float | 1.15 | |
+| `loot_exponent` | float | 0.8 | `value = max(min_value, round(lootHp^loot_exponent * loot_mult))` |
+| `min_value` | int | 2 | |
+| `loot_mult_tier0` | float | 0.9 | |
+| `loot_mult_tiered` | float | 0.81 | tiers 1 and up (bible 5.1) |
+| `hand_size` | int | 3 | |
+| `reroll_base` | int | 5 | `reroll = reroll_base + wave`, `* reroll_mult` per use |
+| `reroll_mult` | float | 1.5 | |
+| `rarity_weight` | Dictionary | {common 55, rare 35, epic 10} | |
+| `level_max` | int | 7 | |
+| `level_step` | float | 0.10 | `m(l) = 1 + level_step * (l - 1)` |
+| `level4_draw_weight` | float | 1.5 | a level 4 card draws 1.5x more often |
+| `hero_passive_level` | int | 4 | |
+| `hero_active_level` | int | 7 | |
+| `active_cooldown` | float | 20.0 | seconds, the only combat button |
+| `gold_steps` | Array[int] | [10, 30, 80, 200, 500, 1000] | 1 to 2, 2 to 3, ... 6 to 7 |
+| `copies_common` | Array[int] | [2, 4, 8, 14, 24, 40] | sums to 92 |
+| `copies_rare` | Array[int] | [1, 2, 4, 8, 14, 24] | sums to 53 |
+| `copies_epic` | Array[int] | [1, 1, 2, 4, 8, 14] | sums to 30 |
+| `tower_dmg_mult` | float | 1.35 | per tower level |
+| `tower_cd_mult` | float | 0.92 | per tower level |
+| `tower_range_add` | float | 0.3 | per tower level |
+| `tower_max_level` | int | 7 | |
+| `gold_per_wave` | int | 8 | `round(gold_per_wave*waves*(1 + gold_tier_step*(tier-1)))` |
+| `gold_tier_step` | float | 0.15 | |
+| `gold_boss` | int | 60 | if the boss died |
+| `gold_first_clear` | int | 40 | |
+| `copies_base` | int | 4 | floor, so no run is empty |
+| `copies_per_wave` | float | 0.75 | |
+| `copies_boss` | int | 6 | |
+| `deck_copy_share` | float | 0.6 | rest goes to random owned cards |
+| `loss_gold_bonus` | float | 1.5 | next run's gold after a loss |
+| `caps` | `Caps` (nested) | see 5.2 | |
+| `perf` | `Perf` (nested) | see 5.11 | mobile budget |
+
+### 5.2 `Caps` (nested in `Balance`)
+
+| Field | Value | Consumer |
+|---|---|---|
+| `damage_product` | 3.5 | `card_mods.gd` |
+| `loot_mult` | 1.6 | `card_mods.gd` |
+| `cost_floor` | 0.25 | `pads.gd` |
+| `tool_spend_share` | 0.08 | bench assertion in `tools/bench_runner.gd` |
+| `hero_level_mult` | 1.6 | `player_sim.gd` |
+| `wolf_increment` | 0.96 | `card_mods.gd` |
+| `last_stand_cap` | 0.8 | `card_mods.gd` |
+| `enemy_count_mult` | 1.8 | `waves.gd` |
+
+### 5.3 `CardDef` (`data/cards/<id>.tres`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | StringName | camelCase, matches the bible |
+| `family` | enum `Family` | archery, siege, hero, castle, economy, helpers, counters, risk |
+| `rarity` | enum `Rarity` | common, rare, epic |
+| `max_stacks` | int | 1 to 3 |
+| `unlock_tier` | int | -1 for the starting eight, else the tier whose clear unlocks it |
+| `name_key`, `desc_key` | String | keys in `strings.csv` |
+| `icon_path` | String | `res://assets/icons/cards/card_<snake_id>.png` |
+| `level_scaling` | enum | `standard` (l7 = l1 x 1.6) or `custom` (six reworked cards) |
+| `effects` | Array[`CardEffect`] | one entry per effect; most cards have one |
+| `requires` | Array[StringName] | unlock predicates, e.g. `needs_cannon`, `needs_wolf` |
+| `bench_case` | String | optional path under `tests/bench/cases/` |
+
+`CardEffect` (sub-resource):
+
+| Field | Type | Notes |
+|---|---|---|
+| `field` | StringName | must exist in `effect_fields.gd` |
+| `mode` | enum | `add`, `mul`, `flag`; must match the field's declared mode |
+| `l1` | float | value at level 1, per stack |
+| `l7` | float | value at level 7, per stack |
+
+Example, `data/cards/sharp_arrows.tres`:
+
+```
+[gd_resource type="Resource" script_class="CardDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/card_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/card_effect.gd" id="2"]
+
+[sub_resource type="Resource" id="CardEffect_1"]
+script = ExtResource("2")
+field = &"archer_dmg"
+mode = 0
+l1 = 0.20
+l7 = 0.32
+
+[resource]
+script = ExtResource("1")
+id = &"sharpArrows"
+family = 0
+rarity = 0
+max_stacks = 3
+unlock_tier = -1
+name_key = "card.sharp_arrows.name"
+desc_key = "card.sharp_arrows.desc"
+icon_path = "res://assets/icons/cards/card_sharp_arrows.png"
+level_scaling = 0
+effects = Array[ExtResource("2")]([SubResource("CardEffect_1")])
+```
+
+### 5.4 The effect field registry (`sim/data/effect_fields.gd`)
+
+This is the closed list of things a card can do. It is the whole extension surface: a card
+using a field from this table is data only; a card needing a new field is a schema change
+(section 9.3).
+
+| Field | Mode | Unit | Read by | Cap |
+|---|---|---|---|---|
+| `archer_dmg` | mul | fraction | `card_mods.gd` → `towers.gd` | `damage_product` |
+| `archer_rate` | mul | fraction | `card_mods.gd` → `towers.gd` | `damage_product` |
+| `archer_range` | mul | fraction | `towers.gd` | |
+| `tower_range` | mul | fraction | `towers.gd` | |
+| `armour_pierce` | add | points | `towers.gd` → damage | |
+| `multi_shot` | add | arrows | `towers.gd` | |
+| `focus_dmg` | mul | fraction | `towers.gd` target pick | |
+| `archer_slow` | add | fraction | `enemies.gd` | |
+| `archer_rate_per_tower` | add | fraction | `towers.gd` | 0.32 |
+| `arrow_rain_shots` | custom | arrows | `towers.gd` | `level_scaling: custom` |
+| `cannon_splash` | mul | fraction | `card_mods.gd` | |
+| `cannon_splash_flat` | add | tiles | `towers.gd` | |
+| `cannon_dmg` | mul | fraction | `towers.gd` | `damage_product` |
+| `cannon_rate` | mul | fraction | `towers.gd` | |
+| `cannon_boss` | custom | multiplier | `towers.gd` | 4.5 |
+| `armour_strip` | add | points | `enemies.gd` | |
+| `cannon_burn` | add | fraction/s | `enemies.gd` | |
+| `chain_shots` | custom | shots | `towers.gd` | |
+| `sword_dmg` | mul | fraction | `player_sim.gd` | `damage_product` |
+| `hero_rate` | mul | fraction | `player_sim.gd` | |
+| `hero_speed` | mul | fraction | `player_sim.gd` | |
+| `magnet_radius` | add | tiles | `drops.gd` | |
+| `execute_dmg` | mul | fraction | `card_mods.gd` | |
+| `dash_distance` | add | tiles | `player_sim.gd` | |
+| `pierce` | add | targets | `towers.gd` | |
+| `coin_dmg` | add | fraction/coin | `card_mods.gd` | 0.48 |
+| `tower_aura` | mul | fraction | `towers.gd` | |
+| `castle_max_hp` | add | hp | `sim_state.gd` | |
+| `castle_heal` | add | fraction | `sim_state.gd` | |
+| `castle_armor` | add | fraction | `enemies.gd` attack | |
+| `thorns` | add | damage | `enemies.gd` attack | |
+| `castle_slow` | add | fraction | `enemies.gd` | |
+| `clear_heal` | add | fraction | `waves.gd` | |
+| `wall_burn` | add | fraction/s | `enemies.gd` at the wall | |
+| `castle_turret` | add | dps | `enemies.gd` | |
+| `second_wind` | flag+add | fraction | `sim_state.gd` | |
+| `pad_cost` | mul | fraction | `pads.gd` | `cost_floor` |
+| `upgrade_cost` | mul | fraction | `pads.gd` | `cost_floor` |
+| `wave_gold` | add | coins | `stats.gd` wave end | |
+| `tool_cost` | mul | fraction | `tools.gd` | |
+| `loot` | mul | fraction | `enemies.gd` kill | `loot_mult` |
+| `interest` | add | fraction | `stats.gd` wave end | |
+| `interest_cap` | add | coins | `stats.gd` | |
+| `table_share` | add | fraction | `stats.gd` wave end | |
+| `per_kill_gold` | add | coins | `enemies.gd` kill | |
+| `wolf_dmg` | mul | fraction | `helpers.gd` | `wolf_increment` |
+| `wolf_boss_mult` | mul | multiplier | `helpers.gd` | |
+| `wolf_count` | add | wolves | `helpers.gd` | |
+| `peon_capacity` | mul | fraction | `helpers.gd` | |
+| `free_peon` | add | peons | `helpers.gd` | |
+| `helper_count` | add | each | `helpers.gd` | |
+| `flyer_dmg` | mul | fraction | `card_mods.gd` | |
+| `armour_reduce` | add | points | `enemies.gd` | |
+| `heal_mult` | mul | fraction | `enemies.gd` mage | |
+| `undead_dmg` | mul | fraction | `card_mods.gd` | |
+| `burrow_reveal` | flag+add | fraction | `enemies.gd` | |
+| `boss_dmg` | mul | fraction | `card_mods.gd` | |
+| `all_dmg` | mul | fraction | `card_mods.gd` | `damage_product` |
+| `enemy_count` | mul | fraction | `waves.gd` | `enemy_count_mult` |
+| `berserk` | add | fraction | `card_mods.gd` | |
+| `last_stand` | add | fraction per % | `card_mods.gd` | `last_stand_cap` |
+
+`card_mods.gd` is the single place that turns a deck, its levels and the current run state
+into one immutable `CardMods` object. Every consumer reads `mods`, never the card list. That
+is why 60 cards do not mean 60 code paths.
+
+### 5.5 `HeroDef` (`data/heroes/<id>.tres`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `id`, `name_key`, `desc_key`, `icon_path` | | |
+| `unlock_tier` | int | -1 = Rogue, the start |
+| `scene_path` | String | `res://scenes/units/heroes/hero_<id>.tscn` |
+| `sword` / `alt` | `WeaponDef` | see below |
+| `speed` | float | tiles per second, 4.0 to 4.6 in the roster |
+| `magnet_radius` | float | tiles |
+| `passive` | `HeroPerk` | granted at level 4 |
+| `active` | `HeroPerk` | granted at level 7, `active_cooldown` seconds |
+
+`WeaponDef`: `kind` (sword, bow, flask, falcon), `damage`, `range`, `cooldown`, `splash`,
+`cleave_radius`, `projectile_scene`. `HeroPerk`: `kind` (enum), `value`, `radius`, `duration`.
+A perk kind that does not exist yet is a schema change; the eight heroes use eleven kinds.
+
+### 5.6 `EnemyDef` (`data/enemies/<id>.tres`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `id`, `name_key`, `icon_path`, `scene_path` | | |
+| `tier` | int | the threat tier it belongs to, 0 to 10 |
+| `from_wave` | int | first wave it can appear in a run |
+| `hp_mult`, `speed_mult`, `value_mult` | float | multipliers on that wave's warrior |
+| `share_start`, `share_max` | float | starting and maximum share of a wave |
+| `flying` | bool | skips solids and pads |
+| `armour` | int | flat reduction per hit |
+| `target` | enum | `castle` or `tower` (Sapper) |
+| `behaviours` | Array[`Behaviour`] | `kind`, `value`, `interval`, `duration`, `radius`, `cap` |
+
+Behaviour kinds: `heal_aura` (Mage, Hexer support), `raise_dead` (Necromancer),
+`submerge` (Burrower), `disable_tower` (Hexer), `leech` (Leech), `dive_tower` (Harpy),
+`slow_immune` (Golem). Seven kinds cover the twelve enemies.
+
+### 5.7 `BossDef` (`data/bosses/<id>.tres`)
+
+`id`, `tier`, `name_key`, `scene_path`, `hp_mult` (8 for the final boss, 3 for mini bosses),
+`mechanic: Mechanic{kind, value, interval, duration, radius, phases: Array[Phase]}`.
+Mechanic kinds: `aura`, `shield_while`, `armour`, `raise`, `dive`, `submerge`, `sapper_pairs`,
+`disable_towers`, `drain`, `phases`.
+
+### 5.8 `TowerDef` (`data/towers/<id>.tres`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `id`, `name_key`, `icon_path`, `unlock_tier` | | |
+| `cost` | int | run coins |
+| `range`, `min_range` | float | tiles; `min_range` is the Mortar's dead zone |
+| `cooldown`, `damage`, `splash` | float | level 1 values |
+| `pierce`, `chain_count` | int | Ballista, Arc |
+| `aura_damage_mult`, `aura_rate_mult`, `aura_radius` | float | Banner |
+| `slow_factor`, `slow_floor`, `slow_scales_with_level` | float/bool | Frost |
+| `reveal_burrow` | bool | Watchtower |
+| `max_levels` | int | 7, except Banner (2) |
+| `level_scenes` | Array[String] | `res://scenes/units/towers/<id>_l<n>.tscn` |
+| `baked_meshes` | Array[String] | `res://assets/baked/tower_<id>_<n>.res` |
+
+Level scaling comes from `Balance` (`tower_dmg_mult`, `tower_cd_mult`, `tower_range_add`),
+not per tower, so the seven level ladder is one rule. Banner and Frost override with
+`max_levels` and `slow_scales_with_level`.
+
+### 5.9 `ToolDef` (`data/tools/<id>.tres`)
+
+`id`, `name_key`, `desc_key`, `rarity`, `unlock_tier`, `charges` (1 to 3), `price_base`,
+`price_per_wave`, `effect: ToolEffect{kind, magnitude_l1, magnitude_l7, duration_l1,
+duration_l7}`. Kinds: `heal`, `freeze`, `rally`, `barricade`, `blast`, `volley`, `conscript`,
+`truce`. The price rule is data plus a bench assertion: all charges together must land
+between 3.5% and 7% of a run's income, and the run's total tool spend cannot exceed 8%.
+
+### 5.10 `ThreatDef`, `RunDef`, `PadDef`
+
+`ThreatDef` (`data/threats/tier_<nn>.tres`): `tier`, `name_key`, `m_t` (health-equivalent
+multiplier: 1.00, 1.11, 1.22, 1.35, 1.42, 1.50, 1.73, 1.87, 2.01, 2.12, 2.33),
+`modifier: Modifier{kind, value, target}`, `new_enemy`, `boss`, `gold_mult`.
+Modifier kinds: `loot`, `hp`, `count`, `speed`, `castle`, `cost`, `mage`, `elite`, `offers`,
+`boss`.
+
+`RunDef` (`data/runs/<id>.tres`): `id`, `name_key`, `waves` (20), `mini_boss_waves`,
+`boss_wave`, `offer_waves`, `threat_tiers: Array[int]`, `pad_layout`, `starting_coins`,
+`starting_build: Array[StringName]`, `reward: RewardDef`, `modifier_source` (fixed tier,
+escalating floor, daily seed). This is what a "chapter" means in this project: a run
+definition. Adding one is a data file.
+
+`PadDef` (`data/pads/<id>.tres`): `id`, `pads: Array[PadEntry{index, position, kind,
+fixed_tower, cost, unlock_rule, unlock_value}]`. `kind` is `build`, `upgrade` or `power`.
+Pads 1 to 10 keep fixed tower types; pads 11 to 26 are generic plots that build any tower in
+the loadout (redesign 3.1).
+
+### 5.11 `Perf` (nested in `Balance`)
+
+`scenery_sectors` (12), `species_per_sector` (3), `max_pooled_enemies` (120),
+`max_pooled_coins` (4000), `coin_visible_cap`, `label_max_distance`, `shadow_atlas_size`
+(1024), `max_fps` (60). These are the mobile budget, and they are data so a device profile
+can override them without a code change.
+
+---
+
+## 6. Loader, validation, failure
+
+### 6.1 Boot sequence
+
+1. `Data._ready()` scans `res://data/**/*.tres` by category.
+2. Each file is instantiated as its `Def` class. A missing `script` property or a class
+   mismatch is a hard error.
+3. Every `id` is checked against the file name and for uniqueness within its category.
+4. Cross references are resolved: card `requires`, threat `new_enemy` and `boss`, run
+   `pad_layout` and `threat_tiers`, tower `level_scenes`, enemy `behaviours`, hero perks.
+5. Every `name_key` and `desc_key` is checked against the translation table.
+6. Every `icon_path`, `scene_path` and asset path is checked for existence.
+7. The registry is frozen: dictionaries become read-only, arrays are duplicated, and the
+   `Balance` object is stored once. Nothing reloads at runtime.
+8. `Data.ready` is emitted. `Game` refuses to start a run before it.
+
+### 6.2 Rules
+
+| Rule | Check |
+|---|---|
+| V1 | `id` is unique within its category and equals the file basename in snake_case |
+| V2 | required fields are non-null (strings non-empty, arrays non-empty where the schema says so) |
+| V3 | numeric fields are in range: costs > 0, cooldown > 0, `range > min_range`, shares in (0, 1], multipliers > 0 |
+| V4 | `l7 == l1 * (1 + level_step * (level_max - 1))` when `level_scaling == standard` |
+| V5 | `effects[].field` exists in `effect_fields.gd` and `mode` matches the field's declared mode |
+| V6 | `max_stacks` matches the family's allowance and the effect's cap |
+| V7 | cross references resolve (see 6.1 step 4) |
+| V8 | every `*_key` exists in `strings.csv` with every language column filled |
+| V9 | every referenced asset exists at its path, with the extension the manifest expects |
+| V10 | exactly one boss per threat tier and exactly one threat tier per `M_t` step |
+| V11 | every enemy `tier` has a matching `ThreatDef`, and `from_wave <= boss_wave` |
+| V12 | every tower's `level_scenes` has exactly `max_levels` entries |
+| V13 | every tool's total charge price lands in 3.5% to 7% of the tier 0 run income, computed from `Balance` |
+| V14 | the unlock schedule covers every card, hero and tool exactly once, and no content unlocks after tier 10 |
+| V15 | `Balance` arrays that pair up (`gold_steps` and each `copies_*`) are the same length |
+| V16 | `offer_waves` are strictly increasing, less than `boss_wave`, and no two share a wave |
+| V17 | every `CardDef.requires` predicate is a known predicate in `cards.gd` |
+| V18 | no two content files declare the same `name_key` |
+| V19 | `m_t` is non-decreasing with tier |
+| V20 | schema version in `strings.csv` and each resource's `schema_version` match `SCHEMA_VERSION` |
+
+### 6.3 What failure looks like
+
+- All problems are collected, not just the first, and printed as one block:
+  `ERROR data/cards/sharp_arrows.tres: V4 l7 0.30 != l1 0.20 * 1.6`.
+- Debug build: `push_error` per problem, then `assert(false)` at the end of boot, so the
+  editor stops on the problem instead of running with half a dataset.
+- Release build: the title screen is replaced by a blocking error panel listing the
+  problems, and `Game.start_run` refuses. A shipped build with bad data does not play a
+  broken run; it tells the player and reports the file.
+- CI: `tools/check_data.gd` runs the same validator and exits non-zero. A data error never
+  reaches `main`.
+
+### 6.4 Registry API
+
+```
+Data.balance           -> Balance (frozen)
+Data.cards[id]         -> CardDef
+Data.heroes[id]        -> HeroDef
+Data.enemies[id]       -> EnemyDef
+Data.bosses[id]        -> BossDef
+Data.towers[id]        -> TowerDef
+Data.tools[id]         -> ToolDef
+Data.threats[tier]     -> ThreatDef
+Data.runs[id]          -> RunDef
+Data.pads[id]          -> PadDef
+Data.ids(category)     -> Array[StringName]  (sorted, stable order)
+```
+
+Ids are `StringName` so a lookup is a hash, not a string compare, and so a typo is visible in
+a diff. `Data.ids()` is sorted at load because dictionary order is not part of the contract.
+
+### 6.5 Schema changelog
+
+| Version | Change | Migration |
+|---|---|---|
+| 1 | Initial: cards, heroes, enemies, bosses, towers, tools, threats, runs, pads | none |
+| | *append new rows here* | |
+
+A saved profile records `schema_version`. A save from a newer version is refused with a
+message, not loaded partially.
+
+---
+
+## 7. The simulation
+
+### 7.1 Shape
+
+`SimState` is one flat object of typed arrays and records, mirroring the prototype's
+`GameState` (port plan 1.4):
+
+| Group | Fields |
+|---|---|
+| Identity | `run_id`, `threat_tier`, `seed`, `over`, `outcome`, `cheated` |
+| Time | `t`, `wave`, `wave_timer`, `spawn_left`, `spawn_timer` |
+| Player | `player` (position, coins, weapon, cooldowns, facing, target) |
+| Castle | `base_hp`, `base_max` |
+| Entities | `enemies`, `drops`, `shots`, `buildings`, `pads`, `helpers`, `props`, `solids` |
+| Economy | `tower_mult`, `transfer_acc`, `helper_levels` |
+| Loadout | `deck: Array[StringName]`, `card_counts: Dictionary`, `mods: CardMods`, `offer`, `cards_pending` |
+| Diagnostics | `stats`, `events: Array[Dictionary]`, `rng` |
+
+`Sim.step(state, dt, dir)` runs the same seven systems in the same order every step, because
+the balance depends on that order:
+
+```
+1 waves     2 player     3 enemies     4 towers
+5 projectiles     6 drops     7 helpers
+```
+
+`SimState.events` is an `Array[Dictionary]` drained once per frame by the renderer, the
+audio layer and the HUD. No signals inside the simulation. `SimBus` exists only for the UI to
+subscribe to, and nothing the simulation reads comes from it.
+
+### 7.2 Determinism rules
+
+- One `RandomNumberGenerator` on the state, seeded at run creation from the run's seed.
+- No wall clock, no frame delta other than the fixed step, no `await`.
+- No `Dictionary` iteration where order affects the result; use sorted `Array` of ids.
+- Entity ids are integers from a monotonic counter, never pointers or instance ids.
+- The event log is append only and never reordered.
+- A run is replayable from `(run_id, threat_tier, deck, seed, input timeline)`. The bench
+  asserts this by running the same seed twice and comparing an event hash.
+
+### 7.3 Where randomness is allowed
+
+Six sites, and only these:
+
+1. `place_props`: prop angle, radius, rotation, scale.
+2. `pick_enemy_kind`: the kind roll for a spawn.
+3. `spawn_enemy`: spawn angle.
+4. `enemy_stats`: the speed jitter `0.9 + rng * 0.25`.
+5. `kill_enemy`: coin scatter angle and speed.
+6. `draw_hand`: the weighted pick and the "avoid already taken" filter.
+
+A seventh site is a documentation change in this section plus a bench case.
+
+One trap worth naming, because it silently breaks the bench: `stats.gd` records the wave's
+enemy hp and value, and the prototype did that by calling `enemy_stats()` again, which also
+rolled the speed jitter. In this port the pure part (`hp_for_wave`, `value_for_wave`) is
+separate from `enemy_stats`, so logging cannot advance the gameplay RNG.
+
+### 7.4 The bench
+
+`tools/bench_runner.gd` runs headless:
+
+```
+godot --headless --script tools/bench_runner.gd -- --runs 8 --threat 0 --seed 1 --deck starter
+```
+
+It creates a state, drives it with `Sim.step(state, 1.0 / 60.0, autopilot_dir(state))` until
+the run ends, and writes the same `WaveLog` JSON the prototype produced (per wave: earned by
+source, spent by pad type, kills by source, castle damage, spawned by kind, the end of wave
+snapshot, the tower list, mods summary). Output goes to `bench-out/<timestamp>.json`.
+
+The bench is the only accepted evidence for a balance change, and it runs before the first
+playable build exists, because the curve has to be right before content is built on it.
+
+---
+
+## 8. The seams
+
+Every row is a content addition that needs no `.gd` change. This table is the promise the
+architecture makes, and the review checklist enforces it.
+
+| To add | You create | You do not touch |
+|---|---|---|
+| A card | `data/cards/<id>.tres`, 2 translation rows, 1 icon, 1 bench case | any script |
+| A hero | `data/heroes/<id>.tres`, a `.tscn`, 1 icon, 2 translation rows | any script, if it uses an existing weapon and perk kind |
+| An enemy | `data/enemies/<id>.tres`, a `.tscn`, 1 icon, 2 translation rows | any script, if it uses an existing behaviour kind |
+| A boss | `data/bosses/<id>.tres`, a `.tscn`, 1 icon, 2 translation rows | any script, if its mechanic kind exists |
+| A tower | `data/towers/<id>.tres`, 7 level scenes, baked meshes, 1 icon | any script, unless it needs a new targeting rule |
+| A tool | `data/tools/<id>.tres`, 1 icon, 2 translation rows | any script, if its effect kind exists |
+| A threat tier | `data/threats/tier_<nn>.tres`, its boss and enemy | any script |
+| A run ("chapter") | `data/runs/<id>.tres`, a `data/pads/<id>.tres` if the ring differs | any script |
+| A pad layout | `data/pads/<id>.tres` | any script |
+| A language | a new column in `strings.csv`, a locale entry in `settings.gd` | any screen |
+| A UI string | one row in `strings.csv` | any script, if the key is new |
+
+The seams are the resource class boundary and the effect field registry. Everything else is
+machinery that reads them.
+
+---
+
+## 9. Worked example: a new card, end to end, data only
+
+Target: add a card, `Frost Arrow`, archery family, rare, one stack, unlocks at tier 4, slows
+what the archers hit.
+
+**Step 1. Check the effect exists.** `archer_slow` is in `effect_fields.gd`, mode `add`,
+unit fraction, read by `enemies.gd`, no cap. No code needed.
+
+**Step 2. Write the resource.** `data/cards/frost_arrow.tres`:
+
+```
+[gd_resource type="Resource" script_class="CardDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/card_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/card_effect.gd" id="2"]
+
+[sub_resource type="Resource" id="CardEffect_1"]
+script = ExtResource("2")
+field = &"archer_slow"
+mode = 0
+l1 = 0.10
+l7 = 0.16
+
+[resource]
+script = ExtResource("1")
+id = &"frostArrow"
+family = 0
+rarity = 1
+max_stacks = 1
+unlock_tier = 4
+name_key = "card.frost_arrow.name"
+desc_key = "card.frost_arrow.desc"
+icon_path = "res://assets/icons/cards/card_frost_arrow.png"
+level_scaling = 0
+effects = Array[ExtResource("2")]([SubResource("CardEffect_1")])
+```
+
+**Step 3. Two translation rows** in `data/i18n/strings.csv`:
+
+```
+card.frost_arrow.name,Frost Arrow,Flecha de Escarcha
+card.frost_arrow.desc,Archer hits slow the target by 10% for 1.5 s.,Los impactos de arquero ralentizan al objetivo un 10% durante 1,5 s.
+```
+
+**Step 4. The icon.** `assets/icons/cards/card_frost_arrow.png`, 256x256, per
+`docs/ASSETS.md`.
+
+**Step 5. A bench case.** `tests/bench/cases/frost_arrow.json`: deck with `frostArrow` at
+level 1 and 7, threat 4, 3 seeds, assert the run's wave log shows slowed enemies and that
+median waves cleared does not move more than 2 against the reference deck.
+
+**Step 6. Run the checks.**
+
+```
+godot --headless --script tools/check_data.gd
+godot --headless --script tools/bench_runner.gd -- --deck frost_arrow --threat 4 --runs 6 --seed 1
+```
+
+Both pass, and the commit message carries the bench line. The diff contains no `.gd` file.
+That is the whole cost of a card.
+
+**What the same card would cost if `archer_slow` did not exist:** a schema change. Add
+`archer_slow` to `effect_fields.gd` (mode, unit, consumer, cap), add the field read in
+`enemies.gd` speed calculation, add validation V5 coverage automatically through the
+registry, add a bench case, add a row to the schema changelog. About half a day, and it is
+the only kind of change that touches code.
+
+---
+
+## 10. Second example: a new run
+
+A new run is `data/runs/endless_depths.tres` plus, if the ring differs,
+`data/pads/depths_ring.tres`:
+
+- `waves = 20`, `modifier_source = escalating_floor`, `threat_tiers = [0..10]`.
+- `reward` inherits `Balance` defaults except the floor multiplier.
+- `starting_build = []`, `starting_coins = 0`.
+
+No code. The run select screen lists `Data.ids("runs")` and shows what `RunDef` says. If the
+mode needs a rule that is not a field (for example "the floor's modifier persists"), that is
+one field on `RunDef` and one branch in `Game`, and it is a schema change with a changelog row.
+
+---
+
+## 11. Render, UI and services boundaries
+
+**Render.** `world.gd` owns pools. `units.gd` maps `enemy.id` to a `Node3D` and syncs
+transform, animation state and health bar. `labels.gd` uses `Label3D` with
+`billboard = BILLBOARD_ENABLED`, `fixed_size = true`, `no_depth_test = true` and writes only
+when the value changed, which is the prototype's own rule and still saves work at 200 labels.
+Scenery is one `MultiMeshInstance3D` per species per angular sector (12 sectors, 3 species),
+so frustum culling drops most of the forest. Coins are one `MultiMeshInstance3D` with
+`visible_instance_count` set per frame. Enemies are pooled scenes with an on screen cull,
+because Godot has no instanced skinned mesh; measure with
+`Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME` before optimising anything else.
+
+**Camera.** A `Node3D` rig at the player position, `lerp` at `delta * 6`, a `Camera3D` child
+at local `(12, 14, 12)` looking at the rig, `PROJECTION_ORTHOGONAL`,
+`size = 2 * max(6.5, 5.2 * h / w)` recomputed on `size_changed`, `keep_aspect = KEEP_HEIGHT`.
+Same 45 degree yaw and 39.5 degree elevation as the prototype, so the framing transfers.
+
+**UI.** A `CanvasLayer` with a `SafeArea` `MarginContainer` reading
+`DisplayServer.get_display_safe_area()` on mobile. The card sheet is a bottom sheet, not a
+modal, with a 12 s auto pick, slid in with `Control.offset_transform_*` (4.7) so the
+container layout does not fight the animation. Every screen sends intents to `Game`.
+
+**Services.** `save.gd` writes `user://profile.json` (gold, copies, levels, unlocks, deck,
+schema version) and `user://run.json` (a run in progress, wave boundaries only, with the seed
+and the wave number). Save on `NOTIFICATION_APPLICATION_PAUSED`, on
+`NOTIFICATION_WM_CLOSE_REQUEST`, and at every wave end. `leaderboard.gd` keeps the Supabase
+URLs and headers of the prototype; `telemetry.gd` keeps the row shape and uses
+`JavaScriptBridge.eval("navigator.sendBeacon(...)")` on web for the closing event.
+
+---
+
+## 12. Performance budget
+
+| Budget | Value | Where it is enforced |
+|---|---|---|
+| Frame time, mid range Android | 16.6 ms at 60 fps | `Engine.max_fps = 60`, measured on device |
+| Draw calls | at or under the prototype's 120 to 600 | `Performance` monitor, P2 acceptance |
+| Enemies on screen | 60 to 90 animated, culled off screen | `Perf.max_pooled_enemies` |
+| Shadow atlas | 1024, one split | `Perf.shadow_atlas_size` |
+| Audio voices | 14 pooled, 8 ms minimum gap per sound | `Sfx` |
+| Web pck | under 14 MB after Brotli | CI reports the size on every deploy |
+
+The web build is the tightest target, because single threaded means physics and rendering
+share one thread. The simulation must stay under 2 ms per step at wave 20; the bench reports
+step time alongside the wave log.
+
+---
+
+## 13. Testing
+
+| Test | What it proves | Runs |
+|---|---|---|
+| `tools/check_data.gd` | every rule in section 6.2 | CI, every push |
+| `tests/test_determinism.gd` | same seed, same event hash, twice | CI |
+| `tests/test_card_mods.gd` | caps hold, level scaling applies, no card exceeds its cap | CI |
+| `tests/test_waves.gd` | curve values at waves 1, 10, 20 match the bible's tables | CI |
+| `tests/bench/cases/*.json` | each content item does something measurable | bench, before merge |
+| Export smoke test | the web build boots to the title screen | CI after export |
+
+---
+
+## 14. What this architecture deliberately does not do
+
+- No ECS. The systems are seven functions over typed arrays, in a fixed order. An ECS would
+  hide the order the balance depends on.
+- No event bus inside the simulation. One event array, drained once per frame.
+- No runtime asset loading. Everything is imported at build time.
+- No C#. It cannot export to the web.
+- No second level ladder on towers in the meta. Towers already have seven levels inside a
+  run, and a second ladder on the same object is the multiplicative pile that breaks the
+  game.
+- No scripting language for content. Content is data, not code. A card that needs logic
+  beyond a field is a schema change, reviewed as code.

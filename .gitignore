@@ -1,0 +1,58 @@
+# Godot 4 generated and imported data
+.godot/
+*.translation
+*.tmp
+
+# Exported builds
+build/
+web/
+*.pck
+*.zip
+*.apk
+*.aab
+*.ipa
+*.dmg
+*.exe
+*.x86_64
+*.app/
+
+# Android build template output
+android/build/
+android/.gradle/
+android/local.properties
+android/*.iml
+.gradle/
+
+# iOS export output
+ios/build/
+ios/*.xcodeproj
+ios/*.xcworkspace
+ios/*.xcworkspacedata
+*.mobileprovision
+
+# Credentials and keys, never in the repo
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+.env
+.env.*
+export_credentials.cfg
+
+# Local tooling
+.vscode/
+.idea/
+*.swp
+*.sublime-*
+node_modules/
+
+# Bench and log output
+logs/
+bench-out/
+*.log
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini

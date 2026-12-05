@@ -1,0 +1,48 @@
+# Normalise line endings for every text file.
+* text=auto eol=lf
+
+# Source and data: text, diffable.
+*.gd      text eol=lf
+*.tscn    text eol=lf
+*.tres    text eol=lf
+*.import  text eol=lf
+*.cfg     text eol=lf
+*.godot   text eol=lf
+*.json    text eol=lf
+*.md      text eol=lf
+*.csv     text eol=lf
+*.yml     text eol=lf
+*.yaml    text eol=lf
+*.sh      text eol=lf
+*.gltf    text eol=lf
+*.svg     text eol=lf
+
+# Binaries: never diffed, never line-ending converted.
+*.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.webp    binary
+*.tga     binary
+*.exr     binary
+*.hdr     binary
+*.glb     binary
+*.fbx     binary
+*.blend   binary
+*.res     binary
+*.scn     binary
+*.ttf     binary
+*.otf     binary
+*.woff2   binary
+*.wav     binary
+*.ogg     binary
+*.mp3     binary
+*.zip     binary
+*.tpz     binary
+*.pck     binary
+*.apk     binary
+*.aab     binary
+*.ipa     binary
+
+# Keep the asset manifest reviewable in diffs.
+docs/ASSETS.md linguist-documentation
+docs/plans/** linguist-documentation
