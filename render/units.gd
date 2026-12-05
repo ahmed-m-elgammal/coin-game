@@ -131,9 +131,14 @@ static var _libraries: Dictionary = {}
 func _build_clips() -> void:
 	if animation_player == null:
 		return
-	# no sources set: the model plays the animations in its own glb, nothing to copy and nothing
-	# wrong. An error is for sources that were set and gave no clips (_build_library).
+	# no sources set: the model ships its own clips (the wolf, the peon, the bat). Nothing to
+	# copy, but the player the scene points at is an empty one at the root, so adopt the model's
+	# own player and drive that. An error is only for sources that were set and gave no clips
+	# (_build_library).
 	if clip_sources.is_empty():
+		var own := _own_player()
+		if own != null:
+			animation_player = own
 		return
 	var key := _library_key()
 	var library: AnimationLibrary = _libraries.get(key)
@@ -145,6 +150,19 @@ func _build_clips() -> void:
 	animation_player.add_animation_library(&"", library)
 	if model != null:
 		animation_player.root_node = animation_player.get_path_to(model)
+
+
+## The AnimationPlayer inside the imported model, for a model that ships its own clips instead of
+## a KayKit clip library. Its tracks are written against its own armature, so it plays as it is;
+## the view only has to point at it and name a clip. Such a model names its cycles its own way,
+## which is what clip_map is for.
+func _own_player() -> AnimationPlayer:
+	if model == null:
+		return null
+	var own := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if own == null or own.get_animation_list().is_empty():
+		return null
+	return own
 
 
 ## Identifies the clip source set. Two units built from the same GLBs and the same armature share

@@ -25,7 +25,7 @@ ROOT = "assets/models/"
 KEEP = {
     ROOT + "heroes/anim_rig_medium_movement.glb": ["Running_A"],
     ROOT + "heroes/anim_rig_medium_general.glb": ["Idle_A"],
-    ROOT + "quaternius/animals/wolf.glb": ["Idle"],
+    ROOT + "quaternius/animals/wolf.glb": ["Idle", "Gallop"],
     ROOT + "quaternius/monsters/bat.glb": ["BatArmature|Bat_Flying"],
     ROOT + "quaternius/monsters/Monkroose.gltf": ["Idle", "Run"],
     ROOT + "quaternius/monsters/Yeti.gltf": ["Idle", "Run"],
@@ -35,7 +35,7 @@ KEEP = {
     ROOT + "quaternius/monsters/Squidle.gltf": ["Flying_Idle", "Fast_Flying"],
     ROOT + "quaternius/monsters/Ghost_Skull.gltf": ["Flying_Idle", "Fast_Flying"],
     ROOT + "quaternius/monsters/Wizard.gltf": ["Idle", "Walk"],
-    ROOT + "kenney/mini_characters/character-male-b.glb": ["idle"],
+    ROOT + "kenney/mini_characters/character-male-b.glb": ["idle", "walk"],
 }
 
 

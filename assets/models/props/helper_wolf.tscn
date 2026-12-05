@@ -6,6 +6,10 @@
 [node name="helper_wolf" type="Node3D" unique_id=1133713828 node_paths=PackedStringArray("model", "animation_player")]
 script = ExtResource("1_2f4ol")
 unit_id = &"wolf"
+clip_map = {
+&"idle": &"Idle",
+&"run": &"Gallop"
+}
 model = NodePath("Model")
 animation_player = NodePath("AnimationPlayer")
 

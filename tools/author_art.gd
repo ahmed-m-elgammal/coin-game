@@ -132,7 +132,8 @@ func _author_enemies() -> void:
 		RIG, &"run", "", "res://scenes/units/enemies/enemy_mage.tscn")
 	# the bat carries its own clips: five of them, on its own armature
 	_enemy_scene("enemy_bat", MONSTERS + "bat.glb", &"bat", [],
-		[], &"idle", "BatArmature|Bat_Flying", "res://scenes/units/enemies/enemy_bat.tscn")
+		[], &"idle", "BatArmature|Bat_Flying", "res://scenes/units/enemies/enemy_bat.tscn",
+		{&"idle": &"BatArmature|Bat_Flying", &"run": &"BatArmature|Bat_Flying"})
 
 
 func _author_bosses() -> void:
@@ -144,12 +145,15 @@ func _author_bosses() -> void:
 ## One character scene: UnitView on the root, the model under it, the weapons on their bones,
 ## and the AnimationPlayer the view drives.
 func _enemy_scene(id: String, model_path: String, unit_id: StringName, weapons: Array,
-		clip_sources: Array, start_clip: StringName, autoplay: String, out_path: String) -> void:
+		clip_sources: Array, start_clip: StringName, autoplay: String, out_path: String,
+		clip_map: Dictionary = {}) -> void:
 	var root := Node3D.new()
 	root.name = id
 	root.set_script(load("res://render/units.gd"))
 	root.set("unit_id", unit_id)
 	root.set("start_clip", start_clip)
+	if not clip_map.is_empty():
+		root.set("clip_map", clip_map)
 
 	var model: Node3D = _instance(model_path)
 	if model == null:
@@ -373,17 +377,20 @@ func _author_props() -> void:
 func _author_helpers() -> void:
 	# the wolf that walks beside the player, and the peon that carries the coins
 	_helper("helper_wolf", ANIMALS + "wolf.glb", &"wolf", "Idle",
-		"res://assets/models/props/helper_wolf.tscn")
+		"res://assets/models/props/helper_wolf.tscn", {&"idle": &"Idle", &"run": &"Gallop"})
 	_helper("helper_peon", CHARS + "character-male-b.glb", &"peon", "idle",
-		"res://assets/models/props/helper_peon.tscn")
+		"res://assets/models/props/helper_peon.tscn", {&"idle": &"idle", &"run": &"walk"})
 
 
-func _helper(id: String, model_path: String, unit_id: StringName, clip: String, out_path: String) -> void:
+func _helper(id: String, model_path: String, unit_id: StringName, clip: String, out_path: String,
+		clip_map: Dictionary = {}) -> void:
 	var root := Node3D.new()
 	root.name = id
 	root.set_script(load("res://render/units.gd"))
 	root.set("unit_id", unit_id)
 	root.set("start_clip", &"idle")
+	if not clip_map.is_empty():
+		root.set("clip_map", clip_map)
 	var model: Node3D = _instance(model_path)
 	if model == null:
 		_failed.append(out_path)

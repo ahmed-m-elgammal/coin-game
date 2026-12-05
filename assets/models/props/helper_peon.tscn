@@ -6,6 +6,10 @@
 [node name="helper_peon" type="Node3D" unique_id=2048369036 node_paths=PackedStringArray("model", "animation_player")]
 script = ExtResource("1_0j811")
 unit_id = &"peon"
+clip_map = {
+&"idle": &"idle",
+&"run": &"walk"
+}
 model = NodePath("Model")
 animation_player = NodePath("AnimationPlayer")
 

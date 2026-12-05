@@ -6,6 +6,10 @@
 [node name="enemy_bat" type="Node3D" unique_id=851098621 node_paths=PackedStringArray("model", "animation_player")]
 script = ExtResource("1_f6b1m")
 unit_id = &"bat"
+clip_map = {
+&"idle": &"BatArmature|Bat_Flying",
+&"run": &"BatArmature|Bat_Flying"
+}
 model = NodePath("Model")
 animation_player = NodePath("AnimationPlayer")
 
