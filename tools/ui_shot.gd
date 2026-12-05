@@ -12,6 +12,8 @@ extends SceneTree
 ##                   end-chest.
 ##   --seed N        the run's seed (default 2026)
 ##   --wave N        play to this wave before the HUD shot (default 3)
+##   --settle S      after reaching the wave, play S more seconds so the field is populated
+##                   before the HUD shot (default 0: the shot lands at the spawn edge)
 ##   --hero ID       put this hero on the run (default the start hero), and
 ##   --level N       set its level, so the HUD shot shows the level 7 active button
 ##   --notch L,R,B   (omit it and the notch follows the window: landscape 44,44,21, portrait
@@ -28,6 +30,7 @@ const SCREEN := "HUD/SafeArea/Screen/"
 var _prefix := "/tmp/ui"
 var _seed := 2026
 var _wave := 3
+var _settle := 0.0
 var _hero := &""
 var _level := 1
 var _notch_left := 0
@@ -59,6 +62,8 @@ func _initialize() -> void:
 				_seed = int(value)
 			"--wave":
 				_wave = int(value)
+			"--settle":
+				_settle = float(value)
 			"--hero":
 				_hero = StringName(value)
 			"--level":
@@ -159,6 +164,19 @@ func _run() -> void:
 	if st.over:
 		_fail("the autopilot lost the run before wave %d" % _wave)
 		return
+	# enemies spawn at the board edge, so a shot taken the instant the wave starts shows an empty
+	# field: --settle plays on so the wave has walked in before the HUD shot
+	if _settle > 0.0:
+		var settle_steps := int(_settle / dt)
+		var settle_guard := 0
+		while settle_guard < settle_steps and not st.over:
+			if st.offer_active:
+				game.pick_card(0)
+				continue
+			SimAutopilot.steer(st, steer)
+			game.step(dt, steer[0], steer[1])
+			SimAutopilot.economy(st)
+			settle_guard += 1
 	await _frames(8)
 
 	# a thumb on the stick: it lands away from the base and the base stays where it is
