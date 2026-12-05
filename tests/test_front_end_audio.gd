@@ -46,6 +46,7 @@ func _run() -> void:
 	_check_button_rehook()
 	_check_muted_press()
 	_check_variation()
+	_check_chest()
 	_check_full_pool()
 	_finish()
 
@@ -111,6 +112,27 @@ func _check_muted_press() -> void:
 	_check(sfx.presses == presses, "a muted game still sounded a button press")
 	sfx.set_muted(false)
 	button.queue_free()
+
+
+# --- the chest -------------------------------------------------------------------------
+
+## The chest is the one press on a screen that is not a tap. It is named in the map, so the
+## sound belongs to the moment rather than to `ui/run_end.gd`; a rebuild that renames the
+## button falls back to the tap instead of going silent.
+func _check_chest() -> void:
+	_wait_for_voices(0)
+	_check(map.cue_for_button(&"Chest") == &"chest_open",
+		"the chest button plays %s" % map.cue_for_button(&"Chest"))
+	_check(map.cue_for_button(&"Play") == map.ui_press, "a plain button does not play the tap")
+	var chest := Button.new()
+	chest.name = "Chest"
+	get_root().add_child(chest)
+	var presses: int = sfx.presses
+	OS.delay_msec(80)
+	chest.pressed.emit()
+	_check(sfx.presses == presses + 1, "the chest button made no sound")
+	_check(sfx._last_ms.has(&"chest_open"), "the chest played %s, not chest_open" % [sfx._last_ms.keys()])
+	chest.queue_free()
 
 
 # --- a full pool -----------------------------------------------------------------------

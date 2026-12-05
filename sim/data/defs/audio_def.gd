@@ -60,6 +60,10 @@ extends ContentDef
 @export var pitch_variation: float = 0.35
 ## How far a play's level may move, in decibels either way. A cue may override it with `db`.
 @export var gain_variation_db: float = 1.5
+## Button node name -> cue, for a button that is not a tap: the chest opening is the one moment
+## on a screen that is not a press. A button the map does not name plays `ui_press`, so a
+## screen that is rebuilt with different names loses the special sound and keeps the tap.
+@export var button_cues: Dictionary = {}
 
 
 ## The cue row for a sound id, or an empty dictionary.
@@ -80,3 +84,8 @@ func music_for(sound_id: StringName) -> StringName:
 ## The music row for a context, or an empty dictionary.
 func track(context: StringName) -> Dictionary:
 	return music.get(context, {})
+
+
+## The cue a button plays, by the name it carries in the tree.
+func cue_for_button(button_name: StringName) -> StringName:
+	return button_cues.get(button_name, ui_press)

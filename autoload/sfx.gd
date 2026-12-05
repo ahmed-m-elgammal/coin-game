@@ -393,11 +393,13 @@ func _hook_button(button: BaseButton) -> void:
 	button.pressed.connect(_on_button_pressed.bind(button))
 
 
-## The press itself. A muted game is silent, which is the point of the switch.
-func _on_button_pressed(_button: BaseButton) -> void:
+## The press itself. A muted game is silent, which is the point of the switch. A button the
+## map names plays its own cue (the chest is not a tap); everything else plays the tap.
+func _on_button_pressed(button: BaseButton) -> void:
 	if map == null:
 		return
-	if play(map.ui_press):
+	var cue := map.ui_press if button == null else map.cue_for_button(StringName(button.name))
+	if play(cue):
 		presses += 1
 
 

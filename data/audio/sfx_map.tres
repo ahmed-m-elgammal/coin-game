@@ -13,6 +13,9 @@ hear_range = 14.0
 ui_press = &"ui_tap"
 pitch_variation = 0.35
 gain_variation_db = 1.5
+button_cues = {
+&"Chest": &"chest_open"
+}
 cues = {
 &"ui_tap": {
 "file": "res://assets/audio/sfx/ui_tap.wav",
