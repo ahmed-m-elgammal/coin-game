@@ -141,7 +141,11 @@ func _audit(name: String) -> void:
 		if r.size.x > 4.0 and r.size.y > 4.0 and not vp.grow(1.0).encloses(r) and not ctl.clip_contents:
 			if pressable or ctl is Label:
 				issues.append(data.merged({"kind": "off_screen"}))
-		elif pressable and not safe.grow(1.0).encloses(r):
+		elif ctl is ScrollContainer and not safe.grow(1.0).encloses(r):
+			# a scrolling list is judged as one box; its rows are judged by the list, not by
+			# the safe area, or every sheet below the fold reports the same finding forever
+			issues.append(data.merged({"kind": "list_outside_safe_area"}))
+		elif pressable and not in_scroll and not safe.grow(1.0).encloses(r):
 			issues.append(data.merged({"kind": "outside_safe_area"}))
 		var text := ""
 		var font_size := 0
