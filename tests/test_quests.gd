@@ -95,8 +95,11 @@ func _check_services() -> void:
 	services.load_profile(path)
 	var profile: Profile = services.profile
 	_check(profile.quest_ids.is_empty(), "a new profile has no quests rolled")
-	_check(services.refresh_quests("2026-12-05"), "the first look rolls the day")
-	_check(profile.quest_ids == Quests.pick(reg, "2026-12-05") and not services.refresh_quests("2026-12-05"), "the same day does not roll again")
+	var day := Time.get_date_string_from_system(false)
+	var next_day := Time.get_date_string_from_unix_time(
+		Time.get_unix_time_from_datetime_string(day + "T00:00:00") + 86400)
+	_check(services.refresh_quests(day), "the first look rolls the day")
+	_check(profile.quest_ids == Quests.pick(reg, day) and not services.refresh_quests(day), "the same day does not roll again")
 	# one known quest, so the run's effect is exact
 	var q := _quest(QuestDef.Kind.PLAY_RUNS)
 	profile.quest_ids = [q.id]
@@ -119,8 +122,8 @@ func _check_services() -> void:
 	_check(services.claim_quest(q.id) == "quest.claimed" and profile.gold == gold_before + q.gold, "a second claim pays nothing")
 	var saved_gold := profile.gold
 	services.load_profile(path)
-	_check(services.profile.quest_day == "2026-12-05" and Quests.is_claimed(services.profile, q.id) and services.profile.gold == saved_gold, "the day, the claim and the wallet survive a restart")
-	_check(services.refresh_quests("2026-12-06") and services.profile.quest_claimed.is_empty() and services.profile.quest_progress.is_empty(), "a new day rolls fresh quests")
+	_check(services.profile.quest_day == day and Quests.is_claimed(services.profile, q.id) and services.profile.gold == saved_gold, "the day, the claim and the wallet survive a restart")
+	_check(services.refresh_quests(next_day) and services.profile.quest_claimed.is_empty() and services.profile.quest_progress.is_empty(), "a new day rolls fresh quests")
 	# an older save has none of the quest fields
 	var old := Profile.from_dict({"gold": 5})
 	_check(old.quest_day == "" and old.quest_ids.is_empty() and old.gold == 5, "a save from before quests loads with none")
