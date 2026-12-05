@@ -50,8 +50,23 @@ jobs:
 
       - name: Import project assets
         run: |
-          set -euo pipefail
-          "$HOME/.cache/godot/godot" --headless --path . --import || true
+          set -uo pipefail
+          godot="$HOME/.cache/godot/godot"
+          # twice, on purpose: one pass occasionally leaves a committed asset without its
+          # imported artifact, which then shows up much later as a resource that will not load
+          # in the middle of the suite. The second pass is cheap and idempotent.
+          "$godot" --headless --path . --import || true
+          "$godot" --headless --path . --import || true
+          missing=0
+          while IFS= read -r f; do
+            [ -f "$f.import" ] || continue
+            if ! grep -q "dest_files" "$f.import"; then
+              echo "::error file=$f::no imported artifact recorded"
+              missing=$((missing+1))
+            fi
+          done < <(git ls-files 'assets/*')
+          echo "assets with import metadata: ok, $missing missing"
+          [ "$missing" -eq 0 ]
 
       - name: Run every test script
         run: |
