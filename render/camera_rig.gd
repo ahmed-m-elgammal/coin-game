@@ -54,7 +54,38 @@ func _ready() -> void:
 	_apply_viewport()
 
 
+## Shake: trauma 0..1, drained per second, shown as a screen-plane offset on the camera (not the
+## rig, so the follow never fights it). Set from Balance by world.gd. Scaled by the one global
+## switch, so with "reduce shake" on, trauma never builds.
+var shake_decay := 1.8
+var shake_reach := 0.35
+var trauma := 0.0
+var _shake_t := 0.0
+var _shake_applied := Vector2.ZERO
+
+
+func add_trauma(amount: float) -> void:
+	trauma = minf(1.0, trauma + amount * Accessibility.shake_scale())
+
+
+func _shake(delta: float) -> void:
+	# add the shake on top of whatever offset the camera already carries (the title showcase
+	# lowers the view with v_offset), and take exactly that back off
+	var want := Vector2.ZERO
+	if trauma > 0.0:
+		trauma = maxf(0.0, trauma - shake_decay * delta)
+		_shake_t += delta
+		var amp: float = trauma * trauma * shake_reach
+		want.x = amp * (sin(_shake_t * 47.0) + 0.5 * sin(_shake_t * 83.0 + 1.3)) / 1.5
+		want.y = amp * (sin(_shake_t * 53.0 + 2.1) + 0.5 * sin(_shake_t * 71.0)) / 1.5
+	if want != _shake_applied:
+		camera.h_offset += want.x - _shake_applied.x
+		camera.v_offset += want.y - _shake_applied.y
+		_shake_applied = want
+
+
 func _process(delta: float) -> void:
+	_shake(delta)
 	if follow and is_instance_valid(target):
 		var want := Vector3(target.global_position.x, 0.0, target.global_position.z) + _frame_shift()
 		# exponential, so the follow trails the same distance at 30 and 144 fps (camera-systems skill)

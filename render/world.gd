@@ -208,14 +208,17 @@ func attach(run: SimState) -> void:
 	# the run's camera distance is data (Balance.run_camera_zoom); the title's showcase sets its
 	# own right after it attaches
 	rig.zoom = bal.run_camera_zoom
-	rig._apply_viewport()
+	rig.shake_decay = bal.shake_decay
+	rig.shake_reach = bal.shake_reach
+	if rig.is_inside_tree() and rig.camera != null:
+		rig._apply_viewport()
 	if _ground != null:
 		_ground.free()
 	_ground = StandIns.ground(bal.world_size, bal.world_play_radius, bal.world_clearing_radius)
 	_ground.position = Vector3(bal.base_x, 0.0, bal.base_y)
 	board.add_child(_ground)
 	scenery.build(state.props, bal, perf)
-	enemies.setup(perf, state.enemy_defs, state.bal.enemy_hit_flash)
+	enemies.setup(perf, state.enemy_defs, state.bal.enemy_hit_flash, state.bal.hit_tint_strength)
 	coins.setup(perf)
 	_build_castle()
 	_build_homes()
@@ -294,6 +297,8 @@ func _drain_events() -> void:
 					scale = (state.bal.boss_radius / def.radius) if event["boss"] else 1.0
 				# the shove runs away from the castle, the way the defence is facing
 				var away := Vector2(event["x"] - state.bal.base_x, event["y"] - state.bal.base_y)
+				if event["boss"]:
+					rig.add_trauma(state.bal.shake_boss_death)
 				enemies.spawn_death(event["kind"], event["x"], event["y"], event["boss"], scale, away.normalized())
 			&"text":
 				if event["key"] == &"float.damage":
@@ -302,6 +307,8 @@ func _drain_events() -> void:
 						LabelLayer.damage_text(float(event["params"].get("n", 0.0))),
 						Color(1.0, 0.45, 0.40),
 					)
+			&"base_hit":
+				rig.add_trauma(state.bal.shake_castle_hit)
 			&"coin_fly":
 				var from := Vector3(float(event["from_x"]), 0.5, float(event["from_y"]))
 				coins.fly(from, _coin_target(event, from))

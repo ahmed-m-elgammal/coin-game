@@ -176,6 +176,18 @@ extends Resource
 ## 70% of it with the hero 40% larger. Render only: no simulation function reads it, so it has no
 ## bench case (agents.md 2.2 step 5 has nothing to measure). V3 holds it to 0.8..2.5.
 @export var run_camera_zoom: float = 1.0
+## Hit feel, render only (no simulation function reads these, so no bench case; agents.md 2.2).
+## With "reduce flashing" on, a hit paints a warm tint at this strength (0..1) instead of the
+## white pop, so a hit still reads without a bright pulse. V3 holds it to 0..0.6.
+@export var hit_tint_strength: float = 0.3
+## Camera shake: trauma (0..1) added by a castle hit and by a boss death, how fast it drains per
+## second, and the farthest the view moves at full trauma, in world units of the view. The
+## offset is trauma squared, so small hits are quiet. V3 holds the adds to 0..1, the decay to
+## 0.2..5 and the reach to 0..1.
+@export var shake_castle_hit: float = 0.35
+@export var shake_boss_death: float = 0.7
+@export var shake_decay: float = 1.8
+@export var shake_reach: float = 0.35
 @export var enemy_heal_flash: float = 0.45
 @export var enemy_lunge_cast: float = 0.6
 @export var enemy_lunge_attack: float = 0.25

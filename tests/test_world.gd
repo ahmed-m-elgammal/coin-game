@@ -204,6 +204,31 @@ func _check_hit_flash() -> void:
 		if mesh.material_overlay == null:
 			cleared += 1
 	_check(cleared == view["meshes"].size(), "the flash clears when the hit decays")
+	# reduce flashing: the pop becomes a tint, never the white overlay, and never stronger than the data
+	Accessibility.flashing_on = false
+	target.hit = st.bal.enemy_hit_flash
+	world._process(1.0 / 60.0)
+	var mat := (view["meshes"][0] as GeometryInstance3D).material_overlay as StandardMaterial3D
+	_check(mat != null and mat.albedo_color.a <= st.bal.hit_tint_strength + 0.001 and mat.albedo_color.g < 0.9, "with flashing off a hit shows the tint, not white")
+	target.hit = 0.0
+	world._process(1.0 / 60.0)
+	Accessibility.flashing_on = true
+	# shake: trauma from a castle hit moves the view, drains to rest, and never builds with shake off
+	var rig: CameraRig = world.rig
+	st.events.append({"type": &"base_hit"})
+	world._drain_events()
+	_check(rig.trauma > 0.0, "a castle hit adds trauma")
+	var rest := Vector2(rig.camera.h_offset, rig.camera.v_offset)
+	rig._shake(0.05)
+	_check(Vector2(rig.camera.h_offset, rig.camera.v_offset) != rest, "trauma moves the view")
+	rig._shake(10.0)
+	rig._shake(0.0)
+	_check(Vector2(rig.camera.h_offset, rig.camera.v_offset).is_equal_approx(rest), "the view returns to the offset it had")
+	Accessibility.shake_on = false
+	st.events.append({"type": &"base_hit"})
+	world._drain_events()
+	_check(rig.trauma == 0.0, "with shake off no trauma builds")
+	Accessibility.shake_on = true
 	_release_all()
 	world._process(1.0 / 60.0)
 

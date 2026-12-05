@@ -46,6 +46,10 @@ var _seed := 2026
 var _debug := false
 var _hud := true
 var _flash := false
+var _st: SimState = null
+var _flashing := true
+var _shake := true
+var _trauma := 0.0
 var _kill := 0
 var _run := false
 var _offer := true
@@ -88,6 +92,12 @@ func _initialize() -> void:
 				_hud = value != "0"
 			"--flash":
 				_flash = value != "0"
+			"--flashing":
+				_flashing = value != "0"
+			"--shake":
+				_shake = value != "0"
+			"--trauma":
+				_trauma = float(value)
 			"--kill":
 				_kill = int(value)
 			"--run":
@@ -111,7 +121,12 @@ func _initialize() -> void:
 	var st: SimState = Bench.play_to_wave(_seed, _wave)
 	if _seconds > 0.0:
 		Bench.advance(st, _seconds)
+	_st = st
 	_world.attach(st)
+	# the front end's title screen sits over the board; a clip of the run hides it
+	var layer := _world.get_node_or_null(SCREEN.trim_suffix("/")) as CanvasItem
+	if layer != null:
+		layer.visible = false
 	if not _hud:
 		var hud := _world.get_node_or_null("HUD") as CanvasLayer
 		if hud != null:
@@ -127,6 +142,15 @@ func _process(_delta: float) -> bool:
 		quit(0)
 		return true
 	_tick += 1
+	if _tick == 2 and _world.showcase and _st != null:
+		_world.attach(_st)  # the title's backdrop run lands after boot; the clip is of the real run
+	if _tick == 2:
+		print("feel_clip: run camera zoom %.2f, view %.1f world units tall" % [_world.rig.zoom, _world.rig.camera.size])
+	if _tick == 1:
+		Accessibility.flashing_on = _flashing
+		Accessibility.shake_on = _shake
+	if _tick == 3 and _trauma > 0.0:
+		_world.rig.add_trauma(_trauma)
 	if _tick == 2 and _zoom != 1.0:
 		_world.rig.zoom = _zoom
 		_world.rig._apply_viewport()

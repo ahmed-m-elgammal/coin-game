@@ -66,9 +66,14 @@ var bars_shown := 0
 var _flash_time := 0.12
 ## Index 0 is "no flash"; 1 to FLASH_STEPS are the shared overlays, weakest to strongest.
 var _flash_materials: Array = [null]
+## The reduce-flashing look: the same steps in a warm colour at `Balance.hit_tint_strength`,
+## stored after the white ones (index FLASH_STEPS + step). It never rises above that alpha.
+var _tint_strength := 0.3
+const TINT_COLOR := Color(1.0, 0.35, 0.28)
 
 
-func setup(perf: Perf, defs: Dictionary, flash_time: float = 0.12) -> void:
+func setup(perf: Perf, defs: Dictionary, flash_time: float = 0.12, tint_strength: float = 0.3) -> void:
+	_tint_strength = tint_strength
 	_cap = maxi(1, perf.max_pooled_enemies if perf != null else 120)
 	_defs = defs
 	_flash_time = maxf(0.001, flash_time)
@@ -80,6 +85,13 @@ func setup(perf: Perf, defs: Dictionary, flash_time: float = 0.12) -> void:
 		mat.albedo_color = Color(1.0, 1.0, 1.0, FLASH_ALPHA * float(step) / FLASH_STEPS)
 		mat.disable_receive_shadows = true
 		_flash_materials.append(mat)
+	for step in range(1, FLASH_STEPS + 1):
+		var tint := StandardMaterial3D.new()
+		tint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tint.albedo_color = Color(TINT_COLOR.r, TINT_COLOR.g, TINT_COLOR.b, _tint_strength * float(step) / FLASH_STEPS)
+		tint.disable_receive_shadows = true
+		_flash_materials.append(tint)
 	_bar_back_material = StandardMaterial3D.new()
 	_bar_back_material.albedo_color = Color(0.05, 0.05, 0.05, 0.75)
 	_bar_back_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -308,8 +320,11 @@ static func _collect_meshes_into(node: Node, out: Array) -> void:
 ## Paint or clear the white pop. The step count is the write guard: a decaying flash crosses
 ## four materials in 0.12 s, so the per frame cost is zero except on the frames it changes.
 func _set_flash(view: Dictionary, flash: float) -> void:
-	flash *= Accessibility.flash_scale()  # reduce flashing: the white pop never lights
+	# reduce flashing: the white pop never lights, a low-strength tint takes its place
+	var tint: bool = Accessibility.flash_scale() <= 0.0
 	var step: int = mini(int(ceil(flash * FLASH_STEPS)), FLASH_STEPS) if flash > 0.0 else 0
+	if tint and step > 0:
+		step += FLASH_STEPS
 	if int(view["flash"]) == step:
 		return
 	view["flash"] = step
