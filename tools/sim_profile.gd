@@ -115,6 +115,7 @@ func _initialize() -> void:
 		prev_enemies = st.enemies.size()
 		ran += 1
 	print("sim_profile: seed %d, %d steps, final wave %d, outcome %s" % [seed_value, ran, st.wave, st.outcome])
+	print("sim_profile: state hash %d, ids %d, base hp %.3f" % [Sim._world_hash(st), st.next_id_counter, st.base_hp])
 	print("sim_profile: peaks %s" % JSON.stringify(peak))
 	print("%-10s %9s %9s %9s %10s" % ["system", "avg us", "p99 us", "max us", "share"])
 	var sum_avg := 0.0

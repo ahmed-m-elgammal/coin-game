@@ -243,6 +243,13 @@ static func swing_at_helper(st: SimState, e: SimState.EnemyState, dt: float) -> 
 	return true
 
 
+## Scratch for the separation pass, kept here so a step allocates nothing.
+static var _sep_x := PackedFloat64Array()
+static var _sep_y := PackedFloat64Array()
+static var _sep_r := PackedFloat64Array()
+static var _sep_fly := PackedByteArray()
+
+
 static func update_enemies(st: SimState, dt: float) -> void:
 	# the Falconer's marks run out on the same step the enemies move
 	HeroPerks.marks_tick(st, dt)
@@ -350,22 +357,52 @@ static func update_enemies(st: SimState, dt: float) -> void:
 			SimCollision.avoid_solids(st.solids, e, e.r * bal.enemy_avoid_scale, dx / d, dy / d, sp * dt, 1 if e.id % 2 else -1)
 	# simple separation
 	var es: Array = st.enemies
-	for i in range(es.size()):
-		for j in range(i + 1, es.size()):
-			var a = es[i]
-			var b = es[j]
-			if (a.fly == 0.0) != (b.fly == 0.0):
+	var n: int = es.size()
+	# Positions, radii and the flyer flag are copied into flat arrays for the pass: this loop
+	# is n squared pairs, and a pair that is nowhere near each other (nearly all of them) is
+	# now turned away by two array reads and a box test before any square root. The pairs are
+	# visited in the same order and a push is applied to the copy at once, so a later pair
+	# sees exactly the positions it saw before; the records are written back after.
+	var sx: PackedFloat64Array = _sep_x
+	var sy: PackedFloat64Array = _sep_y
+	var sr: PackedFloat64Array = _sep_r
+	var sf: PackedByteArray = _sep_fly
+	sx.resize(n)
+	sy.resize(n)
+	sr.resize(n)
+	sf.resize(n)
+	for i in range(n):
+		var q = es[i]
+		sx[i] = q.x
+		sy[i] = q.y
+		sr[i] = q.r
+		sf[i] = 1 if q.fly != 0.0 else 0
+	for i in range(n):
+		var ax: float = sx[i]
+		var ay: float = sy[i]
+		var ar: float = sr[i]
+		var af: int = sf[i]
+		for j in range(i + 1, n):
+			if af != sf[j]:
 				continue
-			var dx: float = b.x - a.x
-			var dy: float = b.y - a.y
+			var dx: float = sx[j] - ax
+			var dy: float = sy[j] - ay
+			var min_d: float = ar + sr[j]
+			if absf(dx) >= min_d or absf(dy) >= min_d:
+				continue
 			var d: float = SimCollision.hypot(dx, dy)
-			var min_d: float = a.r + b.r
 			if d > 0.0 and d < min_d:
 				var push: float = (min_d - d) / 2.0
-				a.x -= dx / d * push
-				a.y -= dy / d * push
-				b.x += dx / d * push
-				b.y += dy / d * push
+				ax -= dx / d * push
+				ay -= dy / d * push
+				sx[j] += dx / d * push
+				sy[j] += dy / d * push
+		sx[i] = ax
+		sy[i] = ay
+	for i in range(n):
+		var q = es[i]
+		q.x = sx[i]
+		q.y = sy[i]
 	# and nobody gets pushed inside the castle or an obstacle
 	for e in es:
 		if e.fly == 0.0:
