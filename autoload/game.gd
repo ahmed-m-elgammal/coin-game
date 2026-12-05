@@ -19,6 +19,8 @@ signal run_started(state: SimState)
 signal offer_opened(cards: Array)
 ## The run ended: `outcome` is `win` or `loss` (SimState.outcome).
 signal run_ended(outcome: StringName)
+## The run was dropped without finishing, so whatever draws it should clear the board.
+signal run_abandoned
 
 ## The run in progress, or null between runs.
 var state: SimState = null
@@ -43,7 +45,12 @@ func start_run(run_id: StringName = &"threat", threat_tier: int = 0, seed_value:
 	# so a bug report is still a seed plus a wave number (ARCHITECTURE 7.2)
 	if seed_value == 0:
 		seed_value = int(Time.get_unix_time_from_system()) ^ int(Time.get_ticks_usec())
-	state = Sim.create(seed_value, threat_tier, deck, null, difficulty, run_id, reg, levels)
+	# a run with no deck given opens with the content's starting cards, so a run has offers to
+	# show; the profile's deck replaces this when T13.1 lands
+	var run_deck: Array = deck
+	if run_deck.is_empty():
+		run_deck = Cards.starter_deck(reg.cards)
+	state = Sim.create(seed_value, threat_tier, run_deck, null, difficulty, run_id, reg, levels)
 	_offer_shown = false
 	run_started.emit(state)
 	if state.offer_active:
@@ -91,6 +98,44 @@ func reroll_price() -> float:
 func abandon_run() -> void:
 	state = null
 	_offer_shown = false
+	run_abandoned.emit()
+
+
+## A tap on a plot (T6.5): the hero walks there and the standing rule pays for it. Returns
+## false for a plot that is not open, so a tap on a finished tower does nothing.
+func tap_pad(pad_id: int) -> bool:
+	if state == null or state.over or state.offer_active:
+		return false
+	for pad in state.pads:
+		if pad.id == pad_id:
+			if not pad.active or pad.done:
+				return false
+			PlayerSim.set_walk_goal(state, pad.x, pad.y)
+			return true
+	return false
+
+
+## The build button's intent (port plan 3.2): walk to the nearest plot the run can pay for
+## right now. Returns false when every plot is built or none is affordable.
+func build_nearest() -> bool:
+	if state == null or state.over or state.offer_active:
+		return false
+	var p: SimState.PlayerState = state.player
+	var best: SimState.PadState = null
+	var best_d: float = INF
+	for pad in state.pads:
+		if not pad.active or pad.done or pad.cool > 0.0:
+			continue
+		if pad.cost - pad.paid > p.coins:
+			continue
+		var d: float = SimCollision.dist(p.x, p.y, pad.x, pad.y)
+		if d < best_d:
+			best_d = d
+			best = pad
+	if best == null:
+		return false
+	PlayerSim.set_walk_goal(state, best.x, best.y)
+	return true
 
 
 func is_running() -> bool:
