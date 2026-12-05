@@ -30,6 +30,7 @@ kind = 9
 value = 0.5
 radius = 4.0
 duration = 4.0
+sfx = &"hero_shout"
 
 [resource]
 script = ExtResource("1")

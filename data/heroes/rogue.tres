@@ -30,6 +30,7 @@ kind = 3
 value = 3.0
 radius = 3.0
 duration = 0.0
+sfx = &"hero_dash"
 
 [resource]
 script = ExtResource("1")

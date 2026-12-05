@@ -434,6 +434,8 @@ static func activate(st: SimState) -> bool:
 		return false
 	var perk: HeroPerk = st.hero.active
 	st.player.active_cd = st.bal.active_cooldown
+	if perk.sfx != &"":
+		SimState.add_sfx(st, perk.sfx)
 	match perk.kind:
 		HeroPerk.Kind.DASH:
 			_dash(st, perk)

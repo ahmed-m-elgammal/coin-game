@@ -11,6 +11,7 @@ extends SceneTree
 
 const MAP_PATH := "res://data/audio/sfx_map.tres"
 const Waves = preload("res://sim/waves.gd")
+const PlayerSim = preload("res://sim/player_sim.gd")
 
 var failures := 0
 var checks := 0
@@ -52,6 +53,7 @@ func _run() -> void:
 	_check_muted_press()
 	_check_variation()
 	_check_chest()
+	_check_active()
 	_check_run_ending()
 	_check_full_pool()
 	_finish()
@@ -139,6 +141,43 @@ func _check_chest() -> void:
 	_check(sfx.presses == presses + 1, "the chest button made no sound")
 	_check(sfx._last_ms.has(&"chest_open"), "the chest played %s, not chest_open" % [sfx._last_ms.keys()])
 	chest.queue_free()
+
+
+# --- the level 7 active ------------------------------------------------------------------
+
+## Every hero's level 7 active has a sound, and firing one puts it in the run's events. The
+## check fires a real active on a real run state for every hero in the data set, so a hero
+## added later without a cue fails here rather than going quiet in a match.
+func _check_active() -> void:
+	var reg := DataRegistry.load_all("res://data")
+	_check(reg.heroes.size() >= 7, "the registry has %d heroes" % reg.heroes.size())
+	var played := 0
+	for hero_id in reg.heroes:
+		var hero = reg.heroes[hero_id]
+		var perk: HeroPerk = hero.active
+		if perk == null:
+			continue
+		if hero.active_button:
+			_check(perk.sfx != &"", "hero %s's active has no cue" % hero_id)
+		if perk.sfx == &"":
+			continue
+		_check(map.cues.has(perk.sfx), "hero %s's active plays %s, which is not a cue" % [hero_id, perk.sfx])
+		if not hero.active_button:
+			# five heroes have no press at level 7 yet; their cue is checked, not fired
+			continue
+		var st: SimState = Sim.create(7, 0, [], null, &"normal", &"threat", reg, {}, hero_id, 7)
+		_check(st.hero_level >= st.bal.hero_active_level, "hero %s starts below its active level" % hero_id)
+		st.player.active_cd = 0.0
+		st.events.clear()
+		_check(PlayerSim.activate(st), "hero %s's active did not fire" % hero_id)
+		var fired := false
+		for event in st.events:
+			if event is Dictionary and String(event.get("type", "")) == "sfx" and StringName(event.get("name", &"")) == perk.sfx:
+				fired = true
+		_check(fired, "hero %s's active made no sound" % hero_id)
+		played += 1
+	_check(played >= 2, "%d heroes sounded their active" % played)
+	_check(played == reg.heroes.size() - 5, "%d of %d heroes with a press sounded their active" % [played, reg.heroes.size()])
 
 
 # --- the end of a run ------------------------------------------------------------------

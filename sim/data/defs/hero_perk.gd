@@ -45,3 +45,6 @@ enum Kind {
 ## comment states them. A kind reads only its own indices, so a short array is a neutral
 ## mechanic and never an error.
 @export var params: PackedFloat64Array = PackedFloat64Array()
+## The cue the level 7 active plays when it fires. The signature and the passive leave it
+## empty: a signature is its weapon and the passive has no moment of its own.
+@export var sfx: StringName = &""

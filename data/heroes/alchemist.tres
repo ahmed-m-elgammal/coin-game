@@ -33,6 +33,7 @@ params = PackedFloat64Array(4.0)
 script = ExtResource("3")
 kind = 16
 params = PackedFloat64Array(3.0, 1.6)
+sfx = &"heal"
 
 [resource]
 script = ExtResource("1")

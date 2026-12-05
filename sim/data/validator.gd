@@ -846,6 +846,19 @@ static func _check_v21_audio(reg: DataRegistry, problems: Array[String], warning
 		var stinger: StringName = audio.outcome_cues[outcome]
 		if not audio.cues.has(stinger):
 			_problem(problems, rel, "V21", "outcome %s plays %s, which is not a cue" % [outcome, stinger])
+	# every hero's level 7 active has a moment: a hero that fires one silently is the bug this
+	# map exists to stop, so a missing cue is a problem and not a warning
+	for hero_id in reg.heroes:
+		var hero = reg.heroes[hero_id]
+		if hero.active == null:
+			continue
+		var active_sfx: StringName = hero.active.sfx
+		# a hero whose active button is off has no press, so it needs no cue; one that does
+		# press must sound, and a cue that is set must resolve either way
+		if active_sfx == &"" and hero.active_button:
+			_problem(problems, String(hero.path), "V21", "hero %s's active plays nothing" % hero_id)
+		elif active_sfx != &"" and not audio.cues.has(active_sfx):
+			_problem(problems, String(hero.path), "V21", "hero %s's active plays %s, which is not a cue" % [hero_id, active_sfx])
 	if audio.music_fade_seconds < 0.0:
 		_problem(problems, rel, "V21", "music_fade_seconds cannot be negative")
 	for context in audio.music:

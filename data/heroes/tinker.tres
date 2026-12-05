@@ -32,6 +32,7 @@ params = PackedFloat64Array(0.55, 0.3)
 script = ExtResource("3")
 kind = 14
 params = PackedFloat64Array(2.0, 2.0)
+sfx = &"trap_trigger"
 
 [resource]
 script = ExtResource("1")
