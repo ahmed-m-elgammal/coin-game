@@ -45,6 +45,7 @@ func _run() -> void:
 	_check_button_press()
 	_check_button_rehook()
 	_check_muted_press()
+	_check_variation()
 	_check_full_pool()
 	_finish()
 
@@ -145,7 +146,42 @@ func _fill_pool() -> void:
 		sfx.play(id, NAN, NAN)
 
 
+# --- the coin, twelve times ------------------------------------------------------------
+
+## A coin run is the same sample over and over. It may not be the same sample over and over:
+## the map gives every cue a little pitch and level spread, and the coin more than the rest.
+func _check_variation() -> void:
+	_wait_for_voices(0)
+	_check(map.pitch_variation > 0.0, "the map has no pitch variation, so every coin is identical")
+	var spread: float = float(map.cue(&"coin").get("pitch", map.pitch_variation))
+	_check(spread > 0.0, "the coin has no pitch spread")
+	var low: float = pow(2.0, -spread / 12.0)
+	var high: float = pow(2.0, spread / 12.0)
+	var seen := {}
+	for i in range(8):
+		OS.delay_msec(80)
+		if not sfx.play(&"coin", NAN, NAN):
+			continue
+		seen[snappedf(sfx.last_pitch, 0.0001)] = true
+		_check(sfx.last_pitch >= low - 0.0001 and sfx.last_pitch <= high + 0.0001,
+			"a coin played at %.3f, outside the map's %.3f to %.3f" % [sfx.last_pitch, low, high])
+	_check(seen.size() >= 3, "eight coins used %d pitches, so the variation is not varying" % seen.size())
+	# a stinger is a musical event: it is played at its own pitch or not at all
+	OS.delay_msec(80)
+	sfx.play(&"run_win", NAN, NAN)
+	_check(absf(sfx.last_pitch - 1.0) < 0.0001,
+		"the run's last sound was detuned to %.3f" % sfx.last_pitch)
+
+
 # --- helpers ---------------------------------------------------------------------------
+
+## Wait until at most `limit` voices are sounding, so a check that needs a free voice gets one
+## without guessing how long the previous check's sounds are.
+func _wait_for_voices(limit: int, timeout_ms: int = 3000) -> void:
+	var waited := 0
+	while sfx.active_voices() > limit and waited < timeout_ms:
+		OS.delay_msec(50)
+		waited += 50
 
 func _check(ok: bool, message: String) -> void:
 	checks += 1

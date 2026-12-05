@@ -11,6 +11,8 @@ music_gain = 0.42
 max_voices = 14
 hear_range = 14.0
 ui_press = &"ui_tap"
+pitch_variation = 0.35
+gain_variation_db = 1.5
 cues = {
 &"ui_tap": {
 "file": "res://assets/audio/sfx/ui_tap.wav",
@@ -48,7 +50,9 @@ cues = {
 &"coin": {
 "file": "res://assets/audio/sfx/coin_pickup.wav",
 "gain": 1.0,
-"gap": 0.06
+"gap": 0.06,
+"pitch": 0.7,
+"db": 2.0
 },
 &"coin_drop": {
 "file": "res://assets/audio/sfx/coin_drop.wav",
@@ -244,31 +248,41 @@ cues = {
 "file": "res://assets/audio/sfx/level_up.wav",
 "gain": 1.0,
 "gap": 0.2,
-"priority": true
+"priority": true,
+"pitch": 0.0,
+"db": 0.0
 },
 &"chest_open": {
 "file": "res://assets/audio/sfx/chest_open.wav",
 "gain": 1.0,
 "gap": 0.2,
-"priority": true
+"priority": true,
+"pitch": 0.0,
+"db": 0.0
 },
 &"run_win": {
 "file": "res://assets/audio/sfx/run_win.wav",
 "gain": 1.0,
 "gap": 0.5,
-"priority": true
+"priority": true,
+"pitch": 0.0,
+"db": 0.0
 },
 &"game_over": {
 "file": "res://assets/audio/sfx/run_lose.wav",
 "gain": 1.0,
 "gap": 0.5,
-"priority": true
+"priority": true,
+"pitch": 0.0,
+"db": 0.0
 },
 &"run_lose": {
 "file": "res://assets/audio/sfx/run_lose.wav",
 "gain": 1.0,
 "gap": 0.5,
-"priority": true
+"priority": true,
+"pitch": 0.0,
+"db": 0.0
 }
 }
 events = {

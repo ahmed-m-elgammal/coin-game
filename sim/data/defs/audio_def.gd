@@ -54,6 +54,12 @@ extends ContentDef
 @export var music_cues: Dictionary = {}
 ## The cue every button plays unless the map names a different one for it.
 @export var ui_press: StringName = &"ui_tap"
+## How far a play may be detuned, in semitones either way. The prototype got its variation from
+## five recorded takes of every sound; the port has one take and moves it, which is the same
+## thing to a player and 40 files cheaper. A cue may override it with its own `pitch`.
+@export var pitch_variation: float = 0.35
+## How far a play's level may move, in decibels either way. A cue may override it with `db`.
+@export var gain_variation_db: float = 1.5
 
 
 ## The cue row for a sound id, or an empty dictionary.

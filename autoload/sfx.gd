@@ -48,6 +48,9 @@ var haptics_on: bool = true
 var battery_saver: bool = false
 ## How many button presses this node has sounded. A test reads it.
 var presses: int = 0
+## The pitch ratio the last play used. A test reads it, because the variation is the one thing
+## about a sound that is not in the file.
+var last_pitch: float = 1.0
 
 ## The audio map (T7.2). Loaded from the registry at boot; a test can inject one.
 var map: AudioDef = null
@@ -58,9 +61,14 @@ var _streams: Dictionary = {}
 var _last_ms: Dictionary = {}
 var _music_context: StringName = &""
 var _bus_ready: bool = false
+## Per-play pitch and level variation. One generator with a fixed seed, so a session sounds
+## the same twice and a bug report can be replayed; the variation is the same sound played
+## slightly differently, not a random event in the game.
+var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	_rng.seed = 2026
 	map = _map_from_data()
 	_setup_buses()
 	_build_pool()
@@ -247,11 +255,31 @@ func play(sound_id: StringName, x: float = NAN, y: float = NAN) -> bool:
 		return false
 	_last_ms[sound_id] = now
 	player.stream = stream
-	player.volume_db = linear_to_db(float(cue.get("gain", 1.0)) * _vol_at(x, y))
+	last_pitch = _pitch_scale(cue)
+	player.pitch_scale = last_pitch
+	player.volume_db = linear_to_db(float(cue.get("gain", 1.0)) * _vol_at(x, y)) + _gain_offset(cue)
 	player.global_position = _point(x, y)
 	player.play()
 	_follow_music(sound_id)
 	return true
+
+
+## The pitch this play uses: the cue's own spread in semitones, or the map's. A coin run is the
+## place this is heard most - the same sample twelve times in two seconds reads as a machine
+## gun - and the prototype got the same thing from five recorded variants of every sound.
+func _pitch_scale(cue: Dictionary) -> float:
+	var spread: float = float(cue.get("pitch", map.pitch_variation if map != null else 0.0))
+	if spread <= 0.0:
+		return 1.0
+	return pow(2.0, _rng.randf_range(-spread, spread) / 12.0)
+
+
+## The level this play uses, in decibels on top of the cue's gain.
+func _gain_offset(cue: Dictionary) -> float:
+	var spread: float = float(cue.get("db", map.gain_variation_db if map != null else 0.0))
+	if spread <= 0.0:
+		return 0.0
+	return _rng.randf_range(-spread, spread)
 
 
 ## The voice to take when the pool is full: the quietest one playing, which is the one the

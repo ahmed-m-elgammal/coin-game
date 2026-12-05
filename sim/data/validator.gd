@@ -824,6 +824,14 @@ static func _check_v21_audio(reg: DataRegistry, problems: Array[String], warning
 			_problem(problems, row, "V21", "gain must be greater than 0")
 		if float(cue.get("gap", 0.0)) < 0.0:
 			_problem(problems, row, "V21", "gap cannot be negative")
+		if float(cue.get("pitch", 0.0)) < 0.0:
+			_problem(problems, row, "V21", "pitch cannot be negative")
+		if float(cue.get("db", 0.0)) < 0.0:
+			_problem(problems, row, "V21", "db cannot be negative")
+	if audio.pitch_variation < 0.0:
+		_problem(problems, rel, "V21", "pitch_variation cannot be negative")
+	if audio.gain_variation_db < 0.0:
+		_problem(problems, rel, "V21", "gain_variation_db cannot be negative")
 	for type in audio.events:
 		var sound: StringName = audio.events[type]
 		if not audio.cues.has(sound):
