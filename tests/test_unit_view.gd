@@ -56,6 +56,13 @@ func _setup() -> void:
 	_player_a = _a.get_node("AnimationPlayer") as AnimationPlayer
 	_player_b = _b.get_node("AnimationPlayer") as AnimationPlayer
 
+	# a unit with no clip_sources plays its glb's own animations: no shared library is made for it
+	var bat: Node = (load("res://scenes/units/enemies/enemy_bat.tscn") as PackedScene).instantiate()
+	get_root().add_child(bat)
+	var bat_player := bat.find_children("*", "AnimationPlayer", true, false)
+	_expect(not bat_player.is_empty() and (bat as UnitView).clip_sources.is_empty() and (bat_player[0] as AnimationPlayer).get_animation_list().size() > 0, "a unit without clip_sources keeps its own animations")
+	bat.queue_free()
+
 	# one library object, shared, not two copies that happen to look alike
 	var lib_a := _player_a.get_animation_library(&"")
 	var lib_b := _player_b.get_animation_library(&"")

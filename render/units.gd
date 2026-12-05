@@ -105,6 +105,10 @@ static var _libraries: Dictionary = {}
 func _build_clips() -> void:
 	if animation_player == null:
 		return
+	# no sources set: the model plays the animations in its own glb, nothing to copy and nothing
+	# wrong. An error is for sources that were set and gave no clips (_build_library).
+	if clip_sources.is_empty():
+		return
 	var key := _library_key()
 	var library: AnimationLibrary = _libraries.get(key)
 	if library == null:
