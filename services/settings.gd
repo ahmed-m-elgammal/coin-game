@@ -25,6 +25,9 @@ var muted: bool = false
 var music: bool = true
 var haptics: bool = true
 var battery_saver: bool = false
+## Camera shake and flashing hits: on means the effect plays (the default).
+var shake: bool = true
+var flashing: bool = true
 
 
 ## Read the file at `file_path`. Returns false (and keeps the defaults) when there is none,
@@ -39,6 +42,8 @@ func load_from(file_path: String = PATH) -> bool:
 	music = bool(config.get_value(SECTION, "music", music))
 	haptics = bool(config.get_value(SECTION, "haptics", haptics))
 	battery_saver = bool(config.get_value(SECTION, "battery_saver", battery_saver))
+	shake = bool(config.get_value(SECTION, "shake", shake))
+	flashing = bool(config.get_value(SECTION, "flashing", flashing))
 	return true
 
 
@@ -51,6 +56,8 @@ func save() -> bool:
 	config.set_value(SECTION, "music", music)
 	config.set_value(SECTION, "haptics", haptics)
 	config.set_value(SECTION, "battery_saver", battery_saver)
+	config.set_value(SECTION, "shake", shake)
+	config.set_value(SECTION, "flashing", flashing)
 	return config.save(path) == OK
 
 
@@ -62,6 +69,8 @@ func to_dict() -> Dictionary:
 		"music": music,
 		"haptics": haptics,
 		"battery_saver": battery_saver,
+		"shake": shake,
+		"flashing": flashing,
 	}
 
 
@@ -89,6 +98,8 @@ func language_key() -> String:
 ## budget the battery saver changes. Both numbers are data (`Balance.perf`).
 func apply(max_fps: int, battery_fps: int) -> void:
 	TranslationServer.set_locale(language)
+	Accessibility.shake_on = shake
+	Accessibility.flashing_on = flashing
 	var wanted: int = battery_fps if battery_saver and battery_fps > 0 else max_fps
 	if wanted > 0:
 		Engine.max_fps = wanted

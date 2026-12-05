@@ -92,6 +92,26 @@ func set_battery_saver(on: bool) -> void:
 	settings_changed.emit()
 
 
+## Camera shake: off means the run's camera does not shake (read through `Accessibility`).
+func set_shake(on: bool) -> void:
+	if settings.shake == on:
+		return
+	settings.shake = on
+	apply_settings()
+	settings.save()
+	settings_changed.emit()
+
+
+## Flashing hits: off means hits and deaths do not flash white (read through `Accessibility`).
+func set_flashing(on: bool) -> void:
+	if settings.flashing == on:
+		return
+	settings.flashing = on
+	apply_settings()
+	settings.save()
+	settings_changed.emit()
+
+
 func _max_fps() -> int:
 	var data := get_node_or_null("/root/Data")
 	if data != null and data.balance != null and data.balance.perf != null:

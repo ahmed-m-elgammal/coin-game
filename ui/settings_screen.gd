@@ -17,6 +17,8 @@ var _sound: Button = null
 var _music: Button = null
 var _haptics: Button = null
 var _battery: Button = null
+var _shake: Button = null
+var _flashing: Button = null
 
 
 func _ready() -> void:
@@ -81,6 +83,10 @@ func _build() -> void:
 	column.add_child(_row("settings.haptics", _haptics))
 	_battery = _switch("Battery", _on_battery)
 	column.add_child(_row("settings.battery", _battery))
+	_shake = _switch("Shake", _on_shake)
+	column.add_child(_row("settings.shake", _shake))
+	_flashing = _switch("Flashing", _on_flashing)
+	column.add_child(_row("settings.flashing", _flashing))
 
 	var back := UiKit.button("settings.back", true, UiKit.SIZE_BODY)
 	back.name = "Back"
@@ -119,6 +125,11 @@ func refresh() -> void:
 		if services != null and services.settings != null:
 			key = services.settings.language_key()
 		_language.text = Loc.key(key)
+	if services != null and services.settings != null:
+		if _shake != null:
+			UiKit.set_switch(_shake, services.settings.shake, UiKit.LEAF)
+		if _flashing != null:
+			UiKit.set_switch(_flashing, services.settings.flashing, UiKit.LEAF)
 	if sfx == null:
 		return
 	if _sound != null:
@@ -165,6 +176,20 @@ func _on_battery() -> void:
 	var services := get_node_or_null("/root/Services")
 	if services != null and services.has_method("set_battery_saver"):
 		services.set_battery_saver(not services.settings.battery_saver)
+	refresh()
+
+
+func _on_shake() -> void:
+	var services := get_node_or_null("/root/Services")
+	if services != null and services.has_method("set_shake"):
+		services.set_shake(not services.settings.shake)
+	refresh()
+
+
+func _on_flashing() -> void:
+	var services := get_node_or_null("/root/Services")
+	if services != null and services.has_method("set_flashing"):
+		services.set_flashing(not services.settings.flashing)
 	refresh()
 
 

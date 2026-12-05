@@ -90,6 +90,8 @@ settings.music,Music,Música
 settings.haptics,Vibration,Vibración
 settings.battery,Battery saver,Ahorro de batería
 settings.back,Back,Volver
+settings.shake,Camera shake,Sacudida de cámara
+settings.flashing,Flashing hits,Destellos de golpes
 settings.on,On,Sí
 settings.off,Off,No
 card.hawk_eye.name,Hawk Eye,

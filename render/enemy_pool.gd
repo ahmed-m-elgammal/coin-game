@@ -308,6 +308,7 @@ static func _collect_meshes_into(node: Node, out: Array) -> void:
 ## Paint or clear the white pop. The step count is the write guard: a decaying flash crosses
 ## four materials in 0.12 s, so the per frame cost is zero except on the frames it changes.
 func _set_flash(view: Dictionary, flash: float) -> void:
+	flash *= Accessibility.flash_scale()  # reduce flashing: the white pop never lights
 	var step: int = mini(int(ceil(flash * FLASH_STEPS)), FLASH_STEPS) if flash > 0.0 else 0
 	if int(view["flash"]) == step:
 		return
