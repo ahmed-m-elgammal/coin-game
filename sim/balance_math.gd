@@ -119,9 +119,21 @@ static func tower_stats_into(st: SimState, b: SimState.BuildingState, tower_mult
 	var def: TowerDef = tower_def(st, b.type)
 	var lv: int = b.level - 1
 	b.s_dmg = def.damage * pow(bal.tower_dmg_mult, float(lv)) * tower_mult
-	b.s_range = (def.range + bal.tower_range_add * float(lv)) * st.mods.get_field(&"tower_range")
-	b.s_interval = def.cooldown * pow(bal.tower_cd_mult, float(lv)) / st.mods.get_field(def.rate_mod)
+	# the range the deck adds: the all-tower field, then this tower's own line (hawkEye and
+	# archerRange are two different cards, and a tower with no line only takes the first)
+	var range_mult: float = st.mods.get_field(&"tower_range")
+	if def.range_mod != &"":
+		range_mult *= st.mods.get_field(def.range_mod)
+	b.s_range = (def.range + bal.tower_range_add * float(lv)) * range_mult
+	# the rate the deck adds: this tower's own rate field, then the per-tower field scaled by
+	# how many towers of its line stand on the field (Arrow Cart), capped in CardMods
+	var rate_mult: float = st.mods.get_field(def.rate_mod)
+	if def.per_tower_mod != &"":
+		rate_mult *= 1.0 + st.mods.archer_rate_per_tower(line_count(st, def))
+	b.s_interval = def.cooldown * pow(bal.tower_cd_mult, float(lv)) / rate_mult
 	b.s_splash = def.splash * st.mods.get_field(def.splash_mod)
+	if def.splash > 0.0:
+		b.s_splash += st.mods.get_field(&"cannon_splash_flat")
 	b.s_speed = def.projectile_speed
 	b.s_muzzle = float(def.muzzle_count)
 	b.s_arc = def.arc
@@ -131,6 +143,19 @@ static func tower_stats_into(st: SimState, b: SimState.BuildingState, tower_mult
 	b.s_arrow_rain = def.arrow_rain
 	b.s_sfx = def.sfx
 	b.stats_dirty = false
+
+
+## How many towers of this one's line stand on the field: the count Arrow Cart's per-tower
+## rate scales with. A tower that names no line of its own counts as one.
+static func line_count(st: SimState, def: TowerDef) -> int:
+	if def == null or def.range_mod == &"":
+		return 1
+	var n: int = 0
+	for b in st.buildings:
+		var other := tower_def(st, b.type)
+		if other != null and other.range_mod == def.range_mod:
+			n += 1
+	return maxi(n, 1)
 
 
 ## Which level an expensive tower starts at (port plan: middle ring 2, outer ring 3).

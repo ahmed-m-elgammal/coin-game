@@ -33,8 +33,12 @@ enum Target {
 @export var flying: bool = false
 ## Height off the ground in tiles: where a shot aimed at it lands. A flyer is above 0.
 @export var fly_height: float = 0.0
-## Flat reduction per hit.
+## Flat reduction per hit. Read once, in Enemies.apply_hit, where the card fields that cut it
+## (armour_pierce, armour_strip, armour_reduce) are applied (T8.1).
 @export var armour: int = 0
+## True for the raised and the grave kinds, so `undead_dmg` has something to read without a
+## branch on an id (T8.1).
+@export var undead: bool = false
 @export var target: Target = Target.CASTLE
 @export var behaviours: Array[Behaviour] = []
 ## The port's shaman cast: heals the enemies near it every `Balance.shaman_every` seconds.

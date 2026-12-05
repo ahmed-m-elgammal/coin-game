@@ -51,10 +51,17 @@ extends ContentDef
 ## Sfx key from data/i18n and assets/audio/sfx.
 @export var sfx: StringName = &""
 @export var hits_flyers: bool = true
-## Effect fields this tower reads. Empty means none.
+## Effect fields this tower reads. Empty means none. `damage_mod` and `boss_mod` travel with
+## the shot, so the card's multiplier lands on the enemy the shot hits (T8.1).
 @export var rate_mod: StringName = &""
 @export var splash_mod: StringName = &""
 @export var damage_mod: StringName = &""
 @export var boss_mod: StringName = &""
+## The range multiplier for this tower's line: the archer names `archer_range`, a tower with
+## no line of its own leaves it empty and only `tower_range` moves it (T8.1).
+@export var range_mod: StringName = &""
+## The field this tower's rate scales with per tower of the same line on the field: the
+## archer names `archer_rate_per_tower` (Arrow Cart), which is capped in CardMods (T8.1).
+@export var per_tower_mod: StringName = &""
 ## Archer: every N shots fires a rain of arrows.
 @export var arrow_rain: bool = false

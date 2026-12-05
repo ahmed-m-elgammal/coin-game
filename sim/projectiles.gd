@@ -27,10 +27,10 @@ static func update_shots(st: SimState, dt: float) -> void:
 				st.events.append({"type": &"boom", "x": s.tx, "y": s.ty, "r": s.splash})
 				for e in st.enemies:
 					if e.fly == 0.0 and SimCollision.dist(e.x, e.y, s.tx, s.ty) < s.splash:
-						Enemies.damage_enemy(st, e, s.dmg, s.from, s.source)
+						Enemies.damage_enemy(st, e, s.dmg, s.from, s.source, s.damage_mod, s.boss_mod)
 			elif s.target != null and not s.target.dead and s.target.id == s.target_id:
 				var hit_target = s.target
-				Enemies.damage_enemy(st, hit_target, s.dmg, s.from, s.source)
+				Enemies.damage_enemy(st, hit_target, s.dmg, s.from, s.source, s.damage_mod, s.boss_mod)
 				# the piercing-bolt card: the player's arrow carries on into its neighbours
 				if s.from == null and st.mods.get_field(&"pierce") > 0.0:
 					var next: Array = st.sort_scratch
@@ -41,7 +41,7 @@ static func update_shots(st: SimState, dt: float) -> void:
 					Towers._sort_by_distance(st, next, s.tx, s.ty)
 					var count: int = mini(int(st.mods.get_field(&"pierce")), next.size())
 					for i in range(count):
-						Enemies.damage_enemy(st, next[i], s.dmg, null, s.source)
+						Enemies.damage_enemy(st, next[i], s.dmg, null, s.source, s.damage_mod, s.boss_mod)
 		else:
 			s.x += dx / d * step
 			s.y += dy / d * step

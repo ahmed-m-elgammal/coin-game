@@ -23,8 +23,20 @@ static func update_player(st: SimState, dt: float, dir_x: float, dir_y: float) -
 			dir_x = gx / glen
 			dir_y = gy / glen
 	var speed: float = p.speed * st.mods.get_field(&"hero_speed")
+	# Coin Blade's charge runs down while the hero does anything else (T8.1)
+	if st.coin_charge_t > 0.0:
+		st.coin_charge_t = maxf(0.0, st.coin_charge_t - dt)
+		if st.coin_charge_t == 0.0:
+			st.coin_charge = 0.0
 	p.x += dir_x * speed * dt
 	p.y += dir_y * speed * dt
+	# Longstride: every few seconds, a moving hero covers a few more tiles at once
+	st.dash_t = maxf(0.0, st.dash_t - dt)
+	var dash: float = st.mods.get_field(&"dash_distance")
+	if dash > 0.0 and st.dash_t == 0.0 and (dir_x != 0.0 or dir_y != 0.0):
+		st.dash_t = st.bal.dash_interval
+		p.x += dir_x * dash
+		p.y += dir_y * dash
 	var m: float = SimCollision.hypot(dir_x, dir_y)
 	p.moving = m > 0.1
 	if p.moving:
@@ -69,6 +81,17 @@ static func set_walk_goal(st: SimState, x: float, y: float) -> void:
 	p.goal_y = y
 
 
+## The hero's weapon level multiplier: the documented level curve from `Balance.level_step`,
+## capped at `Caps.hero_level_mult` (agents.md 1.5). The one place the cap is enforced, and the
+## one place a hero's level turns into damage; T9.1 sets `hero_level` and reads nothing else.
+static func weapon_mult(st: SimState) -> float:
+	var bal: Balance = st.bal
+	var m: float = 1.0 + bal.level_step * float(maxi(0, st.hero_level - 1))
+	if bal.caps == null:
+		return m
+	return minf(m, bal.caps.hero_level_mult)
+
+
 ## Pushes a body out of one circle. `body` is any record with x and y.
 static func _push_out_circle(body, cx: float, cy: float, min_d: float) -> void:
 	var dx: float = body.x - cx
@@ -83,6 +106,10 @@ static func _push_out_circle(body, cx: float, cy: float, min_d: float) -> void:
 static func _attack(st: SimState, dt: float) -> void:
 	var bal: Balance = st.bal
 	var p: SimState.PlayerState = st.player
+	# Quick Hands: both weapons cool down faster
+	var rate: float = st.mods.get_field(&"hero_rate")
+	# and the hero's own level, capped in weapon_mult
+	var level: float = weapon_mult(st)
 	p.cd -= dt
 	p.attack_t = maxf(0.0, p.attack_t - dt)
 	if p.cd > 0.0:
@@ -98,15 +125,15 @@ static func _attack(st: SimState, dt: float) -> void:
 		return
 	if bd < bal.sword_range:
 		# sword: melee, instant and strong
-		var sword_dmg: float = p.sword_dmg * st.tower_mult
-		Enemies.damage_enemy(st, best, sword_dmg, null, "sword")
+		var sword_dmg: float = p.sword_dmg * st.tower_mult * level
+		Enemies.damage_enemy(st, best, sword_dmg, null, "sword", &"sword_dmg")
 		# the whirlwind card: the slash also hits everyone else within reach
 		if st.mods.get_field(&"whirlwind") > 0.0:
 			for e in st.enemies:
 				if e != best and SimCollision.dist(p.x, p.y, e.x, e.y) - e.r < bal.sword_range + bal.whirlwind_reach_pad:
-					Enemies.damage_enemy(st, e, sword_dmg, null, "sword")
+					Enemies.damage_enemy(st, e, sword_dmg, null, "sword", &"sword_dmg")
 		p.weapon = &"sword"
-		p.cd = bal.sword_cd
+		p.cd = bal.sword_cd / rate
 		p.attack_t = bal.player_sword_anim
 		SimState.add_sfx(st, &"sword")
 		p.target = [best.x, best.y]
@@ -127,13 +154,13 @@ static func _attack(st: SimState, dt: float) -> void:
 		shot.ty = best.y
 		shot.tz = bal.shot_target_z + best.fly
 		shot.speed = bal.bow_speed
-		shot.dmg = p.bow_dmg * st.tower_mult
+		shot.dmg = p.bow_dmg * st.tower_mult * level
 		shot.splash = 0.0
 		shot.from = null
 		shot.arc = bal.player_shot_arc
 		st.shots.append(shot)
 		p.weapon = &"bow"
-		p.cd = bal.bow_cd
+		p.cd = bal.bow_cd / rate
 		p.attack_t = bal.player_bow_anim
 		SimState.add_sfx(st, &"bow")
 		p.target = [best.x, best.y]
@@ -160,6 +187,11 @@ static func _magnet(st: SimState, dt: float) -> void:
 		if d < bal.player_pickup_range:
 			p.coins += c.worth
 			st.stats.add_earned("ground", c.worth)
+			# Coin Blade's charge: every coin picked up is one, and the window restarts. The
+			# count is kept whether or not the card is in the deck, so this file never reads
+			# the field; CardMods.coin_dmg_bonus is its one reader.
+			st.coin_charge += 1.0
+			st.coin_charge_t = bal.coin_charge_seconds
 			SimState.add_sfx(st, &"coin")
 			st.release_drop(c)
 			continue
@@ -273,7 +305,8 @@ static func complete_pad(st: SimState, pad: SimState.PadState) -> void:
 			pad.active = false
 			pad.done = true
 		else:
-			pad.cost = BalanceMath.tower_upgrade_cost(bal, b.base_cost, b.level - b.start_level)
+			pad.list_cost = BalanceMath.tower_upgrade_cost(bal, b.base_cost, b.level - b.start_level)
+			pad.cost = Pads.cost_of(st, pad.list_cost, true)
 			st.events.append({"type": &"pad_upgraded", "id": pad.id})
 		return
 	pad.level += 1
@@ -295,7 +328,8 @@ static func complete_pad(st: SimState, pad: SimState.PadState) -> void:
 			b.stats_dirty = true
 		SimState.add_text(st, pad.x, pad.y, &"float.forge", {"n": st.tower_mult}, &"good")
 	pad.paid = 0.0
-	pad.cost = ceil(pad.cost * pad.repeat_cost_mult)
+	pad.list_cost = ceil(pad.list_cost * pad.repeat_cost_mult)
+	pad.cost = Pads.cost_of(st, pad.list_cost)
 	pad.cool = bal.pad_cool_repeat
 	st.events.append({"type": &"pad_upgraded", "id": pad.id})
 	if pad.level == 1:
@@ -329,6 +363,7 @@ static func _add_helpers(st: SimState, pad: SimState.PadState) -> void:
 		h.slot = i
 		st.helpers.append(h)
 	st.helper_levels[String(kind)] = level
+	Helpers.sync_from_mods(st)
 	if level == 1:
 		SimState.add_text(st, pad.x, pad.y, &"float.helper_new", {"helper": kind}, &"good")
 	else:

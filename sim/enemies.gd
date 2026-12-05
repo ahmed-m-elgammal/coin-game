@@ -3,6 +3,11 @@ extends RefCounted
 ## System 3 of 7: damage, death, the mage's heal and the walk to the castle
 ## (ARCHITECTURE 7.1). Ported from the prototype's updateEnemies, killEnemy, damageEnemy,
 ## cardDamage and shamanCast.
+##
+## T8.1 made this file the single home of the card fields that land on an enemy: the damage
+## multipliers (`card_damage`), the flat armour and the three fields that cut it, the on-hit
+## riders (`apply_hit`), and the castle's own defences (`update_enemies`). Each field is read
+## in exactly one of them, which is what `sim/data/effect_fields.gd` records.
 
 const TAU := 6.283185307179586
 
@@ -15,6 +20,11 @@ const TAU := 6.283185307179586
 static func kill_enemy(st: SimState, e: SimState.EnemyState, by_tower, source: String) -> void:
 	e.dead = true
 	st.stats.add_kill(source)
+	# Assay: a coin for every kill, on top of what the enemy was worth (T8.1)
+	var bounty: float = st.mods.get_field(&"per_kill_gold")
+	if bounty > 0.0:
+		st.player.coins += bounty
+		st.stats.add_earned("bonus", bounty)
 	if e.boss:
 		st.stats.bosses += 1
 	st.events.append({"type": &"enemy_died", "x": e.x, "y": e.y, "boss": e.boss, "kind": e.kind})
@@ -49,33 +59,94 @@ static func kill_enemy(st: SimState, e: SimState.EnemyState, by_tower, source: S
 
 ## The deck's multipliers on one hit, by who hits and who is hit. Every field is a lookup in
 ## the effect registry, so a new card is data (ARCHITECTURE 5.4).
-static func card_damage(st: SimState, e: SimState.EnemyState, dmg: float, source: String) -> float:
+##
+## `damage_mod` and `boss_mod` are the two fields the attacker's own row names (a tower's
+## `TowerDef.damage_mod`, the hero's sword, the wolf), which is how a new weapon picks up the
+## cards that scale it without a branch here on who fired. `boss_mod` only lands on a boss.
+static func card_damage(st: SimState, e: SimState.EnemyState, dmg: float, source: String,
+		damage_mod: StringName = &"", boss_mod: StringName = &"", tower = null) -> float:
 	var m: CardMods = st.mods
+	var bal: Balance = st.bal
 	var k: float = m.get_field(&"all_dmg")
-	if source == "archer":
-		k *= m.get_field(&"archer_dmg")
-	if source == "sword":
-		k *= m.get_field(&"sword_dmg")
-	if source == "dog":
-		var wolf: float = m.get_field(&"wolf_dmg")
-		k *= wolf
-		if wolf > 1.0:
-			k *= 1.0 + st.bal.wolf_wave_step * float(st.wave)
-		if e.boss:
-			k *= m.get_field(&"wolf_boss_mult")
-	if source == "cannon" and e.boss:
-		k *= m.get_field(&"cannon_boss")
+	if damage_mod != &"":
+		var line: float = m.get_field(damage_mod)
+		# the pack card is the one whose bonus grows with the wave (bible 3.7)
+		if source == "dog" and line > 1.0:
+			line *= 1.0 + bal.wolf_wave_step * float(st.wave)
+		k *= line
+	if e.boss and boss_mod != &"":
+		k *= m.get_field(boss_mod)
 	if e.fly != 0.0:
 		k *= m.get_field(&"flyer_dmg")
 	if e.boss:
 		k *= m.get_field(&"boss_dmg")
+	if e.undead:
+		k *= m.get_field(&"undead_dmg")
+	# Hunter's Mark: a finishing bonus on a target already below the line
+	if e.max_hp > 0.0 and e.hp <= e.max_hp * bal.execute_below:
+		k *= m.get_field(&"execute_dmg")
+	# Berserk: the hero hits harder while the castle is losing
+	if (source == "sword" or source == "bow") and st.base_hp <= st.base_max * bal.berserk_below:
+		k *= 1.0 + m.get_field(&"berserk")
+	# Coin Blade: the hero's damage, charged by the coins picked up inside its window
+	if source == "sword" or source == "bow":
+		k *= 1.0 + m.coin_dmg_bonus(st.coin_charge)
+	# Last Stand: a tower's damage, scaled by how much of the castle is gone
+	if tower != null:
+		var missing: float = 0.0
+		if st.base_max > 0.0:
+			missing = clampf(1.0 - st.base_hp / st.base_max, 0.0, 1.0)
+		k *= 1.0 + m.last_stand_bonus(missing)
+	# a card that marks the target rather than the hit (Tremor Sense)
+	k *= e.vuln
 	return dmg * k
 
 
-static func damage_enemy(st: SimState, e: SimState.EnemyState, dmg: float, tower, source: String) -> void:
+## One hit landing on one enemy: the flat armour first, then the riders a card leaves behind.
+## Returns the damage that gets through, which is what the enemy loses.
+##
+## This is the only place armour is read. `armour_pierce` (Bodkin Points, archer hits only),
+## `armour_reduce` (Wardrum, every hit) and `armour_strip` (Shatter Shell, on the target for a
+## few seconds) are the three fields that cut it, and they are read here and nowhere else.
+static func apply_hit(st: SimState, e: SimState.EnemyState, dmg: float, source: String) -> float:
+	var m: CardMods = st.mods
+	var bal: Balance = st.bal
+	var cut: float = m.get_field(&"armour_reduce")
+	if source == "archer":
+		cut += m.get_field(&"armour_pierce")
+	if e.strip_t > 0.0:
+		cut += e.strip
+	var through: float = dmg
+	if e.armour > 0.0:
+		through = maxf(0.0, dmg - maxf(0.0, e.armour - cut))
+	# Suppressing Fire: an archer hit slows what it lands on
+	if source == "archer":
+		var slow: float = m.get_field(&"archer_slow")
+		if slow > 0.0:
+			e.slow = slow
+			e.slow_t = bal.slow_duration
+	# Mortar Emplacement and Shatter Shell: what a cannon hit leaves behind
+	if source == "cannon":
+		var burn: float = m.get_field(&"cannon_burn")
+		if burn > 0.0:
+			e.burn_dps = through * burn
+			e.burn_t = bal.burn_duration
+		var strip: float = m.get_field(&"armour_strip")
+		if strip > 0.0:
+			e.strip = strip
+			e.strip_t = bal.armour_strip_duration
+	return through
+
+
+static func damage_enemy(st: SimState, e: SimState.EnemyState, dmg: float, tower, source: String,
+		damage_mod: StringName = &"", boss_mod: StringName = &"") -> void:
 	if e.dead:
 		return
-	e.hp -= card_damage(st, e, dmg, source)
+	var amount: float = card_damage(st, e, dmg, source, damage_mod, boss_mod, tower)
+	if amount <= 0.0:
+		return
+	amount = apply_hit(st, e, amount, source)
+	e.hp -= amount
 	e.hit = st.bal.enemy_hit_flash
 	if e.hp <= 0.0:
 		kill_enemy(st, e, tower, source)
@@ -100,14 +171,56 @@ static func shaman_cast(st: SimState, e: SimState.EnemyState, dt: float) -> void
 		SimState.add_sfx(st, &"heal", e.x, e.y)
 
 
+## Arrow Slits: the castle shoots the closest enemy inside its reach, on its own clock. Called
+## once per step from update_enemies, so the interval is a step count and not a per-enemy one.
+static func castle_turret(st: SimState, dt: float) -> void:
+	var bal: Balance = st.bal
+	var turret: float = st.mods.get_field(&"castle_turret")
+	if turret <= 0.0:
+		return
+	st.turret_t -= dt
+	if st.turret_t > 0.0:
+		return
+	var victim = null
+	var best: float = bal.castle_turret_radius
+	for e in st.enemies:
+		if e.dead or e.submerged:
+			continue
+		var d: float = SimCollision.dist(e.x, e.y, bal.base_x, bal.base_y)
+		if d < best:
+			best = d
+			victim = e
+	if victim == null:
+		return
+	st.turret_t = bal.castle_turret_interval
+	damage_enemy(st, victim, turret, null, "castle")
+
+
 static func update_enemies(st: SimState, dt: float) -> void:
 	var bal: Balance = st.bal
+	var m: CardMods = st.mods
+	castle_turret(st, dt)
 	for e in st.enemies:
 		if e.dead:
 			continue
 		e.hit = maxf(0.0, e.hit - dt)
 		e.lunge = maxf(0.0, e.lunge - dt)
 		e.healed = maxf(0.0, e.healed - dt)
+		# the card timers a hit left on this enemy (T8.1)
+		e.slow_t = maxf(0.0, e.slow_t - dt)
+		e.strip_t = maxf(0.0, e.strip_t - dt)
+		if e.burn_t > 0.0:
+			e.burn_t = maxf(0.0, e.burn_t - dt)
+			e.hp -= e.burn_dps * dt
+			if e.hp <= 0.0:
+				kill_enemy(st, e, null, "cannon")
+				continue
+		# Tremor Sense: a burrowed enemy is found, and takes more while it is out
+		if e.submerged and st.mods.has_field(&"burrow_reveal"):
+			e.submerged = false
+			e.vuln = 1.0 + m.get_field(&"burrow_reveal")
+		if e.submerged:
+			continue
 		if e.casts_heal:
 			shaman_cast(st, e, dt)
 		var dx: float = bal.base_x - e.x
@@ -128,10 +241,26 @@ static func update_enemies(st: SimState, dt: float) -> void:
 			if e.atk <= 0.0:
 				e.atk = e.atk_rate
 				e.lunge = bal.enemy_lunge_attack
-				st.base_hp -= e.dmg
-				st.stats.base_damage += e.dmg
+				# Barbican: the castle takes less from every hit
+				var taken: float = e.dmg * maxf(0.0, 1.0 - m.get_field(&"castle_armor"))
+				st.base_hp -= taken
+				st.stats.base_damage += taken
 				st.events.append({"type": &"base_hit"})
-				SimState.add_text(st, e.x, e.y, &"float.damage", {"n": e.dmg}, &"bad")
+				SimState.add_text(st, e.x, e.y, &"float.damage", {"n": taken}, &"bad")
+				# Spikes: whoever hits the wall takes damage for it
+				var thorns: float = m.get_field(&"thorns")
+				if thorns > 0.0:
+					e.hp -= thorns
+					if e.hp <= 0.0:
+						kill_enemy(st, e, null, "castle")
+						continue
+				# Second Wind: once a run, a castle about to fall patches itself up
+				if not st.second_wind_used and st.base_hp > 0.0 and st.base_hp <= st.base_max * bal.second_wind_below:
+					if st.mods.flags.get(&"second_wind", false):
+						st.second_wind_used = true
+						st.base_hp = minf(st.base_max, st.base_hp + st.base_max * m.get_field(&"second_wind"))
+						SimState.add_text(st, bal.base_x, bal.base_y, &"float.castle_heal", {"n": st.base_hp}, &"good")
+						SimState.add_sfx(st, &"wave_clear")
 				if st.base_hp <= 0.0:
 					st.base_hp = 0.0
 					st.over = true
@@ -140,11 +269,14 @@ static func update_enemies(st: SimState, dt: float) -> void:
 					SimState.add_sfx(st, &"game_over")
 			continue
 		e.attacking = false
-		# the moat card slows whatever comes close to the castle
+		# the moat card slows whatever comes close to the castle, and an archer hit slows what
+		# it lands on for a moment (Suppressing Fire)
 		var sp: float = e.speed
 		if box < bal.castle_half + bal.enemy_moat_radius_add:
 			# castle_slow is an amount of slow, not a factor (ARCHITECTURE 5.4)
 			sp *= maxf(0.0, 1.0 - st.mods.get_field(&"castle_slow"))
+		if e.slow_t > 0.0:
+			sp *= maxf(0.0, 1.0 - e.slow)
 		e.x += dx / d * sp * dt
 		e.y += dy / d * sp * dt
 		# trees and rocks: they go around them, each on its own side so they do not pile up;

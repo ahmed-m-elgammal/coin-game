@@ -98,6 +98,8 @@ static func pick(st: SimState, index: int) -> bool:
 	st.mods = CardMods.from_counts(st.card_counts, st.card_levels, st.card_defs, st.bal)
 	for b in st.buildings:
 		b.stats_dirty = true
+	# a card that brings a wolf or a peon brings it now, not at the next kennel
+	Helpers.sync_from_mods(st)
 	st.offer_active = false
 	st.offer_cards.clear()
 	st.events.append({"type": &"card_taken", "card": id, "wave": st.offer_wave})

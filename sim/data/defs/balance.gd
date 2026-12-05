@@ -271,6 +271,37 @@ extends Resource
 @export var haptic_ms_tap: int = 30
 @export var haptic_ms_heavy: int = 60
 
+# --- card effect timers and thresholds (T8.1) ------------------------------------------
+# The durations and thresholds the card fields need, so a card is a number and these stay
+# data (agents.md 1.1). Each one is read by exactly one function, named in effect_fields.gd.
+## How long a Suppressing Fire hit keeps its slow.
+@export var slow_duration: float = 1.5
+## How long a Mortar Emplacement impact keeps burning.
+@export var burn_duration: float = 3.0
+## How long a Shatter Shell hit keeps the armour stripped.
+@export var armour_strip_duration: float = 4.0
+## Hunter's Mark: the health share below which `execute_dmg` applies.
+@export var execute_below: float = 0.3
+## Berserk: the castle health share below which the hero's damage bonus applies.
+@export var berserk_below: float = 0.5
+## Second Wind: the castle health share that triggers the one heal of the run.
+@export var second_wind_below: float = 0.2
+## Coin Blade: how long a picked-up coin's damage charge lasts.
+@export var coin_charge_seconds: float = 5.0
+## Rally Cry: how close a tower has to be to the hero to take the aura.
+@export var tower_aura_radius: float = 3.0
+## Arrow Slits: how often the castle shoots, and how far it reaches.
+@export var castle_turret_interval: float = 1.5
+@export var castle_turret_radius: float = 3.0
+## Compound: the interest cap a run starts with, before `interest_cap` adds to it.
+@export var interest_cap_base: float = 50
+## Twin Nock: what share of the shot each extra arrow carries.
+@export var multi_shot_share: float = 0.65
+## ChainPowder: every Nth cannon shot fires twice.
+@export var chain_every: int = 4
+## Longstride: how often the hero may dash.
+@export var dash_interval: float = 6.0
+
 # --- typed tables (docs/ARCHITECTURE.md 5.1, 5.2, 5.11) --------------------------------
 ## The multiplicative pile's ceilings.
 @export var caps: Caps = null

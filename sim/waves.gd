@@ -59,12 +59,20 @@ static func spawn_boss(st: SimState, final_boss: bool) -> SimState.EnemyState:
 ## The part of a spawn that is the same for a boss and for an ordinary enemy: the loot card's
 ## multiplier and the behaviour the record reads from its data row.
 static func _dress(st: SimState, e: SimState.EnemyState, k: StringName) -> void:
-	e.value = maxf(1.0, BalanceMath.js_round(e.value * st.mods.get_field(&"loot")))
+	# the loot multiplier comes from CardMods already under its cap (T8.1)
+	e.value = maxf(1.0, BalanceMath.js_round(e.value * st.mods.loot()))
 	var def: EnemyDef = BalanceMath.enemy_def(st, k)
 	e.fly = def.fly_height
 	e.casts_heal = def.casts_heal
 	e.cast = st.bal.shaman_first_cast
 	e.atk = st.bal.enemy_atk_initial
+	# what the card fields need to read on this record, copied once at spawn
+	e.armour = float(def.armour)
+	e.undead = def.undead
+	for behaviour in def.behaviours:
+		if behaviour != null and behaviour.kind == Behaviour.Kind.SUBMERGE:
+			e.submerged = true
+			break
 	st.enemies.append(e)
 
 
@@ -80,6 +88,8 @@ static func update_waves(st: SimState, dt: float) -> void:
 		if heal > 0.0:
 			st.base_hp = minf(st.base_max, st.base_hp + heal)
 			SimState.add_text(st, st.bal.base_x, st.bal.base_y, &"float.castle_heal", {"n": heal}, &"good")
+		# the economy cards pay here, once per cleared wave (T8.1)
+		wave_end_bonus(st)
 		SimState.add_sfx(st, &"wave_clear")
 	if st.wave_timer <= 0.0:
 		# the offer that follows this wave opens before the wave is logged and before the
@@ -123,6 +133,31 @@ static func update_waves(st: SimState, dt: float) -> void:
 			st.spawn_timer = maxf(st.bal.wave_spawn_min_gap, st.bal.wave_spawn_window / per_wave)
 
 
+## The economy cards that pay at the end of a wave (T8.1): a flat purse, interest on the coins
+## the run is carrying under its cap, and the share of every tower's table the cart collects.
+## The only reader of `wave_gold`, `interest`, `interest_cap` and `table_share`.
+static func wave_end_bonus(st: SimState) -> void:
+	var m: CardMods = st.mods
+	var bal: Balance = st.bal
+	var paid: float = m.get_field(&"wave_gold")
+	var share: float = m.get_field(&"table_share")
+	if share > 0.0:
+		for b in st.buildings:
+			if b.table <= 0.0:
+				continue
+			var take: float = b.table * share
+			b.table -= take
+			paid += take
+	var rate: float = m.get_field(&"interest")
+	if rate > 0.0:
+		var ceiling: float = bal.interest_cap_base + m.get_field(&"interest_cap")
+		paid += minf(st.player.coins * rate, ceiling)
+	if paid <= 0.0:
+		return
+	st.player.coins += paid
+	st.stats.add_earned("bonus", paid)
+
+
 ## A pad appears once enough builds exist. The unlock number is the pad's own data.
 static func update_unlocks(st: SimState) -> void:
 	for pad in st.pads:
@@ -135,7 +170,6 @@ static func update_unlocks(st: SimState) -> void:
 ## The deck's enemy-count multiplier, under its cap (agents.md 1.5). The cap is data, and it
 ## is applied here because this is the one function that owns the wave count.
 static func count_mult(st: SimState) -> float:
-	var m: float = st.mods.get_field(&"enemy_count")
-	if st.bal.caps == null:
-		return m
-	return minf(m, st.bal.caps.enemy_count_mult)
+	# CardMods holds the multiplier already under its cap (T8.1); the wave count is still this
+	# function's to apply, because this is the one place a wave's size is worked out
+	return st.mods.enemy_count()

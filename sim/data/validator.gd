@@ -373,7 +373,7 @@ static func _check_v5_effects(reg: DataRegistry, problems: Array[String]) -> voi
 		var tower := e["def"] as TowerDef
 		if tower == null:
 			continue
-		for field in ["rate_mod", "splash_mod", "damage_mod", "boss_mod"]:
+		for field in ["rate_mod", "splash_mod", "damage_mod", "boss_mod", "range_mod"]:
 			var value: StringName = tower.get(field)
 			if value == &"":
 				continue
@@ -389,6 +389,17 @@ static func _check_v5_effects(reg: DataRegistry, problems: Array[String]) -> voi
 				_problem(problems, String(e["path"]), "V5", "%s \"%s\" is a %s field, not a multiplier" % [field, value, unit])
 			elif mode != CardEffect.Mode.MUL and mode != CardEffect.Mode.CUSTOM:
 				_problem(problems, String(e["path"]), "V5", "%s \"%s\" has mode %d, which is not a multiplier" % [field, value, mode])
+		# The per-tower mod is an amount added per tower of the line, so it may be ADD or MUL,
+		# and it must carry a cap: a per-tower bonus with no ceiling is the pile agents.md 1.5
+		# exists to stop, and CardMods can only enforce a cap the registry states.
+		var per_tower: StringName = tower.per_tower_mod
+		if per_tower != &"":
+			if not EffectFields.has(per_tower):
+				_problem(problems, String(e["path"]), "V5", "per_tower_mod \"%s\" is not in effect_fields.gd" % per_tower)
+			elif EffectFields.unit_of(per_tower) != "fraction":
+				_problem(problems, String(e["path"]), "V5", "per_tower_mod \"%s\" is a %s field, not a fraction" % [per_tower, EffectFields.unit_of(per_tower)])
+			elif EffectFields.cap_of(per_tower, reg.balance.caps if reg.balance != null else null) == INF:
+				_problem(problems, String(e["path"]), "V5", "per_tower_mod \"%s\" has no cap in the effect registry" % per_tower)
 
 
 # --- V6 -------------------------------------------------------------------------------

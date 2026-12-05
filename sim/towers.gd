@@ -8,6 +8,12 @@ const TAU := 6.283185307179586
 
 static func update_buildings(st: SimState, dt: float) -> void:
 	var bal: Balance = st.bal
+	var m: CardMods = st.mods
+	# the deck's tower fields, read once per step: they are the same for every tower
+	var focus: float = m.get_field(&"focus_dmg")
+	var aura: float = m.get_field(&"tower_aura")
+	var chain: int = int(round(m.get_field(&"chain_shots")))
+	var rain_shots: int = int(round(m.get_field(&"arrow_rain_shots")))
 	for b in st.buildings:
 		# the level ladder, the deck and the forge multiplier change the stats, and nothing
 		# else does: recompute only when one of them moved
@@ -19,6 +25,8 @@ static func update_buildings(st: SimState, dt: float) -> void:
 		# 1) an enemy inside the tower's range, the one closest to the castle
 		# 2) otherwise anything attacking the castle: every tower reaches the castle
 		var castle_reach: float = SimCollision.hypot(b.x - bal.base_x, b.y - bal.base_y) + bal.base_half + bal.tower_castle_margin
+		# Focus Fire: with the card on, a tower takes the healthiest enemy in range instead of
+		# the one closest to the castle, and hits it harder
 		var best = null
 		var bd: float = INF
 		var backup = null
@@ -26,10 +34,16 @@ static func update_buildings(st: SimState, dt: float) -> void:
 		for e in st.enemies:
 			if e.fly != 0.0 and not b.s_hits_flyers:
 				continue
+			if e.submerged:
+				continue
 			var d: float = SimCollision.dist(b.x, b.y, e.x, e.y)
 			var db: float = SimCollision.hypot(e.x - bal.base_x, e.y - bal.base_y)
 			if d < b.s_range:
-				if db < bd:
+				if focus > 1.0:
+					if e.hp > bd:
+						bd = e.hp
+						best = e
+				elif db < bd:
 					bd = db
 					best = e
 			elif e.attacking and d < castle_reach and db < bk:
@@ -40,6 +54,11 @@ static func update_buildings(st: SimState, dt: float) -> void:
 		if best == null:
 			continue
 		b.cd = b.s_interval
+		# the damage the deck adds on top of the tower's own stats: Focus Fire's bonus on the
+		# target it picked, and Rally Cry's aura around the hero
+		var scale: float = focus if focus > 1.0 else 1.0
+		if aura > 1.0 and SimCollision.dist(b.x, b.y, st.player.x, st.player.y) <= bal.tower_aura_radius:
+			scale *= aura
 		var ax: float = best.x - b.x
 		var ay: float = best.y - b.y
 		var am: float = SimCollision.hypot(ax, ay)
@@ -48,21 +67,37 @@ static func update_buildings(st: SimState, dt: float) -> void:
 		b.aim_x = ax / am
 		b.aim_y = ay / am
 		SimState.add_sfx(st, b.s_sfx, b.x, b.y)
-		_fire(st, b, best)
-		# the arrow-rain card turns every fourth archer shot into three
+		_fire(st, b, best, scale)
+		# the arrow-rain card turns every fourth archer shot into a volley; the reworked card
+		# states how many arrows that volley is, and the prototype's three is the fallback
 		b.volley += 1
 		if b.s_arrow_rain and b.volley % bal.arrow_rain_every == 0:
 			var others: Array = st.sort_scratch
 			others.clear()
 			for e in st.enemies:
-				if e != best and SimCollision.dist(b.x, b.y, e.x, e.y) < b.s_range:
+				if e != best and not e.submerged and SimCollision.dist(b.x, b.y, e.x, e.y) < b.s_range:
 					others.append(e)
 			_sort_by_distance(st, others, b.x, b.y)
-			_fire(st, b, others[0] if others.size() > 0 else best)
-			_fire(st, b, others[1] if others.size() > 1 else best)
+			var volley: int = rain_shots if rain_shots > 0 else 3
+			for i in range(1, volley):
+				var target = others[i - 1] if others.size() >= i else best
+				_fire(st, b, target, scale)
+		# ChainPowder: every fourth shot fires twice
+		if chain > 0 and b.volley % bal.chain_every == 0:
+			_fire(st, b, best, scale)
 
 
-static func _fire(st: SimState, b: SimState.BuildingState, e: SimState.EnemyState) -> void:
+## One volley from a tower: the shot the tower always fires, plus the extra arrows Twin Nock
+## adds. The extra arrows carry `Balance.multi_shot_share` of the shot, which is what makes a
+## two-arrow card a damage card rather than a doubling.
+static func _fire(st: SimState, b: SimState.BuildingState, e: SimState.EnemyState, scale: float = 1.0) -> void:
+	_spawn_shot(st, b, e, scale)
+	var extra: int = int(round(st.mods.get_field(&"multi_shot")))
+	for i in range(extra):
+		_spawn_shot(st, b, e, scale * st.bal.multi_shot_share)
+
+
+static func _spawn_shot(st: SimState, b: SimState.BuildingState, e: SimState.EnemyState, scale: float) -> void:
 	var shot: SimState.ShotState = st.acquire_shot()
 	shot.id = SimState.take_id(st)
 	shot.type = b.type
@@ -78,7 +113,7 @@ static func _fire(st: SimState, b: SimState.BuildingState, e: SimState.EnemyStat
 	shot.ty = e.y
 	shot.tz = st.bal.shot_target_z + e.fly
 	shot.speed = b.s_speed
-	shot.dmg = b.s_dmg
+	shot.dmg = b.s_dmg * scale
 	shot.splash = b.s_splash
 	shot.from = b
 	shot.damage_mod = b.s_damage_mod
@@ -139,7 +174,8 @@ static func add_upgrade_pad(st: SimState, b: SimState.BuildingState) -> void:
 	pad.kind = &"upgrade"
 	pad.x = spot[0]
 	pad.y = spot[1]
-	pad.cost = BalanceMath.tower_upgrade_cost(bal, b.base_cost, 0)
+	pad.list_cost = BalanceMath.tower_upgrade_cost(bal, b.base_cost, 0)
+	pad.cost = Pads.cost_of(st, pad.list_cost, true)
 	pad.unlock = 0
 	pad.repeat = true
 	pad.active = true

@@ -7,11 +7,19 @@ extends RefCounted
 ## registry says how the value combines, the card supplies the number, this file multiplies
 ## the stacks and applies the caps. Nothing in sim/ branches on a card id.
 ##
-## Built once per run, at create. A step only reads `values`, so a card never costs a frame.
+## This file is also the one place the deck's ceilings live (agents.md 1.5). A cap on a
+## field's own value is clamped once, at build; a cap on a product of fields or on a value
+## times a run quantity is applied by the reader that owns it, and no system re-checks a cap
+## at its own call site. `EffectFields.CAP_OWNERS` names every cap and its one home.
+##
+## Built once per run, at create, and rebuilt once per card pick. A step only reads `values`,
+## so a card never costs a frame.
 
 var values: Dictionary = {}
 ## Flags a card switched on: a flag field is true here even when its amount is 0.
 var flags: Dictionary = {}
+## The run's ceilings, copied at build so a reader can apply its own cap without the balance.
+var caps: Caps = null
 
 
 func _init() -> void:
@@ -33,6 +41,7 @@ static func counts_of(deck: Array) -> Dictionary:
 ## the deck or the offers happened to arrive in (agents.md 4).
 static func from_counts(counts: Dictionary, levels: Dictionary, cards: Dictionary, bal: Balance) -> CardMods:
 	var out := CardMods.new()
+	out.caps = bal.caps if bal != null else null
 	var ids: Array = counts.keys()
 	ids.sort()
 	for id in ids:
@@ -45,7 +54,7 @@ static func from_counts(counts: Dictionary, levels: Dictionary, cards: Dictionar
 			if effect == null:
 				continue
 			out._apply(effect, level, stacks, bal)
-	out._apply_caps(bal)
+	out._apply_caps()
 	return out
 
 
@@ -81,18 +90,39 @@ static func _value_at(effect: CardEffect, level: int, bal: Balance) -> float:
 	return effect.l1 + (effect.l7 - effect.l1) * t
 
 
-## The two caps this file owns (agents.md 1.5): the damage product and the loot multiplier.
-## Both are applied once, here, rather than at any call site.
-func _apply_caps(bal: Balance) -> void:
-	if bal == null or bal.caps == null:
+## Every cap the deck can carry, applied once (agents.md 1.5). Two shapes:
+##
+##   CAP_VALUE    the field's own value is clamped to its ceiling. This is the whole of the
+##                loot multiplier, the enemy-count multiplier, the wolf damage ceiling, the
+##                cannon-versus-boss ceiling, and the per-field ceiling on a single damage
+##                line (cannon_dmg, sword_dmg).
+##   CAP_PRODUCT  the three fields of the damage product are scaled together, so a deck that
+##                built 1.96 x 1.96 keeps its shape at 3.5 instead of one field absorbing the
+##                whole cut.
+##
+## A cap on a value times a run quantity (last_stand, coin_dmg, archer_rate_per_tower) cannot
+## be applied here because the quantity is not known at build; those three are enforced by the
+## reader named in the registry, which is the only place their field is read.
+func _apply_caps() -> void:
+	for field in EffectFields.FIELDS.keys():
+		if EffectFields.cap_kind_of(field) != EffectFields.CAP_VALUE:
+			continue
+		var ceiling: float = EffectFields.cap_of(field, caps)
+		if ceiling == INF:
+			continue
+		var value: float = float(values.get(field, EffectFields.neutral(field)))
+		if value > ceiling:
+			values[field] = ceiling
+	if caps == null or caps.damage_product <= 0.0:
 		return
-	var product: float = float(values.get(&"archer_dmg", 1.0)) * float(values.get(&"archer_rate", 1.0)) * float(values.get(&"all_dmg", 1.0))
-	if product > bal.caps.damage_product and product > 0.0:
-		var k: float = pow(bal.caps.damage_product / product, 1.0 / 3.0)
-		values[&"archer_dmg"] = float(values.get(&"archer_dmg", 1.0)) * k
-		values[&"archer_rate"] = float(values.get(&"archer_rate", 1.0)) * k
-		values[&"all_dmg"] = float(values.get(&"all_dmg", 1.0)) * k
-	values[&"loot"] = minf(float(values.get(&"loot", 1.0)), bal.caps.loot_mult)
+	var product: float = 1.0
+	for field in EffectFields.DAMAGE_PRODUCT_FIELDS:
+		product *= float(values.get(field, 1.0))
+	if product <= caps.damage_product or product <= 0.0:
+		return
+	var k: float = pow(caps.damage_product / product, 1.0 / float(EffectFields.DAMAGE_PRODUCT_FIELDS.size()))
+	for field in EffectFields.DAMAGE_PRODUCT_FIELDS:
+		values[field] = float(values.get(field, 1.0)) * k
 
 
 ## The multiplier or amount for one effect field. A field the deck does not touch keeps its
@@ -108,3 +138,49 @@ func has_field(field: StringName) -> bool:
 	if flags.get(field, false):
 		return true
 	return get_field(field) != EffectFields.neutral(field)
+
+
+# --- the three readers that own a cap on a product with a run quantity -------------------
+
+## Arrow Cart: a fraction of archer fire rate for each archer tower on the field, capped at
+## 0.32 (the card's own L7 with two stacks). The consumer is BalanceMath.tower_stats_into,
+## which passes the count; the cap is here because this is the only place the field is read.
+func archer_rate_per_tower(towers: int) -> float:
+	var per: float = get_field(&"archer_rate_per_tower")
+	if per <= 0.0 or towers <= 0:
+		return 0.0
+	var ceiling: float = EffectFields.cap_of(&"archer_rate_per_tower", caps)
+	return minf(per * float(towers), ceiling)
+
+
+## Coin Blade: a fraction of hero damage for each coin the hero has picked up in the last
+## `Balance.coin_charge_seconds`, capped at 0.48. The consumer is Enemies.card_damage, which
+## passes the run's live charge count.
+func coin_dmg_bonus(charge: float) -> float:
+	var per: float = get_field(&"coin_dmg")
+	if per <= 0.0 or charge <= 0.0:
+		return 0.0
+	var ceiling: float = EffectFields.cap_of(&"coin_dmg", caps)
+	return minf(per * charge, ceiling)
+
+
+## Last Stand: a fraction of tower damage for every percent of the castle's health that is
+## missing, capped at `Caps.last_stand_cap`. `missing` is the fraction of health gone, 0 to 1.
+func last_stand_bonus(missing: float) -> float:
+	var per: float = get_field(&"last_stand")
+	if per <= 0.0 or missing <= 0.0:
+		return 0.0
+	var ceiling: float = EffectFields.cap_of(&"last_stand", caps)
+	return minf(per * missing * 100.0, ceiling)
+
+
+# --- the plain readers, for the systems that read one number -----------------------------
+
+## The loot multiplier, already under its cap. The one reader is Waves._dress.
+func loot() -> float:
+	return get_field(&"loot")
+
+
+## The wave-count multiplier, already under its cap. The one reader is Waves.count_mult.
+func enemy_count() -> float:
+	return get_field(&"enemy_count")

@@ -78,16 +78,69 @@ static func attack(st: SimState, h: SimState.HelperState, e: SimState.EnemyState
 		h.face_y = (e.y - h.y) / denom
 		if h.atk_cd <= 0.0:
 			# what a dog kills drops on the ground, not on a tower's table
-			Enemies.damage_enemy(st, e, BalanceMath.helper_dmg(st.bal, h.kind, h.level) * st.tower_mult, null, "dog")
+			Enemies.damage_enemy(st, e, BalanceMath.helper_dmg(st.bal, h.kind, h.level) * st.tower_mult, null, "dog", &"wolf_dmg", &"wolf_boss_mult")
 			h.atk_cd = st.bal.dog_atk_cd
 			h.attack_t = st.bal.dog_attack_anim
 			SimState.add_sfx(st, &"bite", h.x, h.y)
 
 
+## The carry capacity of one helper: what its level gives, moved by the peon capacity card
+## (Litter). The one reader of `peon_capacity` (T8.1); a dog's capacity is its level's alone.
+static func capacity(st: SimState, h: SimState.HelperState) -> float:
+	var cap: float = BalanceMath.helper_capacity(st.bal, h.kind, h.level)
+	if h.kind != &"dog":
+		cap *= st.mods.get_field(&"peon_capacity")
+	return cap
+
+
+## Tops the helpers up to what the deck says the run holds: what the kennels and huts brought,
+## plus the ones the cards add (Kennel Master's `wolf_count`, apprentice's `free_peon`, Beacon's
+## `helper_count`). Called when a card is picked and after a kennel or hut levels, never on the
+## step: it constructs records, and a step allocates nothing.
+static func sync_from_mods(st: SimState) -> void:
+	var extra: int = int(round(st.mods.get_field(&"helper_count")))
+	_top_up(st, &"dog", int(round(st.mods.get_field(&"wolf_count"))) + extra)
+	_top_up(st, &"peon", int(round(st.mods.get_field(&"free_peon"))) + extra)
+
+
+static func _top_up(st: SimState, kind: StringName, bonus: int) -> void:
+	var level: int = int(st.helper_levels.get(String(kind), 0))
+	var want: int = BalanceMath.helper_count(st.bal, kind, level) + bonus
+	var have: int = 0
+	var home_x: float = 0.0
+	var home_y: float = 0.0
+	var found: bool = false
+	for h in st.helpers:
+		if h.kind != kind:
+			continue
+		have += 1
+		if not found:
+			home_x = h.home_x
+			home_y = h.home_y
+			found = true
+	if have >= want:
+		return
+	if not found:
+		# no kennel or hut yet: the card's own helper waits by the castle
+		home_x = st.bal.base_x + (st.bal.dog_home_offset_x if kind == &"dog" else st.bal.peon_home_offset_x)
+		home_y = st.bal.base_y
+	for i in range(have, want):
+		var h := SimState.HelperState.new()
+		h.id = SimState.take_id(st)
+		h.kind = kind
+		h.x = home_x + (st.bal.helper_spawn_offset_x if i % 2 else -st.bal.helper_spawn_offset_x)
+		h.y = home_y + st.bal.helper_spawn_offset_y
+		h.level = maxi(1, level)
+		h.home_x = home_x
+		h.home_y = home_y
+		h.slot = i
+		st.helpers.append(h)
+
+
 static func update_dog(st: SimState, h: SimState.HelperState, dt: float, reserved: Dictionary, dogs_on: Dictionary) -> void:
 	var bal: Balance = st.bal
 	var p: SimState.PlayerState = st.player
-	var cap: float = BalanceMath.helper_capacity(bal, h.kind, h.level)
+	var cap: float = capacity(st, h)
 	var speed: float = BalanceMath.helper_speed(bal, h.kind, h.level)
 	if h.carry >= cap:
 		go_deliver(st, h, speed, dt)
@@ -167,7 +220,7 @@ static func _enemy_is_free(st: SimState, e: SimState.EnemyState, h: SimState.Hel
 
 static func update_peon(st: SimState, h: SimState.HelperState, dt: float, peon_load: Dictionary) -> void:
 	var bal: Balance = st.bal
-	var cap: float = BalanceMath.helper_capacity(bal, h.kind, h.level)
+	var cap: float = capacity(st, h)
 	var speed: float = BalanceMath.helper_speed(bal, h.kind, h.level)
 	if h.carry >= cap:
 		go_deliver(st, h, speed, dt)

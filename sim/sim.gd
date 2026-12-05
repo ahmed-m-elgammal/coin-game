@@ -93,6 +93,7 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 	st.base_hp = st.bal.base_hp
 	st.base_max = st.bal.base_hp
 	st.castle_level = 1
+	_apply_castle_cards(st)
 	st.wave = 0
 	st.wave_timer = st.bal.wave_first_delay
 
@@ -104,7 +105,8 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 		pad.helper_kind = entry.helper_id()
 		pad.x = entry.x
 		pad.y = entry.y
-		pad.cost = entry.cost
+		pad.list_cost = entry.cost
+		pad.cost = Pads.cost_of(st, pad.list_cost)
 		pad.unlock = entry.unlock
 		pad.repeat = entry.repeat
 		pad.repeat_cost_mult = entry.repeat_cost_mult
@@ -115,6 +117,17 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 	_place_starting_build(st)
 	place_props(st)
 	return st
+
+
+## The two castle cards a run applies once, at create (T8.1): `castle_max_hp` raises the
+## castle's ceiling and `castle_heal` fills a share of it. Both are read here and nowhere else.
+static func _apply_castle_cards(st: SimState) -> void:
+	var extra: float = st.mods.get_field(&"castle_max_hp")
+	var heal: float = st.mods.get_field(&"castle_heal")
+	if extra == 0.0 and heal == 0.0:
+		return
+	st.base_max += extra
+	st.base_hp = minf(st.base_max, st.base_hp + st.base_max * heal)
 
 
 ## The run's structure, copied out of its content so a step never touches a resource.

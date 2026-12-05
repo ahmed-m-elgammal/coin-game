@@ -74,6 +74,19 @@ var solids: Array = []
 
 # --- economy ---
 var tower_mult: float = 1.0
+## Coin Blade's charge: how many coins the hero has picked up inside the card's window, and
+## how long the window has left (T8.1). Two numbers instead of a list, so a step allocates
+## nothing and the run still serialises.
+var coin_charge: float = 0.0
+var coin_charge_t: float = 0.0
+## Second Wind fires once a run; this is the "once".
+var second_wind_used: bool = false
+## Arrow Slits' clock, and Longstride's.
+var turret_t: float = 0.0
+var dash_t: float = 0.0
+## The hero's level, 1 to Balance.level_max. T9.1 raises it; the weapon multiplier and its cap
+## are already here so a levelled hero does not change this file (T8.1).
+var hero_level: int = 1
 var transfer_acc: float = 0.0
 var helper_levels: Dictionary = {}
 var built: int = 0
@@ -209,6 +222,26 @@ class EnemyState extends RefCounted:
 	## Behaviour read from the enemy's data row at spawn, so the systems branch on a field,
 	## never on a kind id (agents.md 1.2).
 	var casts_heal: bool = false
+	## Flat armour, from the kind's row, cut on a hit by the card fields that pierce, strip or
+	## reduce it (T8.1). `strip` is the points Shatter Shell takes off while `strip_t` runs.
+	var armour: float = 0.0
+	var strip: float = 0.0
+	var strip_t: float = 0.0
+	## Suppressing Fire: the slow a hit left behind, and how long it has left. The amount is
+	## stored on the record so the field is read once, where the hit lands.
+	var slow: float = 0.0
+	var slow_t: float = 0.0
+	## Mortar Emplacement: damage per second left by a cannon hit, and its timer.
+	var burn_dps: float = 0.0
+	var burn_t: float = 0.0
+	## Damage taken multiplier from a card that marks the target rather than the hit
+	## (Tremor Sense's burrow reveal). 1.0 is untouched.
+	var vuln: float = 1.0
+	## True for a burrowed enemy, which is on the field but not visible or hittable until a
+	## reveal card or a watchtower finds it (T8.1; the behaviour itself is T11.1).
+	var submerged: bool = false
+	## The kind's own marker, so `undead_dmg` reads a field instead of a kind id.
+	var undead: bool = false
 
 	## Back to blank, for a record coming out of the free list.
 	func reset() -> void:
@@ -234,6 +267,16 @@ class EnemyState extends RefCounted:
 		lunge = 0.0
 		hit = 0.0
 		casts_heal = false
+		armour = 0.0
+		strip = 0.0
+		strip_t = 0.0
+		slow = 0.0
+		slow_t = 0.0
+		burn_dps = 0.0
+		burn_t = 0.0
+		vuln = 1.0
+		submerged = false
+		undead = false
 
 
 ## A coin on the ground.
@@ -361,6 +404,9 @@ class PadState extends RefCounted:
 	var x: float = 0.0
 	var y: float = 0.0
 	var cost: float = 0.0
+	## The undiscounted price of this plot: what the cost floor is measured against, and what a
+	## repeat's price compounds from (T8.1).
+	var list_cost: float = 0.0
 	var paid: float = 0.0
 	var unlock: int = 0
 	var repeat: bool = false
