@@ -92,6 +92,9 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 	p.coins = float(st.run_def.starting_coins) if st.run_def != null else 0.0
 	st.hero = _hero_of(data, hero_id)
 	st.hero_level = maxi(1, hero_level)
+	# the loadout's power turns into enemy health here, once (bible 3.14, docs/META.md 3)
+	st.pi = PowerIndex.compute(st.deck, st.card_levels, st.hero_level, st.card_defs, st.bal)
+	st.m_t *= pow(st.pi, st.bal.pi_exponent)
 	_apply_hero(st, p, st.hero)
 	st.player = p
 	# the hero's familiar, if it has one, exists from the first step
@@ -133,6 +136,10 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 static func set_hero(st: SimState, hero_id: StringName, level: int) -> void:
 	st.hero = _hero_of(catalog(), hero_id)
 	st.hero_level = maxi(1, level)
+	# the hero's level is part of the power index, so the enemy health follows it
+	var old_factor: float = pow(st.pi, st.bal.pi_exponent)
+	st.pi = PowerIndex.compute(st.deck, st.card_levels, st.hero_level, st.card_defs, st.bal)
+	st.m_t = st.m_t / old_factor * pow(st.pi, st.bal.pi_exponent)
 	_apply_hero(st, st.player, st.hero)
 
 

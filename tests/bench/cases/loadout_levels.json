@@ -1,0 +1,42 @@
+{
+  "card": "loadoutLevels",
+  "deck": [
+    "magnet",
+    "temperedBlade",
+    "tautString",
+    "sharpArrows",
+    "reinforcedWalls",
+    "discount",
+    "blackPowder",
+    "batHunter"
+  ],
+  "reference_deck": [
+    "magnet",
+    "temperedBlade",
+    "tautString",
+    "sharpArrows",
+    "reinforcedWalls",
+    "discount",
+    "blackPowder",
+    "batHunter"
+  ],
+  "levels": [
+    1,
+    4,
+    7
+  ],
+  "threat": 0,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "within": 2,
+  "assert": "the starting deck at level 4 and 7 clears about as many waves as at level 1, because the power index raises the enemy health by PI^0.7 (meta slice 4)",
+  "level_deck": true
+}

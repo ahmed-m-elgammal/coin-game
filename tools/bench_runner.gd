@@ -26,7 +26,7 @@ const WHITELIST := [
 	"earned", "spent", "kills", "base_damage", "spawned", "spawned_kind", "bosses",
 	"final_boss", "offers", "rerolls", "cards", "buildings", "helpers", "towers",
 	"enemies_live", "drops_live", "replay_hash", "ms", "us_per_step",
-	"hero", "hero_level", "levels", "tools",
+	"hero", "hero_level", "levels", "tools", "pi",
 ]
 
 var _args: Dictionary = {}
@@ -88,7 +88,8 @@ func _init() -> void:
 ## A case may name `hero` and `hero_level` (the per-hero fit), `tools` (the only tool ids the run
 ## may buy, so one tool's price band is read on its own), `reference_deck` (what to compare
 ## against, empty by default), `within` (how many waves the medians may differ, 2 by default, which
-## is the number every card case states in its own `assert` line) and `steps`.
+## is the number every card case states in its own `assert` line), `steps`, and `level_deck`
+## (true: every deck card and the hero are at the level, instead of just the case's own card).
 ##
 ## Exit: 0 every checkable assertion passed, 1 one failed, 2 the case could not run.
 func _run_case(path_or_id: String) -> int:
@@ -120,6 +121,7 @@ func _run_case(path_or_id: String) -> int:
 		tool_ids.append(StringName(String(t)))
 	var reference_deck: Array = case.get("reference_deck", [])
 	var within: int = int(case.get("within", 2))
+	var level_deck: bool = bool(case.get("level_deck", false))
 	# "balance": numbers the case sets on the deck's runs only, so the reference beside it is the
 	# shipped Balance and the delta is that number's own effect (agents.md 2.2, step 5)
 	var override_bal: Balance = null
@@ -152,9 +154,16 @@ func _run_case(path_or_id: String) -> int:
 		var level_map: Dictionary = {}
 		if card != "":
 			level_map[StringName(card)] = int(level)
+		# "level_deck": every card of the deck at the level, and the hero too, which is how a
+		# whole loadout is measured against the power index (meta slice 4)
+		var level_hero: int = hero_level
+		if level_deck:
+			for id in deck:
+				level_map[StringName(String(id))] = int(level)
+			level_hero = int(level)
 		var runs: Array = []
 		for s in seeds:
-			runs.append(_run(0, int(s), threat, deck, steps, difficulty, run_id, level_map, hero_id, hero_level, override_bal, tool_ids))
+			runs.append(_run(0, int(s), threat, deck, steps, difficulty, run_id, level_map, hero_id, level_hero, override_bal, tool_ids))
 		var waves: int = _median_waves(runs)
 		var delta: int = waves - reference_waves
 		var ok: bool = absi(delta) <= within
@@ -272,7 +281,7 @@ func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, dif
 		"enemies_live": st.enemies.size(), "drops_live": st.drops.size(),
 		"replay_hash": Sim.replay_hash(seed_value, threat, deck),
 		"hero": String(hero_id), "hero_level": hero_level, "levels": _clean(levels),
-		"tools": _names(tools),
+		"tools": _names(tools), "pi": snappedf(st.pi, 0.0001),
 		"ms": snappedf(ms, 0.001), "us_per_step": snappedf(ms * 1000.0 / float(maxi(ticks, 1)), 0.001),
 	}
 	for k in row:

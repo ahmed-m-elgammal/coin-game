@@ -32,6 +32,8 @@ var m_t: float = 1.0
 ## Everything else the tier changes, resolved from the same ThreatDef at create (ThreatMods).
 ## Neutral until a tier states a modifier, so a run with none reads 1.0 and nothing moves.
 var threat: ThreatMods = null
+## The loadout power index the run started with (sim/power_index.gd); `m_t` already carries it.
+var pi: float = 1.0
 ## The run's structure: the last wave, the waves a mini boss arrives on, the boss wave and
 ## the waves a card offer follows. Copied from the RunDef at create.
 var waves_total: int = 0

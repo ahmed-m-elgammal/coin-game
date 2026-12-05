@@ -85,8 +85,12 @@ static func set_walk_goal(st: SimState, x: float, y: float) -> void:
 ## capped at `Caps.hero_level_mult` (agents.md 1.5). The one place the cap is enforced, and the
 ## one place a hero's level turns into damage; T9.1 sets `hero_level` and reads nothing else.
 static func weapon_mult(st: SimState) -> float:
-	var bal: Balance = st.bal
-	var m: float = 1.0 + bal.level_step * float(maxi(0, st.hero_level - 1))
+	return level_mult(st.bal, st.hero_level)
+
+
+## The same curve for any level, so the power index and the weapon read one rule.
+static func level_mult(bal: Balance, level: int) -> float:
+	var m: float = 1.0 + bal.level_step * float(maxi(0, level - 1))
 	if bal.caps == null:
 		return m
 	return minf(m, bal.caps.hero_level_mult)

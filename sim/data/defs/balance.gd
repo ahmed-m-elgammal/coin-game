@@ -73,6 +73,12 @@ extends Resource
 @export var enemy_atk_rate: float = 2
 @export var hp_base: float = 3
 @export var pi_exponent: float = 0.7
+## The loadout power index shares (bible 3.2): the archer, cannon and hero shares of kills, and
+## how much of the cannon's splash counts. Read by `PowerIndex` only; V3 holds the shares to 1.
+@export var pi_weight_archer: float = 0.65
+@export var pi_weight_cannon: float = 0.15
+@export var pi_weight_hero: float = 0.20
+@export var pi_splash_share: float = 0.5
 @export var loot_hp_base: float = 3
 @export var loot_growth: float = 1.15
 @export var loot_flat_growth: float = 1.12
