@@ -48,6 +48,7 @@ card.sheet.title,Choose a card,Elige una carta
 card.sheet.auto,Auto pick in {n},Se elige sola en {n}
 card.sheet.reroll,Reroll {n},Cambiar por {n}
 card.sheet.stacks,Held {n}/{max},Tienes {n}/{max}
+card.sheet.more,v,v
 card.rarity.common,Common,Común
 card.rarity.rare,Rare,Rara
 card.rarity.epic,Epic,Épica

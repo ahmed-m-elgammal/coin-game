@@ -374,7 +374,7 @@ func _build() -> void:
 	_hint.anchor_right = 1.0
 	_hint.offset_top = -44.0
 	var chev := Label.new()
-	chev.text = "v"
+	chev.text = Loc.key("card.sheet.more")
 	chev.add_theme_font_size_override("font_size", UiKit.SIZE_BODY)
 	chev.add_theme_color_override("font_color", UiKit.GOLD)
 	chev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -388,6 +388,7 @@ func _build() -> void:
 	_scroll.get_v_scroll_bar().changed.connect(_update_hint)
 
 	UiKit.used_keys.append("card.sheet.reroll")
+	UiKit.used_keys.append("card.sheet.more")
 	resized.connect(_layout)
 	_layout()
 
