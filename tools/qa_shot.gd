@@ -14,6 +14,9 @@ extends "res://tools/ui_shot.gd"
 ## every screen first, so one clipped card does not hide the rest.
 
 const MIN_TOUCH := 44.0
+## Slack on the safe rect. It only absorbs float rounding: at 1 px it swallowed a real 0.8 px
+## overrun, so a control has to fit the safe rect to a quarter of a pixel.
+const SAFE_SLACK := 0.25
 const MIN_FONT := 11
 ## Frames a control's rect is sampled over before it is judged. A control that breathes or
 ## pulses changes size between frames, so the rect used here is the union of all samples: a
@@ -165,11 +168,11 @@ func _audit(name: String) -> void:
 		if r.size.x > 4.0 and r.size.y > 4.0 and not vp.grow(1.0).encloses(r) and not ctl.clip_contents:
 			if pressable or ctl is Label:
 				issues.append(data.merged({"kind": "off_screen"}))
-		elif ctl is ScrollContainer and not safe.grow(1.0).encloses(r):
+		elif ctl is ScrollContainer and not safe.grow(SAFE_SLACK).encloses(r):
 			# a scrolling list is judged as one box; its rows are judged by the list, not by
 			# the safe area, or every sheet below the fold reports the same finding forever
 			issues.append(data.merged({"kind": "list_outside_safe_area"}))
-		elif pressable and not in_scroll and not safe.grow(1.0).encloses(r):
+		elif pressable and not in_scroll and not safe.grow(SAFE_SLACK).encloses(r):
 			issues.append(data.merged({"kind": "outside_safe_area"}))
 		var text := ""
 		var font_size := 0
