@@ -74,11 +74,53 @@ func start_run(run_id: StringName = &"threat", threat_tier: int = 0, seed_value:
 	if run_deck.is_empty():
 		run_deck = Cards.starter_deck(reg.cards)
 	state = Sim.create(seed_value, threat_tier, run_deck, null, difficulty, run_id, reg, levels, hero_id, hero_level, [], owned)
+	jump_to_wave(state, _debug_start_wave())
 	_offer_shown = false
 	run_started.emit(state)
 	if state.offer_active:
 		_announce_offer()
 	return true
+
+
+## Starts a run at wave `n` instead of wave 1, so a screen that only appears later, like the first
+## card offer at wave 3, can be reached without playing to it. It sets the run up as if wave `n-1`
+## had just ended, so the next step starts wave `n` the ordinary way; it grants no coins, so it is a
+## way to look at a run, not a way to win one. Returns true when it jumped.
+static func jump_to_wave(st: SimState, n: int) -> bool:
+	if st == null or n <= 1 or n > st.waves_total:
+		return false
+	st.wave = n - 1
+	st.wave_logged = n - 1
+	st.wave_timer = 0.0
+	st.spawn_left = 0
+	st.enemies.clear()
+	return true
+
+
+## The wave a debug jump asked for: `?wave=N` on the web page, or `--wave N` on the command line
+## (which is what a shot script uses). 0 means no jump. This is a debug hook and it ships in the
+## web build as asked; it is read once, at run start, and it changes nothing else.
+func _debug_start_wave() -> int:
+	var raw: String = ""
+	var argv: PackedStringArray = OS.get_cmdline_user_args()
+	for i in range(argv.size()):
+		if argv[i].begins_with("--wave="):
+			raw = argv[i].substr(7)
+		elif argv[i] == "--wave" and i + 1 < argv.size():
+			raw = argv[i + 1]
+	if raw == "" and OS.has_feature("web"):
+		raw = _query_value(String(JavaScriptBridge.eval("location.search", true)), "wave")
+	return int(raw) if raw.is_valid_int() else 0
+
+
+## One value out of a query string like `?wave=6&seed=2`. Empty when the key is not there.
+static func _query_value(query: String, key: String) -> String:
+	var q: String = query.trim_prefix("?")
+	for part in q.split("&", false):
+		var kv: PackedStringArray = part.split("=", true, 1)
+		if kv.size() == 2 and kv[0] == key:
+			return kv[1]
+	return ""
 
 
 ## One fixed step of the run in progress. The world scene calls this from its physics tick;

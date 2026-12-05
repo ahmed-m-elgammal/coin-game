@@ -801,6 +801,15 @@ enemy hp and value, and the prototype did that by calling `enemy_stats()` again,
 rolled the speed jitter. In this port the pure part (`hp_for_wave`, `value_for_wave`) is
 separate from `enemy_stats`, so logging cannot advance the gameplay RNG.
 
+### 7.3 Debug hooks
+
+`?wave=N` on the web page, or `--wave N` on the command line, starts a run at wave N instead of
+wave 1 (`Game.jump_to_wave`, read once at run start by `Game._debug_start_wave`). The run is set up
+as if wave `N-1` had just ended, so the next step starts wave N the ordinary way; it grants no
+coins, so it is a way to look at a run and not a way to win one. It exists so a screen that only
+appears later, the first card offer at wave 3, can be reached in a browser without playing to it.
+It ships in the web build.
+
 ### 7.4 The bench
 
 `tools/bench_runner.gd` runs headless:
