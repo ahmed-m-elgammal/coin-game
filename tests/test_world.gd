@@ -54,6 +54,7 @@ func _run() -> void:
 	_check_castle()
 	_check_coins()
 	_check_readout()
+	_check_readout_gate()
 	_finish()
 
 
@@ -454,6 +455,32 @@ func _check_readout() -> void:
 	_check(text.split("\n").size() == 6, "the readout is six lines")
 	_check(not text.contains("{"), "the readout leaves no {placeholder} unfilled")
 	_check(not text.contains("debug.readout."), "the readout shows its rows, not its keys")
+
+
+## A player never sees the readout. The guard is that `DebugDraw` builds its label in `_ready`
+## and only when it starts enabled, so a node that starts off draws nothing even when the world's
+## `show_debug` turns it on afterwards: a release export starts it off (`OS.is_debug_build()`)
+## and nothing can bring the label back. A test run is a debug build and cannot read the release
+## path any other way, so the two states are built here by hand.
+func _check_readout_gate() -> void:
+	var off := DebugDraw.new()
+	off.enabled = false
+	get_root().add_child(off)
+	off.enabled = true
+	off._process(0.2)
+	_check(off.get_child_count() == 0, "a readout that started off built %d nodes when it was turned on" % off.get_child_count())
+	off.queue_free()
+	# the positive control: the same node starting on does build the readout, so the check above
+	# is about the gate and not about a node that never builds anything
+	var on := DebugDraw.new()
+	on.enabled = true
+	get_root().add_child(on)
+	var made := false
+	for child in on.get_children():
+		if child.name == "Readout":
+			made = true
+	_check(made, "a readout that started on built nothing, so the check above proves nothing")
+	on.queue_free()
 
 
 func _merge(node: Node3D) -> ArrayMesh:

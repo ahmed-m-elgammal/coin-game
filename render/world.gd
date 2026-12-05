@@ -20,7 +20,12 @@ extends Node3D
 @export var autostart := false
 ## Play the run with the bench's own autopilot instead of the touch stick. Tools only.
 @export var autopilot := false
-@export var show_debug := true
+## The debug readout in the corner: draw calls, the enemy pool, the label budget. A debug
+## build has it on and a release export starts with it off, the same rule `render/debug_draw.gd`
+## states for itself; a perf session can force it on in the scene. Even forced on, a release
+## export draws nothing, because the readout builds its label in `_ready` and only when it
+## starts enabled, and a release export starts it off. `tests/test_world.gd` checks that.
+@export var show_debug := OS.is_debug_build()
 ## The title screen's backdrop run plays whenever no real run is on the board. The shipped
 ## scene turns it on; tests and tools that attach their own states leave it off.
 @export var showcase_on_boot := false
