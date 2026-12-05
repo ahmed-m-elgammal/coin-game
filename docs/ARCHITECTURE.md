@@ -747,6 +747,16 @@ whether the final boss died, offers, rerolls, cards taken, buildings, helpers, t
 replay hash, and the timing). Output goes to `bench-out/<timestamp>.json`, one file per
 invocation. `--run` picks the `RunDef`, so the bench plays any mode in `data/runs`.
 
+A case runs on its own: `--case <id|path>` loads `tests/bench/cases/<id>.json`, plays the case's
+deck at each of its levels and every seed, and plays the reference beside it (the same seeds and
+tier with no deck, or whatever the case names in `reference_deck`), then prints the median waves
+cleared at each level with the delta against the reference. It exits 0 when every level is within
+the case's `within` (2 by default, which is the number every card case states in its own `assert`
+line), 1 when one is out, and 2 when the case cannot run at all. A case that names a tier with no
+`ThreatDef` gets the 2: the simulation logs the missing tier and falls back, and a bench number
+taken off the wrong tier is worse than no number. A case may also name `hero` and `hero_level` for
+a per-hero fit, and `steps` to shorten a run.
+
 `sim/autopilot.gd` is the prototype's own dev autopilot, ported: walk to the enemy closest
 to the castle and stop at 80% of sword range, collect every coin and table instantly, buy the
 cheapest affordable plot up to five times a tick, leave a repair alone until the castle is

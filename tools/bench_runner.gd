@@ -10,6 +10,9 @@ extends SceneTree
 ##
 ## The run stops on its own terms (E4): the final boss dies, the castle falls, or the step
 ## budget runs out. `--run` picks the RunDef, so the bench can play any mode in data/runs.
+##
+## `--case <id|path>` runs one case out of `tests/bench/cases/` instead: its deck at each of its
+## levels and every seed, with the reference run beside it (see `_run_case`).
 
 const Autopilot = preload("res://sim/autopilot.gd")
 
@@ -23,6 +26,7 @@ const WHITELIST := [
 	"earned", "spent", "kills", "base_damage", "spawned", "spawned_kind", "bosses",
 	"final_boss", "offers", "rerolls", "cards", "buildings", "helpers", "towers",
 	"enemies_live", "drops_live", "replay_hash", "ms", "us_per_step",
+	"hero", "hero_level", "levels",
 ]
 
 var _args: Dictionary = {}
@@ -30,6 +34,9 @@ var _args: Dictionary = {}
 
 func _init() -> void:
 	_parse(OS.get_cmdline_user_args())
+	if _args.has("case"):
+		quit(_run_case(String(_args["case"])))
+		return
 	var runs: int = int(_args.get("runs", 1))
 	var steps: int = int(_args.get("steps", 3600))
 	var threat: int = int(_args.get("threat", 0))
@@ -60,15 +67,10 @@ func _init() -> void:
 		"results": rows,
 	}
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out_dir))
-	var stamp: String = Time.get_datetime_string_from_system(false, true).replace("-", "").replace(":", "").replace("T", "-").replace(" ", "-")
-	var path: String = "%s/%s.json" % [out_dir, stamp]
-	var f: FileAccess = FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		push_error("bench_runner: cannot write %s" % path)
+	var path: String = _write(payload, out_dir)
+	if path == "":
 		quit(1)
 		return
-	f.store_string(JSON.stringify(payload, "  "))
-	f.close()
 	for r in rows:
 		print("bench_runner: run %d seed %d wave %d %s base_hp %.1f earned %.0f kills %s %.1f ms" % [
 			r["run"], r["seed"], r["wave"], r["outcome"], r["base_hp"], _sum(r["earned"]), r["kills"], r["ms"]])
@@ -76,8 +78,121 @@ func _init() -> void:
 	quit(0)
 
 
-func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, difficulty: String = "normal", run_id: String = "threat") -> Dictionary:
-	var st: SimState = Sim.create(seed_value, threat, deck, null, StringName(difficulty), StringName(run_id))
+## One case from `tests/bench/cases`: the case's deck at each of its levels, every seed, and the
+## reference run beside it, which is the same seeds and threat with no deck. A case is content's
+## own evidence, so what it is judged on is the medians this prints, never a hand sum.
+##
+##   godot --headless --path . --script tools/bench_runner.gd -- --case apprentice
+##   godot --headless --path . --script tools/bench_runner.gd -- --case tests/bench/cases/apprentice.json
+##
+## A case may name `hero` and `hero_level` (the per-hero fit), `reference_deck` (what to compare
+## against, empty by default), `within` (how many waves the medians may differ, 2 by default, which
+## is the number every card case states in its own `assert` line) and `steps`.
+##
+## Exit: 0 every checkable assertion passed, 1 one failed, 2 the case could not run.
+func _run_case(path_or_id: String) -> int:
+	var case_path: String = path_or_id
+	if not case_path.begins_with("res://") and not case_path.begins_with("/"):
+		case_path = "res://tests/bench/cases/%s.json" % path_or_id
+	var file: FileAccess = FileAccess.open(case_path, FileAccess.READ)
+	if file == null:
+		push_error("bench_runner: cannot open the case %s" % case_path)
+		return 2
+	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_error("bench_runner: %s is not a case object" % case_path)
+		return 2
+	var case: Dictionary = parsed
+	var card: String = String(case.get("card", ""))
+	var deck: Array = case.get("deck", [])
+	var levels: Array = case.get("levels", [1])
+	var seeds: Array = case.get("seeds", [1])
+	var threat: int = int(case.get("threat", 0))
+	var steps: int = int(case.get("steps", 200000))
+	var difficulty: String = String(case.get("difficulty", "normal"))
+	var run_id: String = String(case.get("run", "threat"))
+	var hero_id: StringName = StringName(String(case.get("hero", "")))
+	var hero_level: int = int(case.get("hero_level", 1))
+	var reference_deck: Array = case.get("reference_deck", [])
+	var within: int = int(case.get("within", 2))
+
+	# A case names the tier it is judged at, and a tier with no ThreatDef cannot be played: the
+	# bench says so rather than quietly running the fallback the simulation logs and then uses.
+	var catalog: DataRegistry = Sim.catalog()
+	if catalog == null or not catalog.threats.has(threat):
+		push_error("bench_runner: case %s names threat tier %d, which has no ThreatDef in data/threats" % [case_path, threat])
+		print("bench_runner: case %s: cannot run, no ThreatDef for tier %d" % [card, threat])
+		return 2
+
+	var reference: Array = []
+	for s in seeds:
+		reference.append(_run(0, int(s), threat, reference_deck, steps, difficulty, run_id, {}, hero_id, hero_level))
+	var reference_waves: int = _median_waves(reference)
+
+	var rows: Array = []
+	var checks: Array = []
+	var all_pass: bool = true
+	for level in levels:
+		var level_map: Dictionary = {}
+		if card != "":
+			level_map[StringName(card)] = int(level)
+		var runs: Array = []
+		for s in seeds:
+			runs.append(_run(0, int(s), threat, deck, steps, difficulty, run_id, level_map, hero_id, hero_level))
+		var waves: int = _median_waves(runs)
+		var delta: int = waves - reference_waves
+		var ok: bool = absi(delta) <= within
+		all_pass = all_pass and ok
+		rows.append({
+			"level": int(level), "waves_median": waves, "reference_waves_median": reference_waves,
+			"delta": delta, "within": within, "runs": runs,
+		})
+		checks.append({"check": "median waves within %d of the reference" % within, "level": int(level), "value": delta, "pass": ok})
+		print("bench_runner: case %s level %d: median %d waves cleared, reference %d (%+d), %s" % [
+			card, int(level), waves, reference_waves, delta, "ok" if ok else "OUT"])
+
+	var payload: Dictionary = {
+		"generated_at": Time.get_datetime_string_from_system(true),
+		"case": case_path, "card": card, "deck": _names(deck), "reference_deck": _names(reference_deck),
+		"levels": levels, "seeds": seeds, "threat_tier": threat, "difficulty": difficulty,
+		"run_id": run_id, "hero": String(hero_id), "hero_level": hero_level,
+		"checks": checks, "pass": all_pass, "rows": rows,
+	}
+	var path: String = _write(payload, String(_args.get("out", OUT_DIR)))
+	print("bench_runner: case %s: %s" % [card, "PASS" if all_pass else "FAIL"])
+	print("bench_runner: wrote %s" % path)
+	return 0 if all_pass else 1
+
+
+## The median waves a set of runs logged. Even counts take the lower middle rounded towards it,
+## so a case's number is a wave a run actually reached and not a fraction of two.
+func _median_waves(runs: Array) -> int:
+	var waves: Array = []
+	for r in runs:
+		waves.append(int(r["waves_logged"]))
+	waves.sort()
+	if waves.is_empty():
+		return 0
+	return int(waves[(waves.size() - 1) / 2])
+
+
+## One JSON file per invocation, stamped to the second, in the bench-out directory.
+func _write(payload: Dictionary, out_dir: String) -> String:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out_dir))
+	var stamp: String = Time.get_datetime_string_from_system(false, true).replace("-", "").replace(":", "").replace("T", "-").replace(" ", "-")
+	var path: String = "%s/%s.json" % [out_dir, stamp]
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		push_error("bench_runner: cannot write %s" % path)
+		return ""
+	file.store_string(JSON.stringify(payload, "  "))
+	file.close()
+	return path
+
+
+func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, difficulty: String = "normal", run_id: String = "threat", levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1) -> Dictionary:
+	var st: SimState = Sim.create(seed_value, threat, deck, null, StringName(difficulty), StringName(run_id), null, levels, hero_id, hero_level)
 	var dir: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
 	var t0: int = Time.get_ticks_usec()
 	var ticks: int = 0
@@ -107,6 +222,7 @@ func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, dif
 		"towers": _tower_count(st),
 		"enemies_live": st.enemies.size(), "drops_live": st.drops.size(),
 		"replay_hash": Sim.replay_hash(seed_value, threat, deck),
+		"hero": String(hero_id), "hero_level": hero_level, "levels": _clean(levels),
 		"ms": snappedf(ms, 0.001), "us_per_step": snappedf(ms * 1000.0 / float(maxi(ticks, 1)), 0.001),
 	}
 	for k in row:

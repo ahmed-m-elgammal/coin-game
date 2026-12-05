@@ -87,7 +87,7 @@ long pole; see `docs/ASSETS.md` for the count.
 | T2.1 | `sim_state.gd`, `balance_math.gd`, `collision.gd` (props, solids, waypoints, `crosses_castle`) | 3 | T1.1 | Props place the same as the prototype for a fixed seed; the collision cases in `tests/` pass | - | done |
 | T2.2 | The seven systems: waves, player, enemies, towers, projectiles, drops, helpers, in that order | 4 | T2.1 | A scripted 20-step input timeline produces the same enemy positions as the prototype's recorded run | - | done |
 | T2.3 | Seeded RNG at the six documented sites, `hp_for_wave`/`value_for_wave` split out of `enemy_stats` | 2 | T2.2 | `tests/test_determinism.gd` passes, and grep finds no global RNG call in `sim/` | - | done |
-| T2.4 | `bench_runner.gd`, `WaveLog` JSON, the `stats.gd` field whitelist | 2 | T2.3 | The bench reproduces the prototype's documented autopilot medians within 2 waves on 6 runs per difficulty equivalent | - | done |
+| T2.4 | `bench_runner.gd`, `WaveLog` JSON, the `stats.gd` field whitelist | 2 | T2.3 | The bench reproduces the prototype's documented autopilot medians within 2 waves on 6 runs per difficulty equivalent | - | done; `--case` now runs one case from `tests/bench/cases` end to end (its deck at each level, every seed, the reference beside it, medians and a pass/fail exit), which is what T10.1's spend assertion and the per-hero fit were waiting on |
 
 ## E3. Data layer (8 days)
 
@@ -175,7 +175,7 @@ T17.2.
 | ID | Task | Days | Deps | Done when | Gate | Status |
 |---|---|---|---|---|---|---|
 | T8.1 | `CardMods` grown to the fields in `effect_fields.gd`, with the caps from `Balance.caps` | 6 | T3.4 | Every field has one consumer, every cap is enforced in one place, and `tests/test_card_mods.gd` covers each cap | - | done: 62 fields one consumer each, 8 caps one owner each, bench identical |
-| T8.2 | 60 card data files, translation rows in every language, icons | 13 | T8.1 | All 60 load, V4 to V9 pass, the unlock schedule covers all 60, and each has a bench case | D1, D5, ART | done except the bench runner: 60 cards load, V1 to V21 pass, the schedule covers all 60, and 60 cases exist in `tests/bench/cases/`, but `tools/bench_runner.gd` cannot run a case yet, so the per-card bench number is outstanding |
+| T8.2 | 60 card data files, translation rows in every language, icons | 13 | T8.1 | All 60 load, V4 to V9 pass, the unlock schedule covers all 60, and each has a bench case | D1, D5, ART | done except the bench runner: 60 cards load, V1 to V21 pass, the schedule covers all 60, and 60 cases exist in `tests/bench/cases/`, and `--case` runs one end to end, but 47 of the 60 cases name threat tiers 1 to 10 and `data/threats` only has `tier_00`, so those numbers are outstanding until the tier data lands: the runner now refuses them with exit 2 instead of quietly benching the fallback tier |
 | T8.3 | The six reworks: `arrowRain`, `siegeShot`, `whirlwind`, `bloodPact`, `goldFever`, `foundations` | 2 | T8.1 | Each is declared `level_scaling: custom` with a stated L1 and L7 behaviour, and its cap is in `Balance.caps` | - | open |
 
 ## E9. Heroes (17 days)
