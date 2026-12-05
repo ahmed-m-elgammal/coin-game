@@ -198,10 +198,9 @@ cannonball for the shots.
 
 The 145 icon placeholders were flat silhouettes with the id printed on them. 120 of them are
 now real art: all 60 cards, the 8 heroes and their 8 portraits, the 12 enemies, the 8 towers,
-the 8 tools and 16 UI glyphs. The 25 files that are still placeholders are all in
-`assets/icons/ui/`: frames, panels, bars and buttons. Those are not glyphs, they are
-nine-patches, and `docs/ART.md` section 6 draws them in the theme, so they are replaced by a
-theme rule rather than by a picture.
+the 8 tools and 16 UI glyphs. Three placeholder files are left, all in `assets/icons/ui/`
+(`rarity_gem_common`, `build_button`, `threat_badge`); the other 22 frame paths are retired,
+see section 11.
 
 Every icon comes from one of three Kenney packs, all CC0 1.0, and every one is recoloured to
 `UiTokens.GOLD_400` `#FFC94A`. Nothing in the set was drawn here and no file comes from
@@ -665,6 +664,14 @@ is still owed is real tool art drawn over the same filenames.
 
 ## 11. UI elements
 
+Twenty-two of the 25 placeholder UI files are retired. They were flat chips standing in for
+frames, panels, bars and buttons that the theme draws as `StyleBoxFlat` and that nothing in the
+repo referenced: only `rarity_gem_common`, `build_button` and `threat_badge` are used, and they
+stay. The four card and hero frame paths are retired rather than deleted, so the path is still
+there if a direction ever wants carved frames instead of a border; there is no file behind them
+and no call site. Wiring a real frame set means sourcing a CC0 UI pack, slicing nine-patches and
+replacing theme entries, which is a direction-level decision, not a placeholder.
+
 All UI art lives in `assets/icons/ui/`. Sizes are the source size; the theme scales by
 `Control` anchors and never by bitmap resampling, so a nine-patch is stretched only along its
 margins. The exception is the 16 glyph rows, coin through chevron and the four stat icons: they
@@ -673,19 +680,10 @@ the UI draws them at, not the file size.
 
 | Element | File | Size | Notes |
 |---|---|---|---|
-| Panel 9patch | `assets/icons/ui/panel_9patch.png` | 64x64, 12px border | Frame for every panel |
-| Panel dark 9patch | `assets/icons/ui/panel_dark_9patch.png` | 64x64, 12px border | Modal and sheet background |
-| Button primary | `assets/icons/ui/button_primary.png` | 96x48, 8px border | Main action |
-| Button secondary | `assets/icons/ui/button_secondary.png` | 96x48, 8px border | Secondary action |
-| Button icon | `assets/icons/ui/button_icon.png` | 64x64 | Square icon button |
-| Bar frame | `assets/icons/ui/bar_frame.png` | 128x24, 6px border | Health and progress frame |
-| Bar fill | `assets/icons/ui/bar_fill.png` | 120x16, 4px border | Health and progress fill |
-| Card frame common | `assets/icons/ui/card_frame_common.png` | 180x240, 12px border | Card sheet frame |
-| Card frame rare | `assets/icons/ui/card_frame_rare.png` | 180x240, 12px border | Card sheet frame |
-| Card frame epic | `assets/icons/ui/card_frame_epic.png` | 180x240, 12px border | Card sheet frame |
+| Card frame common | `assets/icons/ui/card_frame_common.png` | retired | Reserved path, no file. The frame is drawn by the theme today; if we ever want art instead of a border, it lands here |
+| Card frame rare | `assets/icons/ui/card_frame_rare.png` | retired | Reserved path, no file. The frame is drawn by the theme today; if we ever want art instead of a border, it lands here |
+| Card frame epic | `assets/icons/ui/card_frame_epic.png` | retired | Reserved path, no file. The frame is drawn by the theme today; if we ever want art instead of a border, it lands here |
 | Rarity gem common | `assets/icons/ui/rarity_gem_common.png` | 16x16 | Rarity pip |
-| Rarity gem rare | `assets/icons/ui/rarity_gem_rare.png` | 16x16 | Rarity pip |
-| Rarity gem epic | `assets/icons/ui/rarity_gem_epic.png` | 16x16 | Rarity pip |
 | Icon coin | `assets/icons/ui/icon_coin.png` | 48x48 | Coin counter |
 | Icon wave | `assets/icons/ui/icon_wave.png` | 48x48 | Wave counter |
 | Icon castle hp | `assets/icons/ui/icon_castle_hp.png` | 48x48 | Castle health |
@@ -698,22 +696,13 @@ the UI draws them at, not the file size.
 | Icon lock | `assets/icons/ui/icon_lock.png` | 32x32 | Locked content |
 | Icon check | `assets/icons/ui/icon_check.png` | 32x32 | Completed |
 | Icon chevron | `assets/icons/ui/icon_chevron.png` | 32x32 | List affordance |
-| Joystick base | `assets/icons/ui/joystick_base.png` | 192x192 | Stick resting base |
-| Joystick knob | `assets/icons/ui/joystick_knob.png` | 96x96 | Stick knob |
 | Build button | `assets/icons/ui/build_button.png` | 128x128 | Build action |
-| Tool slot | `assets/icons/ui/tool_slot.png` | 96x96 | Tool slot frame |
-| Pad arrow | `assets/icons/ui/pad_arrow.png` | 64x64 | Off screen pad arrow |
-| Sheet handle | `assets/icons/ui/sheet_handle.png` | 96x12 | Card sheet grab handle |
 | Threat badge | `assets/icons/ui/threat_badge.png` | 64x64 | Threat tier badge |
-| Card back | `assets/icons/ui/card_back.png` | 180x240 | Unseen card |
-| Hero frame | `assets/icons/ui/hero_frame.png` | 160x160 | Hero portrait frame |
-| Deck slot | `assets/icons/ui/deck_slot.png` | 120x150 | Empty deck slot |
+| Hero frame | `assets/icons/ui/hero_frame.png` | retired | Reserved path, no file. The frame is drawn by the theme today; if we ever want art instead of a border, it lands here |
 | Stat icon dps | `assets/icons/ui/stat_icon_dps.png` | 24x24 | Damage stat |
 | Stat icon hp | `assets/icons/ui/stat_icon_hp.png` | 24x24 | Health stat |
 | Stat icon speed | `assets/icons/ui/stat_icon_speed.png` | 24x24 | Speed stat |
 | Stat icon magnet | `assets/icons/ui/stat_icon_magnet.png` | 24x24 | Magnet stat |
-| Toast bg | `assets/icons/ui/toast_bg.png` | 256x64, 8px border | Transient message background |
-| Safe area debug | `assets/icons/ui/safe_area_debug.png` | 1x1 white | Debug overlay for safe area |
 
 Fonts: `assets/fonts/font_ui.ttf` (regular and bold weights in one family) and
 `assets/fonts/font_display.ttf` for the title and the card names. Both SIL OFL 1.1, with
@@ -855,7 +844,7 @@ submission.
 | Tool icons | 8 |
 | Props, helpers, projectiles | 32 |
 | Scenery | 6 |
-| UI elements | 41 |
+| UI elements | 23 |
 | Sound effects | 49 |
 | Music | 3 |
 | Fonts and licence | 3 |
@@ -866,5 +855,5 @@ The three art blocks that dominate the work are the 60 card icons, the 56 tower 
 and the 12 enemy models. Everything else is small or is a kitbash of something already in a
 CC0 pack.
 
-Of the 145 icon files, 120 are CC0 pack glyphs (3.5) and 25 are still placeholders: the UI
-frames, panels, bars and buttons that the theme draws as nine-patches.
+Of the 145 icon files, 120 are CC0 pack glyphs (3.5), 22 are retired (11) and 3 are still
+placeholders. The hero icons are renders of the models (3.6).
