@@ -20,6 +20,8 @@ const TAU := 6.283185307179586
 static func kill_enemy(st: SimState, e: SimState.EnemyState, by_tower, source: String) -> void:
 	e.dead = true
 	st.stats.add_kill(source)
+	st.hero_kills += 1
+	HeroPerks.skeleton_kill(st)
 	# Assay: a coin for every kill, on top of what the enemy was worth (T8.1)
 	var bounty: float = st.mods.get_field(&"per_kill_gold")
 	if bounty > 0.0:

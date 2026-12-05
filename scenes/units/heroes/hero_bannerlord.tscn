@@ -6,4 +6,4 @@
 [node name="Hero_bannerlord" instance=ExtResource("1_hero")]
 
 [node name="Banner" parent="." instance=ExtResource("2_banner")]
-transform = Transform3D(0.32, 0, 0, 0, 0.32, 0, 0, 0, 0.32, -0.26, 0.45, 0.04)
+transform = Transform3D(0.6, 0, 0, 0, 0.6, 0, 0, 0, 0.6, -0.12, 0.0, -0.28)

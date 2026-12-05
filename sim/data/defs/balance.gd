@@ -250,6 +250,9 @@ extends Resource
 @export var falcon_speed: float = 6.0
 @export var falcon_reach: float = 0.9
 @export var falcon_mark_seconds: float = 3.0
+## The Necromancer's raised skeletons: how fast they walk (T9.2). Their health and damage are
+## the hero's signature.
+@export var skeleton_speed: float = 4.0
 ## Level-up gold: 1 to 2, 2 to 3, ... 6 to 7.
 @export var gold_steps: Array[int] = [10, 30, 80, 200, 500, 1000]
 ## Copies to level a card of each rarity; the sums are 92, 53 and 30.

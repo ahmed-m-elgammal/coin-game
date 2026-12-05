@@ -296,3 +296,77 @@ static func spawn_falcon(st: SimState) -> void:
 	h.home_y = st.player.y
 	h.level = 1
 	st.helpers.append(h)
+
+
+# --- the Necromancer ------------------------------------------------------------------------
+
+## The number of skeletons a run can hold: the signature states it, and the two milestones
+## raise it. This is the entity cap the D3 decision asks to be stated.
+static func skeleton_cap(st: SimState) -> int:
+	var sig: HeroPerk = of_kind(st, 1, HeroPerk.Kind.SKELETONS)
+	if sig == null:
+		return 0
+	var cap: int = int(round(param(sig, 1)))
+	var l4: HeroPerk = of_kind(st, 4, HeroPerk.Kind.SKELETONS)
+	if l4 != null:
+		cap = maxi(cap, int(round(param(l4, 1, float(cap)))))
+	var l7: HeroPerk = of_kind(st, 7, HeroPerk.Kind.SKELETONS)
+	if l7 != null:
+		cap = maxi(cap, int(round(param(l7, 1, float(cap)))))
+	return maxi(0, cap)
+
+
+## How many kills buy one skeleton.
+static func skeleton_kills_per(st: SimState) -> int:
+	var sig: HeroPerk = of_kind(st, 1, HeroPerk.Kind.SKELETONS)
+	if sig == null:
+		return 0
+	return maxi(1, int(round(param(sig, 0))))
+
+
+## A skeleton's damage per second and its health, with the level 4 passive applied.
+static func skeleton_dps(st: SimState) -> float:
+	var sig: HeroPerk = of_kind(st, 1, HeroPerk.Kind.SKELETONS)
+	if sig == null:
+		return 0.0
+	var dps: float = param(sig, 3)
+	var l4: HeroPerk = of_kind(st, 4, HeroPerk.Kind.SKELETONS)
+	if l4 != null:
+		dps = maxf(dps, param(l4, 3, dps))
+	return dps
+
+
+static func skeleton_hp(st: SimState) -> float:
+	var sig: HeroPerk = of_kind(st, 1, HeroPerk.Kind.SKELETONS)
+	if sig == null:
+		return 0.0
+	return maxf(0.0, param(sig, 2))
+
+
+static func skeleton_count(st: SimState) -> int:
+	var n: int = 0
+	for h in st.helpers:
+		if h.kind == &"skeleton":
+			n += 1
+	return n
+
+
+## A kill happened: every `kills_per` kills raises one skeleton, up to the cap. The cap is
+## enforced here, in the one place a skeleton is created.
+static func skeleton_kill(st: SimState) -> void:
+	var every: int = skeleton_kills_per(st)
+	if every <= 0 or st.hero_kills % every != 0:
+		return
+	if skeleton_count(st) >= skeleton_cap(st):
+		return
+	var h := SimState.HelperState.new()
+	h.id = SimState.take_id(st)
+	h.kind = &"skeleton"
+	h.x = st.player.x + 0.5
+	h.y = st.player.y + 0.5
+	h.home_x = st.player.x
+	h.home_y = st.player.y
+	h.level = 1
+	h.max_hp = skeleton_hp(st)
+	h.hp = h.max_hp
+	st.helpers.append(h)

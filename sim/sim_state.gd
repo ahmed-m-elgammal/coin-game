@@ -95,6 +95,8 @@ var hero: HeroDef = null
 var hero_timer: float = 0.0
 ## Seconds the Bannerlord's banner is still flying, 0 when it is not.
 var hero_banner_t: float = 0.0
+## Kills this run has credited to the player's side, for the Necromancer's skeletons.
+var hero_kills: int = 0
 var transfer_acc: float = 0.0
 var helper_levels: Dictionary = {}
 var built: int = 0
@@ -476,6 +478,9 @@ class HelperState extends RefCounted:
 	var attack_t: float = 0.0
 	var slot: int = 0
 	var goal = null
+	## Health for a helper that fights rather than carries (the Necromancer's skeletons, T9.2).
+	var hp: float = 0.0
+	var max_hp: float = 0.0
 
 
 ## A scenery item the simulation placed. The renderer draws it with that model, rotation

@@ -288,6 +288,8 @@ static func update_helpers(st: SimState, dt: float) -> void:
 			update_dog(st, h, dt, reserved, dogs_on)
 		elif h.kind == &"falcon":
 			update_falcon(st, h, dt)
+		elif h.kind == &"skeleton":
+			update_skeleton(st, h, dt)
 		else:
 			update_peon(st, h, dt, peon_load)
 	collide_helpers(st)
@@ -391,3 +393,38 @@ static func update_falcon(st: SimState, h: SimState.HelperState, dt: float) -> v
 			Enemies.damage_enemy(st, target, dps * dt, null, "falcon")
 		target.mark = maxf(target.mark, HeroPerks.falcon_mark(st))
 		target.mark_t = maxf(target.mark_t, st.bal.falcon_mark_seconds)
+
+
+## A raised skeleton (T9.2): it walks at the nearest enemy and cuts it for its damage per
+## second. Its health is on its record for the day an enemy can swing back; today nothing on the
+## enemy side targets a helper, so it is a body that fights and not yet a body that is fought.
+static func update_skeleton(st: SimState, h: SimState.HelperState, dt: float) -> void:
+	var dps: float = HeroPerks.skeleton_dps(st)
+	var target = null
+	var bd: float = INF
+	for e in st.enemies:
+		if e.dead or e.submerged:
+			continue
+		var d: float = SimCollision.dist(h.x, h.y, e.x, e.y)
+		if d < bd:
+			bd = d
+			target = e
+	if target == null:
+		h.moving = false
+		return
+	var dx: float = target.x - h.x
+	var dy: float = target.y - h.y
+	var d: float = SimCollision.hypot(dx, dy)
+	var reach: float = target.r + st.bal.helper_radius_peon
+	if d > reach:
+		var step_len: float = minf(d, st.bal.skeleton_speed * dt)
+		h.x += dx / d * step_len
+		h.y += dy / d * step_len
+		h.moving = true
+		h.face_x = dx / d
+		h.face_y = dy / d
+	else:
+		h.moving = false
+		h.target_id = target.id
+		if dps > 0.0:
+			Enemies.damage_enemy(st, target, dps * dt, null, "skeleton")

@@ -51,6 +51,7 @@ func _run() -> int:
 	_check_bannerlord()
 	_check_alchemist()
 	_check_falconer()
+	_check_necromancer()
 	_check_button()
 	if problems.is_empty():
 		print("test_hero: %d checks, %d heroes, 0 problems" % [checks, reg.heroes.size()])
@@ -595,3 +596,68 @@ func _sword_hit(st: SimState, marked: bool) -> float:
 		e.mark_t = 5.0
 	PlayerSim.update_player(st, DT, 0.0, 0.0)
 	return e.max_hp - e.hp
+
+
+# --- the Necromancer (T9.2, D3) -------------------------------------------------------------
+
+func _check_necromancer() -> void:
+	var hero: HeroDef = reg.heroes.get(&"necromancer") as HeroDef
+	_expect(hero != null, "the necromancer is missing from data/heroes")
+	if hero == null:
+		return
+	_expect(hero.unlock_tier == 9, "the necromancer is not behind a threat 9 clear")
+	_near(hero.sword.damage, 1.2, "the necromancer's sword damage is not the bible's")
+	_near(hero.sword.range, 1.5, "the necromancer's sword range is not the bible's")
+	_near(hero.alt.damage, 0.7, "the necromancer's bow damage is not the bible's")
+	_near(hero.alt.range, 4.5, "the necromancer's bow range is not the bible's")
+	_near(hero.speed, 4.3, "the necromancer's speed is not the bible's")
+	_near(hero.magnet_radius, 1.9, "the necromancer's magnet is not the bible's")
+	_expect(hero.signature != null and hero.signature.kind == HeroPerk.Kind.SKELETONS, "the necromancer raises nothing")
+	# the cap D3 names: 6 at level 1, 8 at level 4, 10 at level 7
+	var st1 := _sim(&"necromancer", 1)
+	_expect(HeroPerks.skeleton_cap(st1) == 6, "the skeleton cap is not 6 at level 1")
+	_expect(HeroPerks.skeleton_cap(_sim(&"necromancer", 4)) == 8, "the skeleton cap is not 8 at level 4")
+	var st7 := _sim(&"necromancer", 7)
+	_expect(HeroPerks.skeleton_cap(st7) == 10, "the skeleton cap is not 10 at level 7")
+	_expect(HeroPerks.skeleton_kills_per(st1) == 4, "a skeleton does not cost four kills")
+	_near(HeroPerks.skeleton_dps(st1), 0.8, "a skeleton is not 0.8 dps")
+	_near(HeroPerks.skeleton_dps(_sim(&"necromancer", 4)), 1.0, "a level 4 skeleton is not 1.0 dps")
+	_near(HeroPerks.skeleton_hp(st1), 4.0, "a skeleton does not have 4 health")
+	# one skeleton per four kills, and never more than the cap
+	var st := _sim(&"necromancer", 1)
+	for i in range(40):
+		st.hero_kills += 1
+		HeroPerks.skeleton_kill(st)
+	_expect(HeroPerks.skeleton_count(st) == 6, "ten kills did not raise the cap's worth of skeletons")
+	for i in range(40):
+		st.hero_kills += 1
+		HeroPerks.skeleton_kill(st)
+	_expect(HeroPerks.skeleton_count(st) == 6, "the skeletons went past the cap")
+	var st10 := _sim(&"necromancer", 7)
+	for i in range(400):
+		st10.hero_kills += 1
+		HeroPerks.skeleton_kill(st10)
+	_expect(HeroPerks.skeleton_count(st10) == 10, "the level 7 run did not reach ten skeletons")
+	# a skeleton walks at the nearest enemy and cuts it
+	var sk: SimState.HelperState = null
+	for h in st.helpers:
+		if h.kind == &"skeleton":
+			sk = h
+	if sk == null:
+		return
+	_clear(st)
+	var prey := _enemy(st, 0.2)
+	prey.hp = 100.0
+	prey.max_hp = 100.0
+	sk.x = prey.x
+	sk.y = prey.y
+	var before: float = prey.hp
+	Helpers.update_skeleton(st, sk, 1.0)
+	_near(before - prey.hp, 0.8, "a skeleton did not deal its damage", 0.001)
+	# and no other hero raises one
+	var r := _sim(&"rogue", 7)
+	for i in range(40):
+		r.hero_kills += 1
+		HeroPerks.skeleton_kill(r)
+	_expect(HeroPerks.skeleton_count(r) == 0, "a rogue run raised skeletons")
+	_expect(not hero.active_button, "the necromancer has an active button")

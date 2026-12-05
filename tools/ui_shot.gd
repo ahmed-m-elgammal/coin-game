@@ -108,6 +108,11 @@ func _run() -> void:
 	if play == null:
 		_fail("the title screen has no Play button")
 		return
+	# the hero is chosen before the run starts, so the view builds the hero's own scene
+	var game_pre: Node = get_root().get_node_or_null("/root/Game")
+	if game_pre != null and (_hero != &"" or _level > 1):
+		game_pre.next_hero = _hero
+		game_pre.next_hero_level = _level
 	play.pressed.emit()
 	await _frames(6)
 	var game: Node = get_root().get_node_or_null("/root/Game")
@@ -116,6 +121,7 @@ func _run() -> void:
 		return
 	var st: SimState = game.state
 	if _level > 1 or _hero != &"":
+		# a run that started before the flags were known still gets the hero asked for
 		Sim.set_hero(st, _hero, _level)
 	print("ui_shot: run %s started, seed %d, %d cards in the deck" % [st.run_id, st.seed_value, st.deck.size()])
 

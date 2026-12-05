@@ -64,6 +64,7 @@ Filling that 16.6 ms with what has actually been measured, and leaving the rest 
 | 90 animated characters, CPU (node processing + animation) | 1.1 ms | measured, 12.3 us per character |
 | Scene, camera rig, HUD, one unit, CPU | 1.1 ms | measured on this box, so an upper bound |
 | Simulation step at wave 20 | 2.0 ms | budget, ARCHITECTURE 12, not measurable until E2 |
+| The Necromancer's skeletons, 10 alive (D3) | 10 more animated units, 10 draw calls after the bake, 10 x the wave's enemies distance checks in the helper pass (about 600 at 60 enemies) | budget: the cap is `HeroDef.signature` params, 6 at level 1, 8 at level 4, 10 at level 7, and the helper pass is O(cap x enemies) |
 | Audio, 14 pooled voices | not measured | E7 |
 | Rendering, 90 enemies | 1,260 draw calls today, 180 after the bake in 6.1 | measured |
 | Everything else (render, fill, driver) | the remainder | needs the device floor |

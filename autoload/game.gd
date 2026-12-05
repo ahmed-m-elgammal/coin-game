@@ -30,11 +30,20 @@ var _offer_shown: bool = false
 
 ## Assemble a run from its content. Returns false, with the reason pushed as an error, when
 ## the data set cannot play it (ARCHITECTURE 6.1: no run starts before the registry is whole).
-func start_run(run_id: StringName = &"threat", threat_tier: int = 0, seed_value: int = 0, deck: Array = [], difficulty: StringName = &"normal", levels: Dictionary = {}) -> bool:
+## The hero the next run starts with, and its level (T9.2). The title screen's Play button
+## starts a run with no arguments, so this is where the profile's pick reaches the run.
+var next_hero: StringName = &""
+var next_hero_level: int = 1
+
+
+func start_run(run_id: StringName = &"threat", threat_tier: int = 0, seed_value: int = 0, deck: Array = [], difficulty: StringName = &"normal", levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1) -> bool:
 	var reg: DataRegistry = Sim.catalog()
 	if reg == null or not reg.is_frozen():
 		push_error("game: the data set is not playable; a run cannot start (ARCHITECTURE 6.3)")
 		return false
+	if hero_id == &"":
+		hero_id = next_hero
+	hero_level = maxi(hero_level, next_hero_level)
 	if not reg.runs.has(run_id):
 		push_error("game: no run \"%s\" in data/runs" % run_id)
 		return false
@@ -50,7 +59,7 @@ func start_run(run_id: StringName = &"threat", threat_tier: int = 0, seed_value:
 	var run_deck: Array = deck
 	if run_deck.is_empty():
 		run_deck = Cards.starter_deck(reg.cards)
-	state = Sim.create(seed_value, threat_tier, run_deck, null, difficulty, run_id, reg, levels)
+	state = Sim.create(seed_value, threat_tier, run_deck, null, difficulty, run_id, reg, levels, hero_id, hero_level)
 	_offer_shown = false
 	run_started.emit(state)
 	if state.offer_active:
