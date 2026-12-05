@@ -25,6 +25,7 @@ func _initialize() -> void:
 	st = Sim.create(7)
 	world = WORLD.instantiate()
 	world.autostart = false
+	world.showcase_on_boot = false
 	world.show_debug = false
 	get_root().add_child(world)
 	world.attach(st)

@@ -26,6 +26,7 @@ ambient_light_energy = 0.25
 [node name="World" type="Node3D"]
 script = ExtResource("1_world")
 autostart = false
+showcase_on_boot = true
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_world")

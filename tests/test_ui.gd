@@ -468,7 +468,8 @@ func _check_run_end() -> void:
 	# and back to the title, without leaving the app
 	game.abandon_run()
 	_check(title.is_shown(), "dropping a run did not show the title screen")
-	_check(world.state == null, "the board still draws a run that was dropped")
+	# the board now draws the title's backdrop run, which is never the dropped one
+	_check(world.state != st and (world.state == null or world.showcase), "the board still draws a run that was dropped")
 
 
 # =====================================================================================

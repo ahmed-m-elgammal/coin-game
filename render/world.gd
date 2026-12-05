@@ -21,6 +21,18 @@ extends Node3D
 ## Play the run with the bench's own autopilot instead of the touch stick. Tools only.
 @export var autopilot := false
 @export var show_debug := true
+## The title screen's backdrop run plays whenever no real run is on the board. The shipped
+## scene turns it on; tests and tools that attach their own states leave it off.
+@export var showcase_on_boot := false
+## True while the title screen's backdrop run is on the board.
+var showcase := false
+
+## Drawing choices for the backdrop: which seed it replays, how many steps it is played ahead
+## so the board already has towers on it, how tight the camera sits and how fast it orbits.
+const SHOWCASE_SEED := 2026
+const SHOWCASE_WARMUP_STEPS := 5400
+const SHOWCASE_ZOOM := 1.0
+const SHOWCASE_ORBIT_RATE := 0.12
 
 ## How high a plot's price floats above it. The prototype anchors its label 0.3 tiles up and
 ## pushes the block down 18 px, which lands the price just over the top corner of the marker.
@@ -87,6 +99,8 @@ func _ready() -> void:
 		existing = _start_run()
 	if existing != null:
 		attach(existing)
+	elif showcase_on_boot and _game != null and _game.state == null:
+		start_showcase()
 
 
 ## A run started anywhere in the app (the title screen, or the run end screen's play again)
@@ -99,11 +113,53 @@ func _on_run_started(run: SimState) -> void:
 ## The run was dropped (the title screen): clear the board so nothing of it is left behind.
 func _on_run_abandoned() -> void:
 	attach(null)
+	if showcase_on_boot:
+		start_showcase()
+
+
+## The title screen's backdrop: a run the autopilot has already played a few waves of, drawn
+## live with the camera orbiting it, so the game looks alive before a thumb touches it (the
+## prototype's own title does the same, main.ts showcase). It is a real simulation on its own
+## `SimState`, never the autoload's, so no screen, save or sound ever sees it. When it ends it
+## starts over.
+func start_showcase() -> void:
+	var reg: DataRegistry = Sim.catalog()
+	if reg == null or not reg.is_frozen():
+		return
+	var run_id: StringName = &""
+	for id in reg.runs.keys():
+		run_id = id
+		break
+	var run := Sim.create(SHOWCASE_SEED, 0, Cards.starter_deck(reg.cards), null, &"normal", run_id, reg)
+	if run == null:
+		return
+	var dt: float = Sim.step_dt(run)
+	var steer := PackedFloat64Array([0.0, 0.0])
+	for i in SHOWCASE_WARMUP_STEPS:
+		SimAutopilot.steer(run, steer)
+		Sim.step(run, dt, steer[0], steer[1])
+		SimAutopilot.economy(run)
+		SimAutopilot.resolve_offer(run)
+		if run.over:
+			break
+	attach(run)
+	showcase = true
+	labels.visible = false
+	rig.follow = false
+	rig.zoom = SHOWCASE_ZOOM
+	rig.global_position = Vector3(run.bal.base_x, 0.0, run.bal.base_y)
 
 
 ## Draw a run. Safe to call twice: the previous board is freed first.
 func attach(run: SimState) -> void:
 	_resolve()
+	# a run drawn from outside is a real one: the backdrop's camera and labels go back
+	if showcase:
+		showcase = false
+		labels.visible = true
+		rig.follow = true
+		rig.rotation = Vector3.ZERO
+		rig.zoom = 1.0
 	state = run
 	_clear_board()
 	_accum = 0.0
@@ -158,7 +214,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _step(dt: float) -> void:
-	if autopilot:
+	if autopilot or showcase:
 		SimAutopilot.steer(state, _steer)
 		Sim.step(state, dt, _steer[0], _steer[1])
 		# the same two calls the bench makes, so a played run and a bench run are one run
@@ -186,7 +242,7 @@ func _drain_events() -> void:
 		return
 	# the audio layer reads the same frame of events, then the renderer draws from it
 	var sfx := get_node_or_null("/root/Sfx")
-	if sfx != null and sfx.has_method("handle"):
+	if sfx != null and sfx.has_method("handle") and not showcase:
 		sfx.handle(state, state.events)
 	for event in state.events:
 		match event["type"]:
@@ -242,6 +298,11 @@ func _process(delta: float) -> void:
 		return
 	_resolve()
 	_t += delta
+	if showcase:
+		rig.rotation.y += delta * SHOWCASE_ORBIT_RATE
+		if state.over:
+			start_showcase()
+			return
 	var camera: Camera3D = rig.camera
 	_sync_player(false)
 	enemies.sync(state.enemies, camera, _t)

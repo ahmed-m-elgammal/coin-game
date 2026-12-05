@@ -46,11 +46,6 @@ func is_shown() -> bool:
 # --- build ------------------------------------------------------------------------------
 
 func _build() -> void:
-	var backdrop := ColorRect.new()
-	backdrop.color = Color(0.04, 0.07, 0.05, 0.72)
-	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiKit.full_rect(self, backdrop, false)
-
 	var center := CenterContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.full_rect(self, center, false)
