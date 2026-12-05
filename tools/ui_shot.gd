@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders every E6 screen and saves one PNG per screen, for the screenshots T6.1 to T6.5 are
 ## judged on. The run is a real run: the title screen's own Play button starts it, the bench
-## autopilot plays it, and the sheet is captured because the simulation opened an offer.
+## autopilot plays it, and the sheet is captured because the simulation is made to owe an offer.
 ##
 ##   xvfb-run -a -s "-screen 0 812x375x24" godot --rendering-driver opengl3 \
 ##       --resolution 812x375 --script tools/ui_shot.gd -- --prefix /tmp/e6/phone
@@ -188,15 +188,12 @@ func _run() -> void:
 	pause.resume()
 	await _frames(4)
 
-	# play on until a wave ends: the sheet is open because the simulation opened an offer
-	steps = 0
-	while steps < 6000 and not st.over and not st.offer_active:
-		SimAutopilot.steer(st, steer)
-		game.step(dt, steer[0], steer[1])
-		SimAutopilot.economy(st)
-		steps += 1
-	if not st.offer_active:
-		_fail("no card offer arrived before the run ended")
+	# the sheet: a hand out of the run's own generator, opened the way ?offer=1 opens one at run
+	# start. The capture wants a sheet at the wave the run has reached, not at whichever wave
+	# happens to owe an offer, so it does not play on and wait: moving the first offer from wave
+	# 3 to wave 2 moved the shot, and a run that ended early took the shot with it.
+	if not st.offer_active and not game.open_debug_offer(st):
+		_fail("the run opened no card hand for the sheet shot (wave %d, offer %s)" % [st.wave, st.offer_active])
 		return
 	await _frames(30)
 	await _shot("sheet")
