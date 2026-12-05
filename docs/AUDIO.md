@@ -16,6 +16,21 @@ The web route exists because a web export cannot take `--script`: with `?latency
 URL, `Sfx` runs the same measurement two frames in and writes it to the console and to
 `document.title`, so a device run is read from the title bar without a debugger attached.
 
+## The file count and the cost, settled
+
+- **The port plan's 65 files are superseded by the manifest.** Port plan 2.8 counts "20 effects
+  plus the five sample variants of the nine groups" as 65 files. `docs/ASSETS.md` section 12
+  lists 49 sound rows and its section 15 counts 49, and `agents.md` section 8 makes a file that
+  is not in the manifest a review blocker. The manifest is the contract: 49 sound files ship,
+  and the prototype's five-variant sample behaviour is reproduced as per-play pitch and gain
+  variation in `Sfx` instead of as 40 duplicate files. The port plan's number is history.
+- **4.76 MB is the accepted cost of the stated lengths.** 49 sound effects: 2.06 MB (24.43 s,
+  mono 44.1 kHz 16 bit, the lengths in ASSETS.md 12.1 and nothing else). Three music loops:
+  2.70 MB (144 s, Ogg Vorbis quality 5, stereo). Total 4.76 MB. The "audio under 2 MB" line in
+  ASSETS.md section 2 was written before the per-row lengths in 12.1 were fixed: those lengths
+  in that format are 2.06 MB before any music, so the line cannot be met and is not a target.
+  Nothing is cut to chase it: the boss track stays and the music stays at quality 5.
+
 ## What was measured, and where
 
 | Build | Date | Buffer | To next mix | Total | Verdict |

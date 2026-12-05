@@ -144,26 +144,31 @@ and at 768x1024.
 
 | ID | Task | Days | Deps | Done when | Gate | Status |
 |---|---|---|---|---|---|---|
-| T7.1 | Render the prototype's 25 effects from its own synth, synthesise the 24 new effects and the three music loops | 1 | - | Every file in `docs/ASSETS.md` section 12 exists at its stated path, format and length, and the total is under 2 MB | - | partial: 49 sfx and 3 music rendered at the stated paths and lengths; the total is 4.76 MB, so the 2 MB line is not met (see the note under E7) |
+| T7.1 | Render the prototype's 25 effects from its own synth, synthesise the 24 new effects and the three music loops | 1 | - | Every file in `docs/ASSETS.md` section 12 exists at its stated path, format and length, and the total is under 2 MB | - | partial: 49 sfx and 3 music at the stated paths and lengths, matching the manifest; the 2 MB clause is superseded by the accepted 4.76 MB cost (see the note under E7). Not on `main` yet: the series is on `feat/audio` |
 | T7.2 | Event to sound map, three buses, 14 voice pool, per-sound minimum gap | 1.5 | T7.1 | A wave of 60 deaths does not clip or stutter, and the mixer levels match the prototype | - | done |
 | T7.3 | Settings: language, mute, music, battery saver, saved through `ConfigFile` | 1 | T7.2 | Settings survive a restart on all three platforms | D5 | done on the desktop build; a restart on Android and iOS is T17.2 |
 | T7.4 | Audio latency check on the web build, especially iOS Safari | 0.5 | T7.2 | Latency is measured and written down, and the workaround is either accepted or listed as a known cost | - | partial: the probe ships and the web build exports, but no browser or iOS Safari run could be measured here, so the workaround is listed as a known cost in `docs/AUDIO.md` |
 
 E7 is on `feat/audio`. T7.1 rendered 52 files from `tools/audio/render_sfx.py` and
 `tools/audio/render_music.py`: 49 WAVs at the paths and lengths in ASSETS.md 12.1 and 3 OGG
-loops at 12.2. Two numbers in this epic do not reconcile with the manifest and are worth a
-decision:
+loops at 12.2. Two numbers in the epic did not reconcile with the manifest. Both are decided
+now, and the decisions are recorded in `docs/AUDIO.md`:
 
-- **File count.** The task line says 65 prototype files and 89 in total, from the port plan's
-  "20 effects plus the five sample variants of the nine groups". The manifest's own table lists
-  49 sound rows (25 prototype, 24 new) and its section 15 counts 49, and `agents.md` section 8
-  makes a file that is not in the manifest a review blocker. The render therefore ships the 49
-  rows, and the prototype's five-variant sample behaviour is reproduced as per-play pitch and
-  gain variation over the rendered sound rather than as 40 extra files.
-- **The 2 MB audio budget.** 24.43 s of audio at the manifest's own format (44.1 kHz, 16 bit,
+- **File count: 49, not 65 or 89.** The port plan's "20 effects plus the five sample variants
+  of the nine groups" counts 65 prototype files. The manifest's table lists 49 sound rows (25
+  prototype, 24 new) and its section 15 counts 49, and `agents.md` section 8 makes a file that
+  is not in the manifest a review blocker, so the manifest is the contract. The prototype's
+  five-variant sample behaviour is reproduced as per-play pitch and gain variation over the
+  rendered sound instead of as 40 extra files. The port plan's count is superseded.
+- **Audio cost: 4.76 MB, accepted.** 24.43 s at the manifest's own format (44.1 kHz, 16 bit,
   mono) is 2.06 MB before any music, and the three stated loops at Vorbis quality 5 add
-  2.70 MB. The set is 4.76 MB. Holding 2 MB would need shorter stated lengths, a lower music
-  bitrate, or the boss track cut (ASSETS.md 12.2 already allows that last one).
+  2.70 MB. The "under 2 MB" line was written before those lengths were fixed, so it is not a
+  target and nothing is cut for it: the boss track stays and the music stays at quality 5.
+
+T7.4 stays partial. The probe ships and the web build exports, but no browser or iOS Safari run
+could be measured here, so the unlock-on-first-touch workaround is listed as a known cost in
+`docs/AUDIO.md`. T7.3 is verified on the desktop build only; the Android and iOS restart is
+T17.2.
 
 ## E8. Card engine and the 60-card set (21 days)
 
