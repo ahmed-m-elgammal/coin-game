@@ -17,6 +17,27 @@ const MIN_FONT := 11
 func _shot(name: String) -> void:
 	await super._shot(name)
 	_audit(name)
+	if name == "title":
+		await _meta_screens()
+
+
+## The meta screens (Heroes, Cards, Upgrade, Daily quests), opened by the title tiles and
+## closed by their own Back button, so the title is back for ui_shot's next step.
+func _meta_screens() -> void:
+	var meta := _screen("Meta")
+	for entry in [["Daily", MetaScreen.Mode.QUESTS], ["Collection", MetaScreen.Mode.COLLECTION],
+			["Upgrade", MetaScreen.Mode.UPGRADE], ["Heroes", MetaScreen.Mode.HEROES]]:
+		if not meta.has_method("show_mode"):
+			return
+		_screen("Title").hide_screen()
+		meta.show_mode(entry[1])
+		await _frames(8)
+		await super._shot("meta-" + String(entry[0]).to_lower())
+		_audit("meta-" + String(entry[0]).to_lower())
+		var back := meta.find_child("Back", true, false) as Button
+		if back != null:
+			back.pressed.emit()
+		await _frames(6)
 
 
 func _audit(name: String) -> void:
@@ -38,6 +59,16 @@ func _audit(name: String) -> void:
 		if ctl == null or not ctl.is_visible_in_tree():
 			continue
 		var r := ctl.get_global_rect()
+		# rows inside a scroll list are off screen by design: only judge what the list shows
+		var sc := ctl.get_parent()
+		var in_scroll := false
+		while sc != null and sc != _world:
+			if sc is ScrollContainer:
+				in_scroll = true
+				break
+			sc = sc.get_parent()
+		if in_scroll and not (sc as Control).get_global_rect().intersects(r):
+			continue
 		if r.size.x < 1.0 or r.size.y < 1.0:
 			continue
 		var path := str(_world.get_path_to(ctl)).replace("HUD/SafeArea/Screen/", "")
