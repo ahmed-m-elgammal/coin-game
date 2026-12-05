@@ -39,6 +39,7 @@ var _music: Button = null
 var _sound: Button = null
 var _build: Button = null
 var _active: Button = null
+var _sweep: CooldownSweep = null
 
 var _coins_shown: float = -1.0
 var _last_coins_text: String = ""
@@ -227,6 +228,9 @@ func _build_active_button() -> void:
 	_active.offset_bottom = -120.0
 	_active.pressed.connect(_on_active_pressed)
 	_active.visible = false
+	_sweep = CooldownSweep.new()
+	_sweep.name = "CooldownSweep"
+	_active.add_child(_sweep)
 	add_child(_active)
 
 
@@ -317,6 +321,7 @@ func _sync_active(st: SimState) -> void:
 		_active.visible = show
 	if not show:
 		return
+	_sweep.set_fraction(st.player.active_cd / maxf(0.001, st.bal.active_cooldown))
 	var cd: int = ceili(st.player.active_cd)
 	if cd != _last_active_cd:
 		_last_active_cd = cd
