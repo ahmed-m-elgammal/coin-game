@@ -1,0 +1,65 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://render/world.gd" id="1_world"]
+[ext_resource type="Script" path="res://render/camera_rig.gd" id="2_rig"]
+[ext_resource type="Script" path="res://render/scenery.gd" id="3_scenery"]
+[ext_resource type="Script" path="res://render/enemy_pool.gd" id="4_enemies"]
+[ext_resource type="Script" path="res://render/labels.gd" id="5_labels"]
+[ext_resource type="Script" path="res://render/coins.gd" id="6_coins"]
+[ext_resource type="Script" path="res://render/debug_draw.gd" id="7_debug"]
+[ext_resource type="Script" path="res://ui/touch_stick.gd" id="8_stick"]
+
+[sub_resource type="Environment" id="Environment_world"]
+background_mode = 1
+background_color = Color(0.184314, 0.372549, 0.164706, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.87451, 0.945098, 1, 1)
+ambient_light_energy = 0.25
+
+[node name="World" type="Node3D"]
+script = ExtResource("1_world")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_world")
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("2_rig")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+
+[node name="Sun" type="DirectionalLight3D" parent="CameraRig"]
+light_color = Color(1, 0.945098, 0.839216, 1)
+light_energy = 0.62
+shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 40.0
+
+[node name="Board" type="Node3D" parent="."]
+
+[node name="Scenery" type="Node3D" parent="."]
+script = ExtResource("3_scenery")
+
+[node name="Enemies" type="Node3D" parent="."]
+script = ExtResource("4_enemies")
+
+[node name="Units" type="Node3D" parent="."]
+
+[node name="Coins" type="Node3D" parent="."]
+script = ExtResource("6_coins")
+
+[node name="Labels" type="Node3D" parent="."]
+script = ExtResource("5_labels")
+
+[node name="Debug" type="Node3D" parent="."]
+script = ExtResource("7_debug")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="TouchStick" type="Control" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("8_stick")

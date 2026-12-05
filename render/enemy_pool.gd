@@ -1,0 +1,311 @@
+class_name EnemyPool
+extends Node3D
+## Pooled enemy views, the on-screen cull, health bars and the death animation (T5.4, T5.5).
+##
+## Godot has no instanced skinned mesh, so an enemy is a pooled scene node. The prototype's
+## rule is the one that makes that affordable: an enemy off screen is hidden and not
+## animated. `sync` therefore does two different amounts of work per enemy, and `animated`
+## counts the ones that got the expensive half, so the claim "off screen enemies cost no
+## animation time" is a number the test can read.
+##
+## The view comes from `StandIns.enemy`, which is the real art scene when the model exists
+## and a merged primitive stand-in until then. Either way the pool drives the same three
+## things: the transform, the facing, and a bob on the `Body` child when the view has no
+## `AnimationPlayer` of its own.
+##
+## Health bars are children of the pool, not of the view: a bar has to keep a constant screen
+## size while a boss is scaled up, and scaling a parent would scale the bar with it. A bar is
+## only shown while an enemy is damaged, which is what keeps an undamaged wave at two draw
+## calls a character instead of four.
+
+## Bar size in screen-relative units: the pool multiplies by the camera's orthographic size,
+## so a bar is the same height on a 375 pixel wide phone and a 1280 pixel wide desktop.
+const BAR_SCALE := 0.020
+const BAR_WIDTH := 0.86
+const BAR_HEIGHT := 0.13
+## How long a corpse stays and sinks, and how many are allowed at once (the prototype caps
+## its dying list at 40).
+const DEATH_LIFE := 1.2
+const MAX_DEATHS := 40
+
+## The on-screen cull. Tools only: the perf probe turns it off so the same frame can be
+## measured with it on and off. Nothing in the shipped scene sets it.
+@export var cull := true
+
+var _defs: Dictionary = {}
+var _cap := 120
+## Views in use, by enemy id.
+var _live: Dictionary = {}
+## Free views by kind, so a wave of one kind does not rebuild its mesh.
+var _free: Dictionary = {}
+## Every view ever built, for the debug readout and the test.
+var _created := 0
+var _seen: Dictionary = {}
+var _deaths: Array = []
+var _death_free: Array = []
+var _bar_back_material: StandardMaterial3D = null
+
+## Counters the debug draw and the test read.
+var on_screen := 0
+var off_screen := 0
+var animated := 0
+var bars_shown := 0
+
+
+func setup(perf: Perf, defs: Dictionary) -> void:
+	_cap = maxi(1, perf.max_pooled_enemies if perf != null else 120)
+	_defs = defs
+	_bar_back_material = StandardMaterial3D.new()
+	_bar_back_material.albedo_color = Color(0.05, 0.05, 0.05, 0.75)
+	_bar_back_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_bar_back_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_bar_back_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_bar_back_material.no_depth_test = true
+	_bar_back_material.disable_receive_shadows = true
+
+
+## Match the pool to the live enemies. One pass over the enemies, one over the live views.
+func sync(enemies: Array, camera: Camera3D, t: float) -> void:
+	on_screen = 0
+	off_screen = 0
+	animated = 0
+	bars_shown = 0
+	_seen.clear()
+	var cam_size: float = camera.size if camera != null else 13.0
+	var planes: Array[Plane] = camera.get_frustum() if camera != null else ([] as Array[Plane])
+	var bar_scale: float = cam_size * BAR_SCALE
+	for e in enemies:
+		_seen[e.id] = true
+		var view: Dictionary = _live.get(e.id, {})
+		if view.is_empty():
+			view = _acquire(e.kind, camera)
+			if view.is_empty():
+				continue
+			view["id"] = e.id
+			_live[e.id] = view
+		var node: Node3D = view["node"]
+		var pos := Vector3(e.x, 0.0, e.y)
+		# the boss is the same kind at the data's boss radius, so the stand-in scales with
+		# the simulation's own number rather than with a second art constant
+		var scale: float = 1.0
+		var def: EnemyDef = _defs.get(e.kind)
+		if def != null and def.radius > 0.0 and e.r > 0.0:
+			scale = e.r / def.radius
+		node.scale = Vector3.ONE * scale
+		node.position = pos
+		var on: bool = _on_screen(planes, pos, e.fly) if cull else true
+		node.visible = on
+		var bar: Dictionary = view["bar"]
+		if not on:
+			off_screen += 1
+			(bar["root"] as Node3D).visible = false
+			continue
+		on_screen += 1
+		animated += 1
+		# facing from the movement the simulation already made
+		var dx: float = e.x - float(view["last_x"])
+		var dy: float = e.y - float(view["last_y"])
+		if dx * dx + dy * dy > 1e-6:
+			node.rotation.y = atan2(dx, dy)
+			view["moving"] = true
+		else:
+			view["moving"] = false
+		view["last_x"] = e.x
+		view["last_y"] = e.y
+		# the bob: the stand-in's animation. A real view has its own AnimationPlayer and the
+		# pool leaves its pose alone.
+		var body: Node3D = view["body"]
+		if body != null and not view["has_clips"]:
+			var phase: float = float(view["phase"])
+			var amp: float = 0.07 if e.fly == 0.0 else 0.16
+			body.position.y = absf(sin(t * 9.0 + phase)) * amp
+			body.rotation.x = (sin(t * 9.0 + phase) * 0.06) if view["moving"] else 0.0
+		# hit feedback: a squash that decays, no extra material
+		if e.hit > 0.0 and body != null:
+			var squash: float = clampf(e.hit * 4.0, 0.0, 1.0)
+			body.scale = Vector3(1.0 + 0.18 * squash, 1.0 - 0.14 * squash, 1.0 + 0.18 * squash)
+		elif body != null:
+			body.scale = Vector3.ONE
+		# the bar, only while damaged
+		var frac: float = 0.0 if e.max_hp <= 0.0 else clampf(e.hp / e.max_hp, 0.0, 1.0)
+		var show: bool = frac < 0.999 and not e.dead
+		(bar["root"] as Node3D).visible = show
+		if show:
+			bars_shown += 1
+			var bar_root: Node3D = bar["root"]
+			bar_root.position = Vector3(e.x, _bar_height(e, def) + 0.30, e.y)
+			bar_root.scale = Vector3.ONE * bar_scale
+			var fill: MeshInstance3D = bar["fill"]
+			fill.scale = Vector3(maxf(frac, 0.001), 1.0, 1.0)
+			fill.position.x = -(1.0 - frac) * BAR_WIDTH * 0.5
+			var mat: StandardMaterial3D = bar["fill_material"]
+			var colour := Color(0.35, 0.85, 0.30) if frac > 0.5 else (Color(0.95, 0.78, 0.25) if frac > 0.25 else Color(0.90, 0.30, 0.25))
+			if mat.albedo_color != colour:
+				mat.albedo_color = colour
+	# anything the simulation no longer has goes back to the free list
+	var stale: Array = []
+	for id in _live:
+		if not _seen.has(id):
+			stale.append(id)
+	for id in stale:
+		_release(id)
+
+
+## A short corpse: the view sinks and shrinks where the enemy died. Called from the world's
+## event drain, so the simulation never sees it.
+func spawn_death(kind: StringName, x: float, y: float, boss: bool, radius_scale: float = 1.0) -> void:
+	var view: Dictionary
+	if _death_free.is_empty():
+		if _deaths.size() >= MAX_DEATHS:
+			return
+		view = _build_view(kind, null)
+		if view.is_empty():
+			return
+	else:
+		view = _death_free.pop_back()
+	var node: Node3D = view["node"]
+	node.visible = true
+	node.position = Vector3(x, 0.0, y)
+	node.scale = Vector3.ONE * radius_scale * (1.35 if boss else 1.0)
+	view["age"] = 0.0
+	view["life"] = DEATH_LIFE
+	_deaths.append(view)
+
+
+func _process(delta: float) -> void:
+	var write := 0
+	for read in range(_deaths.size()):
+		var view: Dictionary = _deaths[read]
+		view["age"] = float(view["age"]) + delta
+		var t: float = clampf(float(view["age"]) / DEATH_LIFE, 0.0, 1.0)
+		var node: Node3D = view["node"]
+		node.position.y = -0.5 * t * t
+		node.scale = node.scale.lerp(Vector3.ONE * 0.25, t)
+		if t >= 1.0:
+			node.visible = false
+			_death_free.append(view)
+		else:
+			_deaths[write] = view
+			write += 1
+	_deaths.resize(write)
+
+
+## Views the pool has built. It only grows when a new kind arrives, never per wave.
+func created_count() -> int:
+	return _created
+
+
+func live_count() -> int:
+	return _live.size()
+
+
+func death_count() -> int:
+	return _deaths.size()
+
+
+func _acquire(kind: StringName, camera: Camera3D) -> Dictionary:
+	var free_list: Array = _free.get(kind, [])
+	if not free_list.is_empty():
+		return free_list.pop_back()
+	if _live.size() >= _cap:
+		return {}
+	return _build_view(kind, camera)
+
+
+## A view is a Node3D with a `Body` child and a separate bar. The body is whatever the
+## factory returned: a `MeshInstance3D` for a stand-in, or a whole art scene.
+func _build_view(kind: StringName, camera: Camera3D) -> Dictionary:
+	var def: EnemyDef = _defs.get(kind)
+	var node: Node3D = StandIns.enemy(def)
+	add_child(node)
+	var body: Node3D = node.get_node_or_null("Body") as Node3D
+	var has_clips: bool = node.find_child("AnimationPlayer", true, false) != null
+	if body == null:
+		body = node
+	var bar := _build_bar()
+	add_child(bar["root"])
+	_created += 1
+	return {
+		"node": node,
+		"kind": kind,
+		"body": body,
+		"bar": bar,
+		"has_clips": has_clips,
+		"phase": float(_created) * 0.7,
+		"last_x": 0.0,
+		"last_y": 0.0,
+		"moving": false,
+		"id": -1,
+		"age": 0.0,
+		"life": 0.0,
+	}
+
+
+func _build_bar() -> Dictionary:
+	var root := Node3D.new()
+	root.name = "Bar"
+	var back := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(BAR_WIDTH, BAR_HEIGHT)
+	back.mesh = quad
+	back.material_override = _bar_back_material
+	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(back)
+	var fill := MeshInstance3D.new()
+	var fill_quad := QuadMesh.new()
+	fill_quad.size = Vector2(BAR_WIDTH, BAR_HEIGHT * 0.72)
+	fill.mesh = fill_quad
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.35, 0.85, 0.30)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.no_depth_test = true
+	mat.disable_receive_shadows = true
+	fill.material_override = mat
+	fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fill.position = Vector3(0.0, 0.0, 0.01)
+	root.add_child(fill)
+	root.visible = false
+	return {"root": root, "fill": fill, "fill_material": mat}
+
+
+func _release(id: int) -> void:
+	var view: Dictionary = _live.get(id, {})
+	if view.is_empty():
+		return
+	_live.erase(id)
+	var node: Node3D = view["node"]
+	node.visible = false
+	(view["bar"]["root"] as Node3D).visible = false
+	# the kind lives on the view, so the free list stays per kind and a wave of one kind
+	# never rebuilds a mesh
+	var list: Array = _free.get(view["kind"], [])
+	list.append(view)
+	_free[view["kind"]] = list
+
+
+## On screen means inside the camera's frustum, tested at the enemy's feet and at its head so
+## a tall boss standing just above the top edge is not culled while its body is visible.
+##
+## The planes are fetched once per `sync` and passed in: `Camera3D.is_position_in_frustum`
+## rebuilds all six of them from the projection on every call, and that costs more per enemy
+## than the animation this cull exists to skip.
+static func _on_screen(planes: Array[Plane], pos: Vector3, fly: float) -> bool:
+	if planes.is_empty():
+		return true
+	return _point_in(planes, pos + Vector3(0.0, 0.4 + fly, 0.0)) \
+		or _point_in(planes, pos + Vector3(0.0, 1.6 + fly, 0.0))
+
+
+## Godot's frustum planes face outward, so a point is inside only while it is over none.
+static func _point_in(planes: Array[Plane], point: Vector3) -> bool:
+	for p in planes:
+		if p.is_point_over(point):
+			return false
+	return true
+
+
+static func _bar_height(e, def: EnemyDef) -> float:
+	var r: float = def.radius if def != null and def.radius > 0.0 else 0.3
+	var scale: float = e.r / r if r > 0.0 and e.r > 0.0 else 1.0
+	return r * 3.6 * scale + e.fly

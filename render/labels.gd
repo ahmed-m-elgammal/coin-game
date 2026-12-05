@@ -1,0 +1,211 @@
+class_name LabelLayer
+extends Node3D
+## The `Label3D` layer: pad costs, damage numbers, and the write-on-change guard (T5.5).
+##
+## The prototype's rule (port plan 1.3, `labels.ts`) is that a label's text and its projected
+## position are only written when the value actually changed: 214 labels cost 0.6 ms a frame
+## against 2.2 ms for the stock renderer. The same two guards are here, plus a hard budget on
+## how many text writes a frame may spend, so a wave that damages twenty enemies at once
+## cannot turn into a text reshape storm on a phone.
+##
+## Every label is `billboard = BILLBOARD_ENABLED`, `fixed_size = true` and
+## `no_depth_test = true`, which is what makes a pad cost read at every zoom: fixed size means
+## the label keeps its pixel height when the orthographic camera's `size` changes, and no
+## depth test means a label over a tower is not swallowed by it.
+##
+## Text is never a literal: the simulation publishes a key and numbers (`SimState.add_text`),
+## and this layer translates it. Numbers are formatted here, not concatenated into the string.
+
+## How many labels exist at once. Pad labels take one each for the pads that are on screen and
+## unbuilt; the rest are damage numbers. 64 is two pads' worth of labels plus a busy hit.
+const MAX_LABELS := 64
+## The most text writes one frame may spend. A write reshapes and redraws the label's canvas
+## item, which is the cost the prototype measured, so it is capped like the debug readout.
+const MAX_WRITES_PER_FRAME := 24
+## How long a damage number stays up, in seconds, and how far it rises.
+const FLOAT_LIFE := 0.9
+const FLOAT_RISE := 1.1
+## Font size in pixels at `fixed_size`, and the world height of one pixel.
+const FONT_SIZE := 42
+const PIXEL_SIZE := 0.0014
+
+## One entry per pooled label.
+var _entries: Array = []
+## Entries whose text is dirty and waiting for budget, oldest first.
+var _queue: Array = []
+## Writes spent this frame and over the run, for the debug draw and the test.
+var writes_this_frame := 0
+var writes_total := 0
+## Labels currently visible.
+var visible_count := 0
+
+
+func _ready() -> void:
+	_ensure()
+
+
+## Builds the pool. Called from `_ready`, and again from anything that needs a label before
+## the node has entered the tree, so a test or a tool cannot find an empty layer.
+func _ensure() -> void:
+	if not _entries.is_empty():
+		return
+	for i in range(MAX_LABELS):
+		var label := Label3D.new()
+		label.name = "Label%d" % i
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.fixed_size = true
+		label.no_depth_test = true
+		label.font_size = FONT_SIZE
+		label.pixel_size = PIXEL_SIZE
+		label.outline_size = 10
+		label.outline_modulate = Color(0.0, 0.0, 0.0, 0.85)
+		label.modulate = Color(1.0, 1.0, 1.0, 1.0)
+		label.visible = false
+		add_child(label)
+		_entries.append({
+			"node": label,
+			"want": "",
+			"queued": false,
+			"kind": &"",
+			"key": -1,
+			"life": 0.0,
+			"age": 0.0,
+			"base_y": 0.0,
+			"pos": Vector3.ZERO,
+		})
+
+
+## A pad's price, kept on the pad until it is built. The text is the cost left to pay, which
+## is what the prototype shows on a plot.
+func set_pad_label(pad_id: int, pos: Vector3, text: String) -> void:
+	_ensure()
+	var entry := _find(&"pad", pad_id)
+	if entry.is_empty():
+		entry = _take(&"pad", pad_id)
+		if entry.is_empty():
+			return
+	var node: Label3D = entry["node"]
+	node.visible = true
+	if entry["pos"].distance_squared_to(pos) > 1e-4:
+		node.position = pos
+		entry["pos"] = pos
+	_request(entry, text)
+
+
+## A damage number: it rises, fades and is released.
+func show_float(pos: Vector3, text: String, colour: Color) -> void:
+	_ensure()
+	var entry := _take(&"float", -1)
+	if entry.is_empty():
+		return
+	var node: Label3D = entry["node"]
+	node.position = pos
+	node.modulate = colour
+	node.visible = true
+	entry["pos"] = pos
+	entry["base_y"] = pos.y
+	entry["life"] = FLOAT_LIFE
+	entry["age"] = 0.0
+	# a float is a new value every time, so it writes on the spot and counts against the
+	# budget like any other write
+	_request(entry, text)
+
+
+## Drops every pad label whose plot is built or gone, so a finished plot stops paying rent.
+func retain_pads(live_ids: Array) -> void:
+	for entry in _entries:
+		if entry["kind"] == &"pad" and not live_ids.has(entry["key"]):
+			_release(entry)
+
+
+func _process(delta: float) -> void:
+	_ensure()
+	writes_this_frame = 0
+	visible_count = 0
+	for entry in _entries:
+		if entry["kind"] == &"float" and entry["life"] > 0.0:
+			entry["age"] += delta
+			entry["life"] -= delta
+			var node: Label3D = entry["node"]
+			var t: float = clampf(entry["age"] / FLOAT_LIFE, 0.0, 1.0)
+			node.position.y = entry["base_y"] + FLOAT_RISE * t
+			node.modulate.a = 1.0 - t * t
+			if entry["life"] <= 0.0:
+				_release(entry)
+		if (entry["node"] as Label3D).visible:
+			visible_count += 1
+	_flush()
+
+
+## Spends the frame's write budget on queued text changes. Anything over the budget stays
+## queued for the next frame, which is what bounds the update count instead of the frame rate.
+func _flush() -> void:
+	while writes_this_frame < MAX_WRITES_PER_FRAME and not _queue.is_empty():
+		var entry: Dictionary = _queue.pop_front()
+		entry["queued"] = false
+		var node: Label3D = entry["node"]
+		var want: String = entry["want"]
+		if node.text != want:
+			node.text = want
+			writes_this_frame += 1
+			writes_total += 1
+
+
+func _request(entry: Dictionary, text: String) -> void:
+	if entry["want"] == text and (entry["node"] as Label3D).text == text:
+		return
+	entry["want"] = text
+	if not entry["queued"]:
+		entry["queued"] = true
+		_queue.append(entry)
+
+
+func _find(kind: StringName, key: int) -> Dictionary:
+	for entry in _entries:
+		if entry["kind"] == kind and entry["key"] == key:
+			return entry
+	return {}
+
+
+## An entry for a new (kind, key): a free one, else the oldest float, else nothing.
+func _take(kind: StringName, key: int) -> Dictionary:
+	for entry in _entries:
+		if entry["kind"] == &"":
+			entry["kind"] = kind
+			entry["key"] = key
+			return entry
+	if kind == &"float":
+		var oldest: Dictionary = {}
+		for entry in _entries:
+			if entry["kind"] == &"float" and (oldest.is_empty() or entry["age"] > oldest["age"]):
+				oldest = entry
+		if not oldest.is_empty():
+			_release(oldest)
+			oldest["kind"] = kind
+			oldest["key"] = key
+			return oldest
+	return {}
+
+
+func _release(entry: Dictionary) -> void:
+	var node: Label3D = entry["node"]
+	node.visible = false
+	node.text = ""
+	entry["kind"] = &""
+	entry["key"] = -1
+	entry["want"] = ""
+	entry["queued"] = false
+	entry["life"] = 0.0
+
+
+## Damage numbers arrive as a key and a number from the simulation, never as text.
+static func damage_text(amount: float) -> String:
+	return TranslationServer.translate("float.damage").format({"n": num(amount)})
+
+
+## The one number format this layer uses: whole numbers without a decimal tail, everything
+## else to one place. A label is read at a glance, so "3" beats "3.0".
+static func num(value: float) -> String:
+	if absf(value - roundf(value)) < 0.05:
+		return "%d" % int(roundf(value))
+	return "%.1f" % value

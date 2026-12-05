@@ -1,0 +1,489 @@
+class_name WorldView
+extends Node3D
+## The world: it reads `SimState` and writes nodes, and it never writes state
+## (docs/ARCHITECTURE.md section 11, agents.md section 3).
+##
+## What it owns: the board (ground, castle, pads, tables, huts, kennels), the tower map keyed
+## by building id, the helper and shot maps, the scenery sectors, the enemy pool, the coin
+## field and the label layer. What it does not own: any number a player feels. Every position,
+## radius, cost and level comes from the simulation or from the data the simulation was built
+## from; the only constants in this file are about drawing.
+##
+## The one thing here that is not a pure read is the step: the world calls `Sim.step` (through
+## the `Game` autoload when it is running) because a scene has to have one clock. `autopilot`
+## exists so the screenshot and perf tools can play a run to wave 20 with no input; the
+## shipped path never sets it.
+
+## Start a run on boot when nothing else has. E6's title screen will own this; until then the
+## world is the only scene and a game that boots to an empty field is not a game.
+@export var autostart := true
+## Play the run with the bench's own autopilot instead of the touch stick. Tools only.
+@export var autopilot := false
+@export var show_debug := true
+
+@onready var rig: CameraRig = $CameraRig
+@onready var scenery: Scenery = $Scenery
+@onready var enemies: EnemyPool = $Enemies
+@onready var labels: LabelLayer = $Labels
+@onready var coins: Coins = $Coins
+@onready var debug: DebugDraw = $Debug
+@onready var units: Node3D = $Units
+@onready var board: Node3D = $Board
+
+## The run being drawn. Set by `attach`, or read from the `Game` autoload at boot.
+var state: SimState = null
+
+## building id -> {"node": MeshInstance3D, "table": MeshInstance3D, "level": int, "type": StringName}
+var _buildings: Dictionary = {}
+## pad id -> {"node": Node3D, "fill": MeshInstance3D, "paid": float}
+var _pads: Dictionary = {}
+## helper id -> {"node": Node3D, "kind": StringName, "level": int}
+var _helpers: Dictionary = {}
+## shot id -> {"node": MeshInstance3D, "type": StringName}
+var _shots: Dictionary = {}
+var _player: Node3D = null
+var _castle: Node3D = null
+var _castle_key := ""
+var _hut: Node3D = null
+var _hut_level := -1
+var _kennel: Node3D = null
+var _kennel_level := -1
+var _ground: Node3D = null
+var _accum := 0.0
+var _dir := Vector2.ZERO
+var _steer := PackedFloat64Array([0.0, 0.0])
+var _t := 0.0
+var _game = null
+
+
+func _ready() -> void:
+	set_process(true)
+	set_physics_process(true)
+	_resolve()
+	_game = get_node_or_null("/root/Game")
+	var touch: Node = stick()
+	if touch != null:
+		touch.connect("moved", _on_stick_moved)
+		touch.connect("released", _on_stick_released)
+	if debug != null:
+		debug.enabled = show_debug
+		debug.scenery = scenery
+		debug.pool = enemies
+		debug.labels = labels
+		debug.coins = coins
+		debug.rig = rig
+	var existing: SimState = null
+	if _game != null and _game.state != null:
+		existing = _game.state
+	elif autostart:
+		existing = _start_run()
+	if existing != null:
+		attach(existing)
+
+
+## Draw a run. Safe to call twice: the previous board is freed first.
+func attach(run: SimState) -> void:
+	_resolve()
+	state = run
+	_clear_board()
+	if state == null:
+		return
+	var bal: Balance = state.bal
+	var perf: Perf = bal.perf if bal != null else null
+	if _ground != null:
+		_ground.free()
+	_ground = StandIns.ground(bal.world_size, bal.world_play_radius, bal.world_clearing_radius)
+	_ground.position = Vector3(bal.base_x, 0.0, bal.base_y)
+	board.add_child(_ground)
+	scenery.build(state.props, bal, perf)
+	enemies.setup(perf, state.enemy_defs)
+	coins.setup(perf)
+	_build_castle()
+	_build_homes()
+	_sync_pads()
+	_sync_buildings()
+	_sync_helpers()
+	_sync_shots()
+	_sync_player(true)
+	rig.target = _player
+
+
+## The number of draw calls the engine issued last frame. T5.6 reads this.
+func draw_calls() -> int:
+	return int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+
+
+func render_objects() -> int:
+	return int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
+
+
+# =====================================================================================
+# The clock
+# =====================================================================================
+
+func _physics_process(delta: float) -> void:
+	if state == null:
+		return
+	_resolve()
+	var dt: float = Sim.step_dt(state)
+	_accum += delta
+	var steps := 0
+	while _accum >= dt and steps < 4:
+		_accum -= dt
+		steps += 1
+		_step(dt)
+		_drain_events()
+
+
+func _step(dt: float) -> void:
+	if autopilot:
+		SimAutopilot.steer(state, _steer)
+		Sim.step(state, dt, _steer[0], _steer[1])
+		# the same two calls the bench makes, so a played run and a bench run are one run
+		SimAutopilot.economy(state)
+		SimAutopilot.resolve_offer(state)
+		return
+	var dir_x := 0.0
+	var dir_y := 0.0
+	if _dir != Vector2.ZERO:
+		var world_dir := CameraRig.screen_to_world_dir(rig.camera, _dir)
+		dir_x = world_dir.x
+		dir_y = world_dir.z
+	# step through the autoload only when it owns this run; a test that built its own state
+	# steps that state directly
+	if _game != null and _game.state == state:
+		_game.step(dt, dir_x, dir_y)
+	else:
+		Sim.step(state, dt, dir_x, dir_y)
+
+
+## The simulation publishes data, never text (agents.md section 5). The world turns the two
+## event kinds it can draw into drawing, and leaves the rest to the HUD E6 owns.
+func _drain_events() -> void:
+	if state.events.is_empty():
+		return
+	for event in state.events:
+		match event["type"]:
+			&"enemy_died":
+				var def: EnemyDef = state.enemy_defs.get(event["kind"])
+				var scale := 1.0
+				if def != null and def.radius > 0.0:
+					scale = (state.bal.boss_radius / def.radius) if event["boss"] else 1.0
+				enemies.spawn_death(event["kind"], event["x"], event["y"], event["boss"], scale)
+			&"text":
+				if event["key"] == &"float.damage":
+					labels.show_float(
+						Vector3(event["x"], 1.25, event["y"]),
+						LabelLayer.damage_text(float(event["params"].get("n", 0.0))),
+						Color(1.0, 0.45, 0.40),
+					)
+	state.events.clear()
+
+
+# =====================================================================================
+# The frame
+# =====================================================================================
+
+func _process(delta: float) -> void:
+	if state == null:
+		return
+	_resolve()
+	_t += delta
+	var camera: Camera3D = rig.camera
+	_sync_player(false)
+	enemies.sync(state.enemies, camera, _t)
+	_sync_buildings()
+	_sync_pads()
+	_sync_helpers()
+	_sync_shots()
+	_sync_castle()
+	_sync_homes()
+	coins.sync(state.drops, state.buildings, state.player, _t)
+	_sync_pad_labels(camera)
+
+
+func _sync_player(force: bool) -> void:
+	var p: SimState.PlayerState = state.player
+	if p == null:
+		return
+	if _player == null:
+		_player = StandIns.hero()
+		_player.name = "Player"
+		units.add_child(_player)
+		if rig != null:
+			rig.target = _player
+	_player.position = Vector3(p.x, 0.0, p.y)
+	var facing := Vector3(p.x + p.face_x, 0.0, p.y + p.face_y)
+	var view := _player as UnitView
+	if view != null:
+		if view.is_inside_tree():
+			view.face_towards_smooth(facing, 1.0 if force else get_process_delta_time())
+		else:
+			view.rotation.y = atan2(p.face_x, p.face_y)
+		view.set_moving(p.moving)
+	else:
+		_player.rotation.y = atan2(p.face_x, p.face_y)
+
+
+func _sync_buildings() -> void:
+	for b in state.buildings:
+		var entry: Dictionary = _buildings.get(b.id, {})
+		if entry.is_empty():
+			var def: TowerDef = state.tower_defs.get(b.type)
+			var node := StandIns.tower(b.type, def, b.level)
+			node.position = Vector3(b.x, 0.0, b.y)
+			board.add_child(node)
+			var table := MeshInstance3D.new()
+			table.name = "Table"
+			table.mesh = StandIns.table_mesh()
+			table.material_override = MergeStatic.merged_material()
+			table.position = Vector3(b.tx, 0.0, b.ty)
+			board.add_child(table)
+			entry = {"node": node, "table": table, "level": b.level, "type": b.type}
+			_buildings[b.id] = entry
+		elif entry["level"] != b.level:
+			# a level is a different silhouette, so it is a different baked mesh, not a scale
+			var def: TowerDef = state.tower_defs.get(b.type)
+			(entry["node"] as MeshInstance3D).mesh = StandIns.tower_mesh(b.type, def, b.level)
+			entry["level"] = b.level
+		var tower: MeshInstance3D = entry["node"]
+		# the tower turns its head to what it is shooting at; aim_x, aim_y is a unit vector
+		if b.aim_x != 0.0 or b.aim_y != 0.0:
+			tower.rotation.y = atan2(b.aim_x, b.aim_y)
+	var live: Dictionary = {}
+	for b in state.buildings:
+		live[b.id] = true
+	for id in _buildings.keys():
+		if not live.has(id):
+			var entry: Dictionary = _buildings[id]
+			(entry["node"] as Node).queue_free()
+			(entry["table"] as Node).queue_free()
+			_buildings.erase(id)
+
+
+func _sync_pads() -> void:
+	var bal: Balance = state.bal
+	for pad in state.pads:
+		var entry: Dictionary = _pads.get(pad.id, {})
+		if entry.is_empty():
+			var node := StandIns.pad(pad.kind, bal.pad_radius)
+			node.position = Vector3(pad.x, 0.0, pad.y)
+			board.add_child(node)
+			entry = {"node": node, "fill": node.get_node_or_null("Fill")}
+			_pads[pad.id] = entry
+		var node: Node3D = entry["node"]
+		node.visible = pad.active
+		var fill: MeshInstance3D = entry["fill"]
+		if fill != null:
+			var frac: float = 0.0
+			if pad.cost > 0.0:
+				frac = clampf(pad.paid / pad.cost, 0.0, 1.0)
+			fill.visible = pad.active and not pad.done and frac > 0.0
+			if fill.visible:
+				fill.scale = Vector3(frac, 1.0, frac)
+	var live: Dictionary = {}
+	for pad in state.pads:
+		live[pad.id] = true
+	for id in _pads.keys():
+		if not live.has(id):
+			((_pads[id]["node"]) as Node).queue_free()
+			_pads.erase(id)
+
+
+## Pad prices, at the plots the player can act on and inside the label distance the budget
+## sets. A plot that is built or locked keeps no label, which is most of them.
+func _sync_pad_labels(camera: Camera3D) -> void:
+	if labels == null:
+		return
+	var bal: Balance = state.bal
+	var max_d: float = bal.perf.label_max_distance if bal.perf != null else 18.0
+	var focus := Vector3(state.player.x, 0.0, state.player.y)
+	var live: Array = []
+	for pad in state.pads:
+		if not pad.active or pad.done:
+			continue
+		var pos := Vector3(pad.x, 0.9, pad.y)
+		if focus.distance_to(pos) > max_d:
+			continue
+		# a label for a plot off screen is a text reshape nobody sees
+		if camera != null and not camera.is_position_in_frustum(Vector3(pad.x, 0.0, pad.y)):
+			continue
+		var left: float = maxf(0.0, pad.cost - pad.paid)
+		labels.set_pad_label(pad.id, pos, LabelLayer.num(left))
+		live.append(pad.id)
+	labels.retain_pads(live)
+
+
+func _sync_helpers() -> void:
+	for h in state.helpers:
+		var entry: Dictionary = _helpers.get(h.id, {})
+		if entry.is_empty() or entry["kind"] != h.kind:
+			if not entry.is_empty():
+				((entry["node"]) as Node).queue_free()
+			var node := StandIns.helper(h.kind)
+			node.position = Vector3(h.x, 0.0, h.y)
+			board.add_child(node)
+			entry = {"node": node, "kind": h.kind}
+			_helpers[h.id] = entry
+		var node: Node3D = entry["node"]
+		node.position = Vector3(h.x, 0.0, h.y)
+		node.rotation.y = atan2(h.face_x, h.face_y)
+	var live: Dictionary = {}
+	for h in state.helpers:
+		live[h.id] = true
+	for id in _helpers.keys():
+		if not live.has(id):
+			((_helpers[id]["node"]) as Node).queue_free()
+			_helpers.erase(id)
+
+
+func _sync_shots() -> void:
+	for s in state.shots:
+		var entry: Dictionary = _shots.get(s.id, {})
+		if entry.is_empty() or entry["type"] != s.type:
+			if not entry.is_empty():
+				((entry["node"]) as Node).queue_free()
+			var node := MeshInstance3D.new()
+			node.name = "Shot"
+			node.mesh = StandIns.shot_mesh(s.type)
+			node.material_override = MergeStatic.merged_material()
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			board.add_child(node)
+			entry = {"node": node, "type": s.type}
+			_shots[s.id] = entry
+		var node: MeshInstance3D = entry["node"]
+		node.position = Vector3(s.x, s.z, s.y)
+		var dx: float = s.tx - s.x
+		var dy: float = s.ty - s.y
+		if dx * dx + dy * dy > 1e-6:
+			node.rotation.y = atan2(dx, dy)
+	var live: Dictionary = {}
+	for s in state.shots:
+		live[s.id] = true
+	for id in _shots.keys():
+		if not live.has(id):
+			((_shots[id]["node"]) as Node).queue_free()
+			_shots.erase(id)
+
+
+func _build_castle() -> void:
+	_castle_key = ""
+	_sync_castle()
+
+
+func _sync_castle() -> void:
+	var bal: Balance = state.bal
+	var damaged: bool = state.base_hp < state.base_max
+	var key := "%d:%s" % [state.castle_level, damaged]
+	if key == _castle_key:
+		return
+	_castle_key = key
+	if _castle != null:
+		_castle.free()
+	_castle = StandIns.castle(state.castle_level, damaged)
+	_castle.position = Vector3(bal.base_x, 0.0, bal.base_y)
+	board.add_child(_castle)
+
+
+## The kennel and the hut stand at their plot's home offset, and their level is the helper's
+## level, so the board shows how far a helper has come.
+func _build_homes() -> void:
+	_hut_level = -1
+	_kennel_level = -1
+	_sync_homes()
+
+
+func _sync_homes() -> void:
+	var bal: Balance = state.bal
+	for pad in state.pads:
+		if pad.helper_kind == &"dog":
+			var level: int = int(state.helper_levels.get("dog", 0))
+			if level != _kennel_level:
+				_kennel_level = level
+				if _kennel != null:
+					_kennel.free()
+				_kennel = StandIns.kennel(maxi(level, 1))
+				_kennel.position = Vector3(pad.x + bal.dog_home_offset_x, 0.0, pad.y)
+				board.add_child(_kennel)
+		elif pad.helper_kind == &"peon":
+			var level: int = int(state.helper_levels.get("peon", 0))
+			if level != _hut_level:
+				_hut_level = level
+				if _hut != null:
+					_hut.free()
+				_hut = StandIns.hut(maxi(level, 1))
+				_hut.position = Vector3(pad.x + bal.peon_home_offset_x, 0.0, pad.y)
+				board.add_child(_hut)
+
+
+func _clear_board() -> void:
+	for map in [_buildings, _pads, _helpers, _shots]:
+		for key in map.keys():
+			var entry: Dictionary = map[key]
+			for child in entry.values():
+				if child is Node:
+					(child as Node).queue_free()
+		map.clear()
+	for node in [_castle, _hut, _kennel, _player]:
+		if node != null and is_instance_valid(node):
+			node.queue_free()
+	_castle = null
+	_hut = null
+	_kennel = null
+	_player = null
+	_castle_key = ""
+	_hut_level = -1
+	_kennel_level = -1
+
+
+# =====================================================================================
+# Boot
+# =====================================================================================
+
+## A run with no one to start it: the seed is the clock's, which is the one place a run may
+## pick its own seed (ARCHITECTURE 7.2 allows it at creation, never inside a step).
+func _start_run() -> SimState:
+	if _game != null and _game.has_method("start_run"):
+		if _game.start_run():
+			return _game.state
+		return null
+	# no autoload (a --script run): build the same run the game would
+	var reg: DataRegistry = Sim.catalog()
+	if reg == null or not reg.is_frozen():
+		return null
+	var seed_value := int(Time.get_unix_time_from_system()) ^ int(Time.get_ticks_usec())
+	return Sim.create(seed_value)
+
+
+## Resolve the child nodes. `@onready` covers the shipped scene, but a test or a tool can
+## call `attach` before the scene has entered the tree, and a renderer that only works after
+## one frame of boot is a renderer that fails in the first test that touches it.
+func _resolve() -> void:
+	if rig == null:
+		rig = get_node_or_null("CameraRig") as CameraRig
+	if scenery == null:
+		scenery = get_node_or_null("Scenery") as Scenery
+	if enemies == null:
+		enemies = get_node_or_null("Enemies") as EnemyPool
+	if labels == null:
+		labels = get_node_or_null("Labels") as LabelLayer
+	if coins == null:
+		coins = get_node_or_null("Coins") as Coins
+	if debug == null:
+		debug = get_node_or_null("Debug") as DebugDraw
+	if units == null:
+		units = get_node_or_null("Units") as Node3D
+	if board == null:
+		board = get_node_or_null("Board") as Node3D
+
+
+func stick() -> Node:
+	return get_node_or_null("HUD/TouchStick")
+
+
+func _on_stick_moved(dir: Vector2) -> void:
+	_dir = dir
+
+
+func _on_stick_released() -> void:
+	_dir = Vector2.ZERO

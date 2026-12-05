@@ -15,7 +15,7 @@ config/name="coinkeep"
 config/description="Isometric tower defense: one hero, one castle, twenty waves a run."
 config/version="0.1.0"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/world.tscn"
 config/icon="res://assets/branding/icon_1024.png"
 run/max_fps=60
 
@@ -30,6 +30,13 @@ Sfx="*res://autoload/sfx.gd"
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+
+[internationalization]
+
+; The one translation table (agents.md 5). Godot imports data/i18n/strings.csv into one
+; .translation per language column; they are generated, so this is the only place they are
+; named.
+locale/translations=PackedStringArray("res://data/i18n/strings.en.translation", "res://data/i18n/strings.es.translation")
 
 [rendering]
 

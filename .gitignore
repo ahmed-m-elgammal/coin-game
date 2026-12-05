@@ -56,3 +56,6 @@ bench-out/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Baked meshes: reproducible build output from tools/merge_static.gd, not art
+assets/baked/
