@@ -8,7 +8,10 @@ extends "res://tools/ui_shot.gd"
 ## Checks, per visible Control: touch target (a pressable control under MIN_TOUCH logical
 ## pixels on its short side), off screen (outside the window), outside the safe area (outside
 ## the SafeArea's inner rect), text overflow (a Label or Button whose text is wider than its box
-## with no wrap, or taller than its box when wrapped), tiny text (font size under MIN_FONT).
+## with no wrap, or taller than its box when wrapped), tiny text (font size under MIN_FONT),
+## clipped by an ancestor (a visible control whose rect is cut by any ancestor that clips its
+## children, such as a card tile). A screen with any finding exits 2; the run still captures
+## every screen first, so one clipped card does not hide the rest.
 
 const MIN_TOUCH := 44.0
 const MIN_FONT := 11
@@ -49,19 +52,6 @@ func _worst_sheets() -> void:
 		await _frames(40)
 		await super._shot(key)
 		_audit(key)
-		_check_clipped(sheet, key)
-
-
-## Fails when any label sits partly outside the card tile that holds it (the tile clips).
-func _check_clipped(sheet: Node, key: String) -> void:
-	for tile in sheet.find_children("Card*", "Button", true, false):
-		var box: Rect2 = (tile as Control).get_global_rect()
-		for l in tile.find_children("*", "Label", true, false):
-			var r: Rect2 = (l as Label).get_global_rect()
-			var lines_cut: bool = (l as Label).get_line_count() > (l as Label).get_visible_line_count()
-			var too_short: bool = (l as Label).get_combined_minimum_size().y > r.size.y + 1.0
-			if r.size.y > 1.0 and (lines_cut or too_short or r.end.y > box.end.y + 1.0 or r.end.x > box.end.x + 1.0):
-				_fail("%s: '%s' is clipped by %s" % [key, (l as Label).text, tile.name])
 
 
 ## The meta screens (Heroes, Cards, Upgrade, Daily quests), opened by the title tiles and
@@ -94,6 +84,7 @@ func _audit(name: String) -> void:
 		safe = Rect2(ins.left, ins.top, vp.size.x - ins.left - ins.right, vp.size.y - ins.top - ins.bottom)
 	var issues: Array = []
 	var samples: Array = []
+	var flagged: Array = []
 	var stack: Array = [_world.get_node("HUD")]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -118,6 +109,15 @@ func _audit(name: String) -> void:
 		var path := str(_world.get_path_to(ctl)).replace("HUD/SafeArea/Screen/", "")
 		var pressable := ctl is BaseButton and ctl.mouse_filter != Control.MOUSE_FILTER_IGNORE and not (ctl as BaseButton).disabled
 		var data := {"node": path, "rect": [r.position.x, r.position.y, r.size.x, r.size.y]}
+		var clip := _clipper(ctl, r)
+		if clip != null and not _already_flagged(ctl, flagged):
+			var cb := clip.get_global_rect()
+			var cut := maxf(maxf(cb.position.x - r.position.x, r.end.x - cb.end.x),
+					maxf(cb.position.y - r.position.y, r.end.y - cb.end.y))
+			var by := str(_world.get_path_to(clip))
+			flagged.append(ctl)
+			issues.append(data.merged({"kind": "clipped_by_ancestor", "by": by, "cut_px": cut}))
+			_bad("%s: %s is cut %.0f px by %s" % [name, path, cut, by])
 		if pressable and minf(r.size.x, r.size.y) < MIN_TOUCH:
 			issues.append(data.merged({"kind": "touch_small", "short_side": minf(r.size.x, r.size.y), "short_side_px": minf(r.size.x * scale.x, r.size.y * scale.y)}))
 		if r.size.x > 4.0 and r.size.y > 4.0 and not vp.grow(1.0).encloses(r) and not ctl.clip_contents:
@@ -152,3 +152,37 @@ func _audit(name: String) -> void:
 	if f != null:
 		f.store_string(JSON.stringify({"screen": name, "viewport": [vp.size.x, vp.size.y], "scale": [scale.x, scale.y], "safe": [safe.position.x, safe.position.y, safe.size.x, safe.size.y], "issues": issues, "samples": samples}, "  "))
 		f.close()
+
+
+## The nearest ancestor that clips its children and does not hold `r` inside it, or null. A
+## ScrollContainer is not a clipper here: a list is meant to cut its rows at its own edge.
+func _clipper(ctl: Control, r: Rect2) -> Control:
+	var p := ctl.get_parent()
+	while p != null and p != _world:
+		var pc := p as Control
+		if pc != null and pc.clip_contents:
+			# the nearest clipper decides: a scroll viewport cuts its rows on purpose, a card
+			# tile that cuts its own text does not
+			if pc is ScrollContainer or pc.get_global_rect().grow(1.0).encloses(r):
+				return null
+			return pc
+		p = p.get_parent()
+	return null
+
+
+## True when an ancestor of `ctl` already carries the finding, so a clipped card is reported
+## once on the control that overflows it, not again on every box and label inside it.
+func _already_flagged(ctl: Control, flagged: Array) -> bool:
+	var p := ctl.get_parent()
+	while p != null and p != _world:
+		if flagged.has(p):
+			return true
+		p = p.get_parent()
+	return false
+
+
+## Record a finding and keep going: the run still exits 2, but every screen is captured and
+## every clip is listed, instead of stopping at the first one.
+func _bad(message: String) -> void:
+	printerr("qa_shot: %s" % message)
+	_failed = true
