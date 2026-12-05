@@ -1,30 +1,31 @@
 # Placeholder assets
 
-Every path in [docs/ASSETS.md](docs/ASSETS.md) that a placeholder can meaningfully stand in for
-now has a file at the exact path the manifest specifies, so data files, scene loaders and
-`res://` lookups resolve today. Replace them in place; the names and paths do not change.
+Every asset path in [docs/ASSETS.md](docs/ASSETS.md) that a placeholder can meaningfully stand in
+for has a file at exactly that path, so data files, scene loaders and `res://` lookups resolve
+today. Replace them in place: names and paths do not change.
 
-## Generated (208 files)
+## Generated (197 files)
 
 | Type | Count | What it is |
 |---|---|---|
-| `.png` icons, portraits, UI | 154 | 256x256 (512x512 for store/title art), flat category colour, the asset id printed on it, `PLACEHOLDER` corner tag |
-| `.wav` sound effects | 50 | 0.5 s of silence, 44.1 kHz mono |
-| `.ogg` music | 4 | 1 s of silence, 44.1 kHz stereo |
+| `.png` icons, portraits, UI | 145 | 256x256 (512x512 for store and title art), flat category colour, the asset id printed on it, `PLACEHOLDER` corner tag |
+| `.wav` sound effects | 49 | 0.5 s of silence, 44.1 kHz mono |
+| `.ogg` music | 3 | 1 s of silence, 44.1 kHz stereo |
 
-Nothing here is art. They exist so the game runs end to end with no missing-resource errors
+Nothing here is art. These exist so the game runs end to end with no missing-resource errors,
 and so the real asset drop is a straight file-for-file replacement.
 
-## Not generated (87 paths)
+## Not generated (60 manifest paths)
 
-These cannot be faked usefully, so they are deliberately absent until the art pipeline fills them:
+Deliberately absent until the art pipeline fills them:
 
-| Type | Count | Why |
+| Type | Paths in the manifest | Why |
 |---|---|---|
-| `.glb` models (heroes, enemies, bosses, towers, props, scenery) | 72 | A placeholder mesh would need to carry the real pivot, scale and animation rig to be worth anything; a wrong one breaks the scene it lands in. Loaders must tolerate the missing file until the model drop. |
-| `.res` baked tower meshes | 10 | Build output of the tower bake step, not a source asset. |
+| `.glb` models | 56 | A placeholder mesh has to carry the real pivot, scale and animation rig to be worth anything; a wrong one breaks the scene it lands in. The manifest's section 15 totals expand these to roughly 125 once every tower level and prop variant is a file. Loaders must tolerate the missing model until the art drop. |
+| `.res` baked tower meshes | 56 in the manifest's totals | Build output of the tower bake step, not a source asset. |
 | `.ttf` fonts | 2 | Placeholder type would ship a licensing question and a look nobody chose. The UI falls back to the engine default until the licensed faces land. |
 | `.txt` data files | 2 | Content, not art. Written with the real data. |
 
-Every one of those paths is still specified in `docs/ASSETS.md`; nothing was dropped from the plan.
+Store screenshots are exported from the built game, never authored, so they are absent by design.
+Every path above is still specified in `docs/ASSETS.md`; nothing was dropped from the plan.
 
