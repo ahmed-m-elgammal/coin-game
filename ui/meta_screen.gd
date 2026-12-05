@@ -290,6 +290,10 @@ func _fill_upgrade(profile: Profile, reg: DataRegistry) -> void:
 			var group := 0
 			if not reasons.is_empty():
 				group = 2 if String(reasons[0]["key"]) == Leveling.REASON_MAX else 1
+			# nothing held (and not the hero in use): listed last, under its own header
+			var chosen: StringName = profile.hero if profile.hero != &"" else &"rogue"
+			if group != 2 and profile.copies_of(id) <= 0 and id != chosen:
+				group = 3
 			entries.append({"id": id, "def": def, "reasons": reasons, "group": group, "short": reasons.size(), "i": entries.size()})
 	entries.sort_custom(func(a, b) -> bool:
 		if a["group"] != b["group"]:
@@ -297,7 +301,13 @@ func _fill_upgrade(profile: Profile, reg: DataRegistry) -> void:
 		if a["short"] != b["short"]:
 			return a["short"] < b["short"]
 		return a["i"] < b["i"])
+	var header_added := false
 	for e in entries:
+		if e["group"] == 3 and not header_added:
+			header_added = true
+			var head := UiKit.key_label("meta.upgrade.unowned", UiKit.SIZE_SMALL, UiKit.GOLD)
+			head.name = "UnownedHeader"
+			_list.add_child(head)
 		_list.add_child(_upgrade_row(e, profile, reg))
 
 
@@ -316,7 +326,7 @@ func _upgrade_row(e: Dictionary, profile: Profile, reg: DataRegistry) -> Control
 	var note := UiKit.label(_upgrade_note(price, reasons), UiKit.SIZE_SMALL, UiKit.DIM if can else UiKit.BLOOD)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lines.add_child(note)
-	var row := _row(def.icon_path, def.name_key, id, profile, true, rarity, lines)
+	var row := _row(def.icon_path, def.name_key, id, profile, true, rarity, lines, e["group"] == 3)
 	if not maxed:
 		var go := UiKit.button("meta.upgrade.go", can, UiKit.SIZE_SMALL)
 		go.name = "Level_%s" % id
@@ -493,7 +503,7 @@ func _fill_quests(profile: Profile, reg: DataRegistry) -> void:
 
 ## One row: the icon, the name with its level and copies, or the reason it is locked. The caller
 ## adds the row's button.
-func _row(icon_path: String, name_key: String, id: StringName, profile: Profile, open: bool, rarity: int, note: Control = null) -> HBoxContainer:
+func _row(icon_path: String, name_key: String, id: StringName, profile: Profile, open: bool, rarity: int, note: Control = null, unowned: bool = false) -> HBoxContainer:
 	var row := UiKit.hbox(10)
 	row.name = "Row_%s" % id
 	var mark: Control
@@ -508,7 +518,9 @@ func _row(icon_path: String, name_key: String, id: StringName, profile: Profile,
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.custom_minimum_size.x = 0.0
 	text.add_child(name_label)
-	if open:
+	if open and unowned:
+		text.add_child(UiKit.key_label("meta.upgrade.notowned", UiKit.SIZE_SMALL, UiKit.DIM))
+	elif open:
 		text.add_child(UiKit.label(Loc.plural("meta.level", profile.copies_of(id), {"level": profile.level_of(id), "copies": Loc.num(profile.copies_of(id))}), UiKit.SIZE_SMALL, UiKit.GOLD))
 	else:
 		var reg: DataRegistry = Sim.catalog()

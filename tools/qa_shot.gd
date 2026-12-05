@@ -100,6 +100,13 @@ func _meta_screens() -> void:
 		await _frames(8)
 		await super._shot("meta-upgrade-fresh")
 		_audit("meta-upgrade-fresh")
+		# the foot of the list: the "Not yet owned" header and the rows under it
+		var sc := meta.find_children("*", "ScrollContainer", true, false)
+		if not sc.is_empty():
+			var header := meta.find_child("UnownedHeader", true, false) as Control
+			(sc[0] as ScrollContainer).scroll_vertical = int(header.position.y) - 40 if header != null else 100000
+			await _frames(6)
+			await super._shot("meta-upgrade-fresh-unowned")
 		var back2 := meta.find_child("Back", true, false) as Button
 		if back2 != null:
 			back2.pressed.emit()
