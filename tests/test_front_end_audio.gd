@@ -168,6 +168,13 @@ func _check_active() -> void:
 		var st: SimState = Sim.create(7, 0, [], null, &"normal", &"threat", reg, {}, hero_id, 7)
 		_check(st.hero_level >= st.bal.hero_active_level, "hero %s starts below its active level" % hero_id)
 		st.player.active_cd = 0.0
+		# Three enemies in reach, so the actives that need a target (the falcon's mark, the
+		# banner's raise, the potion) have one and can actually fire.
+		for i in 3:
+			var e: SimState.EnemyState = Waves.spawn_enemy(st, &"warrior")
+			e.x = st.player.x + 40.0 + 20.0 * float(i)
+			e.y = st.player.y
+			st.enemies.append(e)
 		st.events.clear()
 		_check(PlayerSim.activate(st), "hero %s's active did not fire" % hero_id)
 		var fired := false
@@ -177,7 +184,12 @@ func _check_active() -> void:
 		_check(fired, "hero %s's active made no sound" % hero_id)
 		played += 1
 	_check(played >= 2, "%d heroes sounded their active" % played)
-	_check(played == reg.heroes.size() - 5, "%d of %d heroes with a press sounded their active" % [played, reg.heroes.size()])
+	var pressable := 0
+	for hero_id in reg.heroes:
+		var hero = reg.heroes[hero_id]
+		if hero.active_button and hero.active != null and hero.active.sfx != &"":
+			pressable += 1
+	_check(played == pressable, "%d of %d heroes with a press sounded their active" % [played, pressable])
 
 
 # --- the end of a run ------------------------------------------------------------------
