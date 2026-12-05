@@ -182,7 +182,7 @@ T17.2.
 
 | ID | Task | Days | Deps | Done when | Gate | Status |
 |---|---|---|---|---|---|---|
-| T9.1 | `HeroDef`, hero scene contract, the level 4 passive, the level 7 active and its single button | 4 | T8.1, T6.5 | Two heroes with different weapon shapes both work, and the active fires on cooldown without breaking one-thumb play | D9 | open |
+| T9.1 | `HeroDef`, hero scene contract, the level 4 passive, the level 7 active and its single button | 4 | T8.1, T6.5 | Two heroes with different weapon shapes both work, and the active fires on cooldown without breaking one-thumb play | D9 | done: Rogue and Warden in `data/heroes` with their own scenes, level 4 passive and level 7 active consumed in the sim, one button behind `HeroDef.active_button`, 20 s from `Balance.active_cooldown`, `tests/test_hero.gd` 79 checks green |
 | T9.2 | Five new heroes: Tinker, Falconer, Alchemist, Necromancer, Bannerlord, data and scenes | 13 | T9.1 | Each has its signature mechanic, its L1/L7 numbers, its tier fit measured by the bench, and its own icon | D3, D8, ART | open |
 
 ## E10. Tools (7 days)
