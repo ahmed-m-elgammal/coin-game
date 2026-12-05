@@ -29,6 +29,12 @@ var _column: VBoxContainer = null
 ## The deck being edited in the collection, saved with the Save button.
 var _draft: Array = []
 var _draft_reason: String = ""
+## The deck as it was when the screen opened, so an edited draft can be marked and not lost.
+var _basis: Array = []
+## The first Back on an edited deck only warns; the second one leaves.
+var _leave_armed: bool = false
+## Set by a save, cleared by the next edit: the "Deck saved" line under the list.
+var _saved_tick: bool = false
 
 const MARGIN := 12
 const PANEL_MAX_WIDTH := 760.0
@@ -56,7 +62,10 @@ func show_mode(which: int) -> void:
 		if services != null:
 			services.refresh_quests()
 	_draft = _starting_draft()
+	_basis = _draft.duplicate()
 	_draft_reason = ""
+	_leave_armed = false
+	_saved_tick = false
 	visible = true
 	UiState.modal_open = true
 	refresh()
@@ -247,26 +256,49 @@ func _sorted_ids(table: Dictionary, profile: Profile) -> Array:
 
 func _fill_collection(profile: Profile, reg: DataRegistry) -> void:
 	var size: int = reg.balance.deck_size
+	var addable := false
 	for id in _sorted_ids(reg.cards, profile):
 		var def := reg.cards[id] as CardDef
 		var open: bool = Loadout.is_unlocked(def.unlock_tier, profile.cleared_tier)
 		var row := _row(def.icon_path, def.name_key, id, profile, open, def.rarity)
 		var in_deck: bool = _draft.has(id)
 		if open:
-			var toggle := UiKit.button("meta.deck.remove" if in_deck else "meta.deck.add", not in_deck, UiKit.SIZE_SMALL)
+			var add := not in_deck
+			var toggle := UiKit.button("meta.deck.remove" if in_deck else "meta.deck.add", add, UiKit.SIZE_SMALL)
 			toggle.name = "Toggle_%s" % id
 			toggle.custom_minimum_size = Vector2(_btn_w(), 48.0)
+			# the deck holds exactly its size, so an Add with no room is off, and the footer
+			# says why: a full deck must not go over and be refused only at Save
+			toggle.disabled = add and _draft.size() >= size
 			toggle.pressed.connect(_on_toggle.bind(id))
 			row.add_child(toggle)
+			if add:
+				addable = true
 		_list.add_child(row)
+	if _draft.size() >= size and addable:
+		var full := UiKit.key_label("meta.deck.full", UiKit.SIZE_SMALL, UiKit.DIM)
+		full.name = "DeckFull"
+		_footer.add_child(full)
 	if _draft_reason != "":
 		var why := UiKit.label(_draft_reason, UiKit.SIZE_SMALL, UiKit.BLOOD)
 		why.name = "DeckReason"
 		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_footer.add_child(why)
+	if _dirty():
+		var unsaved := UiKit.key_label("meta.deck.unsaved", UiKit.SIZE_SMALL, UiKit.GOLD)
+		unsaved.name = "DeckUnsaved"
+		_footer.add_child(unsaved)
+	elif _saved_tick:
+		var ok := UiKit.key_label("meta.deck.saved", UiKit.SIZE_SMALL, UiKit.LEAF)
+		ok.name = "DeckSaved"
+		_footer.add_child(ok)
+	if _leave_armed:
+		var warn := UiKit.key_label("meta.deck.leave", UiKit.SIZE_SMALL, UiKit.BLOOD)
+		warn.name = "DeckLeave"
+		_footer.add_child(warn)
 	# the count and Save deck share one row, so the list keeps the height
 	var bar := UiKit.hbox(10)
-	var count := UiKit.key_label("meta.deck.count", UiKit.SIZE_BODY, UiKit.PAPER, {"n": _draft.size(), "size": size})
+	var count := UiKit.key_label("meta.deck.count", UiKit.SIZE_BODY, UiKit.PAPER if _draft.size() == size else UiKit.DIM, {"n": _draft.size(), "size": size})
 	count.name = "DeckCount"
 	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(count)
@@ -281,6 +313,8 @@ func _fill_collection(profile: Profile, reg: DataRegistry) -> void:
 func _fill_upgrade(profile: Profile, reg: DataRegistry) -> void:
 	# what can be bought now comes first, then what is close, then what is at the top level
 	var entries: Array = []
+	# the deck you play with: the saved one, or the starter deck a profile without a save plays
+	var playing: Array = profile.deck if not profile.deck.is_empty() else Array(Cards.starter_deck(reg.cards))
 	for table in [reg.heroes, reg.cards]:
 		for id in _sorted_ids(table, profile):
 			var def: Resource = table[id]
@@ -290,9 +324,10 @@ func _fill_upgrade(profile: Profile, reg: DataRegistry) -> void:
 			var group := 0
 			if not reasons.is_empty():
 				group = 2 if String(reasons[0]["key"]) == Leveling.REASON_MAX else 1
-			# nothing held (and not the hero in use): listed last, under its own header
+			# nothing held, and not in the deck you are playing with: listed last, under its own header
 			var chosen: StringName = profile.hero if profile.hero != &"" else &"rogue"
-			if group != 2 and profile.copies_of(id) <= 0 and id != chosen:
+			var in_deck: bool = playing.has(id)
+			if group != 2 and profile.copies_of(id) <= 0 and id != chosen and not in_deck:
 				group = 3
 			entries.append({"id": id, "def": def, "reasons": reasons, "group": group, "short": reasons.size(), "i": entries.size()})
 	entries.sort_custom(func(a, b) -> bool:
@@ -547,12 +582,29 @@ func _starting_draft() -> Array:
 	return Array(Cards.starter_deck(reg.cards))
 
 
+## Whether the draft differs from the deck the screen opened with.
+func _dirty() -> bool:
+	var a: Array = _draft.duplicate()
+	var b: Array = _basis.duplicate()
+	a.sort()
+	b.sort()
+	return a != b
+
+
 func _on_toggle(id: StringName) -> void:
 	if _draft.has(id):
 		_draft.erase(id)
 	else:
+		var services := get_node_or_null("/root/Services")
+		var reg: DataRegistry = Sim.catalog()
+		if services == null or reg == null or services.profile == null:
+			return
+		if _draft.size() >= reg.balance.deck_size:
+			return
 		_draft.append(id)
 	_draft_reason = ""
+	_saved_tick = false
+	_leave_armed = false
 	refresh()
 
 
@@ -563,7 +615,10 @@ func _on_save_deck() -> void:
 	var reasons: Array = services.set_deck(_draft)
 	if reasons.is_empty():
 		_draft_reason = ""
-		_footer.add_child(UiKit.key_label("meta.deck.saved", UiKit.SIZE_SMALL, UiKit.LEAF))
+		_basis = _draft.duplicate()
+		_saved_tick = true
+		_leave_armed = false
+		refresh()
 		return
 	_draft_reason = Loc.key(String(reasons[0]["key"]), {"n": Loc.num(float(reasons[0]["n"]))})
 	refresh()
@@ -592,6 +647,13 @@ func _on_profile_changed() -> void:
 		refresh()
 
 
+## Back on an edited deck warns once instead of dropping the changes without a word.
 func _on_back() -> void:
+	if mode == Mode.COLLECTION and not _leave_armed and _dirty():
+		_leave_armed = true
+		refresh()
+		return
+	_leave_armed = false
+	_saved_tick = false
 	hide_screen()
 	closed.emit()

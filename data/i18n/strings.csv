@@ -315,6 +315,9 @@ meta.deck.remove,Remove,Quitar
 meta.deck.count,Deck {n} of {size},Mazo {n} de {size}
 meta.deck.save,Save deck,Guardar mazo
 meta.deck.saved,Deck saved,Mazo guardado
+meta.deck.full,Deck is full. Remove a card first.,El mazo está lleno. Quita una carta primero.
+meta.deck.unsaved,Unsaved changes,Cambios sin guardar
+meta.deck.leave,Deck not saved. Press Back again to leave without saving.,Mazo sin guardar. Pulsa Atrás otra vez para salir sin guardar.
 meta.upgrade.go,Level up,Subir
 meta.upgrade.unowned,Not yet owned,Aún sin conseguir
 meta.upgrade.notowned,Not owned,Sin conseguir

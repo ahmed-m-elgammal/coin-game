@@ -106,6 +106,27 @@ func _run() -> void:
 	(_find(meta, "Toggle_%s" % out_id) as Button).pressed.emit()
 	(_find(meta, "SaveDeck") as Button).pressed.emit()
 	_check(services.profile.deck.size() == reg.balance.deck_size, "a legal deck is saved from the screen")
+	_check(_find(meta, "DeckUnsaved") == null, "a saved deck is not marked unsaved")
+
+	# a full deck does not take a thirteenth card, and says so before the press
+	var extra := &""
+	for id in reg.cards:
+		if Loadout.is_unlocked(reg.cards[id].unlock_tier, services.profile.cleared_tier) and not starter.has(id):
+			extra = id
+			break
+	if extra != &"":
+		var add_btn := _find(meta, "Toggle_%s" % extra) as Button
+		_check(add_btn != null and add_btn.disabled, "a full deck leaves Add off")
+		_check(_has_label(meta, Loc.key("meta.deck.full")), "a full deck says it is full")
+		(_find(meta, "Toggle_%s" % out_id) as Button).pressed.emit()
+		var add_btn2 := _find(meta, "Toggle_%s" % extra) as Button
+		_check(add_btn2 != null and not add_btn2.disabled, "room in the deck turns Add back on")
+	# an edited deck is marked, and the first Back warns instead of dropping it
+	_check(_find(meta, "DeckUnsaved") != null, "an edited deck is marked unsaved")
+	(_find(meta, "Back") as Button).pressed.emit()
+	_check(meta.visible and _has_label(meta, Loc.key("meta.deck.leave")), "the first Back warns before the draft is dropped")
+	(_find(meta, "Back") as Button).pressed.emit()
+	_check(not meta.visible, "the second Back leaves")
 
 	# upgrade: an empty wallet cannot level, and says why
 	meta.show_mode(MetaScreen.Mode.UPGRADE)

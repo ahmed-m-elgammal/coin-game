@@ -77,8 +77,24 @@ func _meta_screens() -> void:
 		await _frames(8)
 		await super._shot("meta-" + String(entry[0]).to_lower())
 		await _audit("meta-" + String(entry[0]).to_lower())
+		if entry[1] == MetaScreen.Mode.COLLECTION:
+			# an edited deck: the unsaved marker, then what the first Back says
+			var first := meta.find_children("*", "Button", true, false)
+			for b in first:
+				if String(b.name).begins_with("Toggle_") and not (b as Button).disabled:
+					(b as Button).pressed.emit()
+					break
+			await _frames(6)
+			var armed := meta.find_child("Back", true, false) as Button
+			if armed != null:
+				armed.pressed.emit()
+			await _frames(6)
+			await super._shot("meta-collection-dirty")
+			await _audit("meta-collection-dirty")
 		var back := meta.find_child("Back", true, false) as Button
 		if back != null:
+			back.pressed.emit()
+		if back != null and meta.visible:
 			back.pressed.emit()
 		await _frames(6)
 	# the Upgrade list as a new player meets it: a first run's payout (24 gold, 6 copies over two
