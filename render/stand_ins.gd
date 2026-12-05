@@ -263,6 +263,31 @@ static func tower_source(tower_id: StringName, def: TowerDef, level: int) -> Nod
 	return root
 
 
+## What a tower level is baked from: the data's own level scene when the art is there, else
+## the primitive stand-in. The bake tool, the tool's `--check` and `tests/test_merge_static.gd`
+## all call this one function, so a bake on disk and a fresh bake in a test cannot disagree
+## about what they baked.
+static func tower_bake_source(tower_id: StringName, def: TowerDef, level: int) -> Node3D:
+	var path := tower_source_name(def, level)
+	if path.begins_with("res://"):
+		var inst := _instance(path)
+		if inst != null:
+			return inst
+	return tower_source(tower_id, def, level)
+
+
+## Where `tower_bake_source` gets its geometry from, for a tool or a test to print: the level
+## scene's path, or `primitive stand-in` when the data names no scene that exists.
+static func tower_source_name(def: TowerDef, level: int) -> String:
+	if def != null:
+		var lv: int = maxi(1, level)
+		if lv - 1 < def.level_scenes.size():
+			var path: String = def.level_scenes[lv - 1]
+			if path != "" and ResourceLoader.exists(path):
+				return path
+	return "primitive stand-in"
+
+
 # =====================================================================================
 # Props and scenery
 # =====================================================================================

@@ -7,12 +7,13 @@ extends SceneTree
 ##   godot --headless --path . --script tools/merge_static.gd -- --scene res://scenes/units/towers/archer_l7.tscn --out res://assets/baked/tower_archer_7.res
 ##   godot --headless --path . --script tools/merge_static.gd -- --check
 ##
-## The source is the data's own `TowerDef.level_scenes[level-1]` when the art has landed, and
-## the stand-in source scene `StandIns.tower_source` until then. That is the whole point of
+## The source is `StandIns.tower_bake_source`: the data's own `TowerDef.level_scenes[level-1]`
+## when the art has landed, and the primitive stand-in until then. That is the whole point of
 ## the tool: it bakes whatever the data points at, so the art drop changes the input and not
-## the bake.
+## the bake. It prints which source each bake used.
 ##
-## `--check` bakes every tower and level twice and compares the signatures, which is the
+## `--check` bakes every tower and level twice from the same source `--all` bakes, compares the
+## two signatures, and compares them against the `.res` on disk when there is one, which is the
 ## "reproducible from the source scene" half of T5.3. It writes nothing.
 ##
 ## Exit: 0 ok, 1 a bake or a check failed, 2 bad arguments.
@@ -97,16 +98,8 @@ func _bake_tower(tower_id: StringName, level: int, out := "") -> bool:
 		return false
 	if out == "":
 		out = "%s/tower_%s_%d.res" % [OUT_DIR, String(tower_id).to_snake_case(), level]
-	var source_path := ""
-	if level - 1 < def.level_scenes.size():
-		source_path = def.level_scenes[level - 1]
-	var root: Node3D = null
-	if source_path != "" and ResourceLoader.exists(source_path):
-		var packed := load(source_path) as PackedScene
-		if packed != null:
-			root = packed.instantiate() as Node3D
-	if root == null:
-		root = StandIns.tower_source(tower_id, def, level)
+	var source_name := StandIns.tower_source_name(def, level)
+	var root := StandIns.tower_bake_source(tower_id, def, level)
 	var mesh := MergeStatic.bake_uncached(root)
 	var surfaces := MergeStatic.surface_count(mesh)
 	root.free()
@@ -117,7 +110,7 @@ func _bake_tower(tower_id: StringName, level: int, out := "") -> bool:
 	if err != OK:
 		printerr("merge_static: could not write %s (error %d)" % [out, err])
 		return false
-	print("merge_static: %s level %d -> %s  %s" % [tower_id, level, out, MergeStatic.mesh_signature(mesh)])
+	print("merge_static: %s level %d from %s -> %s  %s" % [tower_id, level, source_name, out, MergeStatic.mesh_signature(mesh)])
 	return true
 
 
@@ -153,21 +146,39 @@ func _run_check() -> bool:
 	var reg: DataRegistry = Sim.catalog()
 	var checks := 0
 	var bad := 0
+	var from_scene := 0
+	var compared := 0
 	for id in reg.ids("towers"):
 		var def: TowerDef = reg.towers[id]
 		for level in range(1, def.max_levels + 1):
-			var source_a := StandIns.tower_source(id, def, level)
+			# the same source `--all` writes: the level scene when the data names one, else the
+			# primitive. Checking the stand-in twice would prove nothing about the file on disk.
+			var source_a := StandIns.tower_bake_source(id, def, level)
 			var a := MergeStatic.bake_uncached(source_a)
 			source_a.free()
-			var source_b := StandIns.tower_source(id, def, level)
+			var source_b := StandIns.tower_bake_source(id, def, level)
 			var b := MergeStatic.bake_uncached(source_b)
 			source_b.free()
 			checks += 1
+			if StandIns.tower_source_name(def, level).begins_with("res://"):
+				from_scene += 1
 			if MergeStatic.mesh_signature(a) != MergeStatic.mesh_signature(b):
 				bad += 1
-				printerr("merge_static: %s level %d is not reproducible" % [id, level])
+				printerr("merge_static: %s level %d is not reproducible from %s" % [id, level, StandIns.tower_source_name(def, level)])
 			if MergeStatic.surface_count(a) != 1:
 				bad += 1
 				printerr("merge_static: %s level %d has %d surfaces" % [id, level, MergeStatic.surface_count(a)])
-	print("merge_static: %d bakes checked, %d problems, RESULT: %s" % [checks, bad, "PASS" if bad == 0 else "FAIL"])
+			# and the file on disk, when it is there, is that bake. `assets/baked/` is build
+			# output and is not committed, so a fresh clone has nothing to compare.
+			var out := "%s/tower_%s_%d.res" % [OUT_DIR, String(id).to_snake_case(), level]
+			if ResourceLoader.exists(out):
+				var on_disk := load(out) as ArrayMesh
+				compared += 1
+				if on_disk == null:
+					bad += 1
+					printerr("merge_static: %s does not load" % out)
+				elif MergeStatic.mesh_signature(on_disk) != MergeStatic.mesh_signature(a):
+					bad += 1
+					printerr("merge_static: %s is stale against a fresh bake of %s; run --all" % [out, StandIns.tower_source_name(def, level)])
+	print("merge_static: %d bakes checked (%d from a level scene), %d compared against the files on disk, %d problems, RESULT: %s" % [checks, from_scene, compared, bad, "PASS" if bad == 0 else "FAIL"])
 	return bad == 0
