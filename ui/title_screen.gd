@@ -18,10 +18,14 @@ var _crest: Control = null
 var _side: BoxContainer = null
 var _bottom: BoxContainer = null
 var _prompt: Label = null
+var _difficulty: Label = null
 var _t := 0.0
 
 ## The side of the gear and the side tiles, in game units.
 const SIDE_TILE := 56.0
+## The difficulty label under the logo, in game units.
+const DIFFICULTY_W := 200.0
+const DIFFICULTY_H := 24.0
 
 
 func _ready() -> void:
@@ -108,6 +112,13 @@ func _build() -> void:
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_prompt)
 
+	# the difficulty being played, a plain label (no tabs while there is one tier)
+	_difficulty = UiKit.outlined(UiKit.label("", UiKit.SIZE_SMALL + 1, UiKit.GOLD))
+	_difficulty.name = "Difficulty"
+	_difficulty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_difficulty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_difficulty)
+
 	resized.connect(_layout)
 	_layout()
 
@@ -157,6 +168,7 @@ func _layout() -> void:
 	var logo_h := logo_w * (150.0 / 340.0)
 	var logo_y := 4.0 if wide else crest_size.y + gap
 	_set_box(_logo, Vector2((w - logo_w) * 0.5, logo_y), Vector2(logo_w, logo_h))
+	_set_box(_difficulty, Vector2((w - DIFFICULTY_W) * 0.5, logo_y + logo_h + 2.0), Vector2(DIFFICULTY_W, DIFFICULTY_H))
 	# the prompt, over the board's lower middle
 	var prompt_w := play_size.x
 	if wide:
@@ -195,6 +207,17 @@ func _refresh_tiers() -> void:
 	tiers.sort()
 	if not tiers.is_empty() and not tiers.has(tier):
 		tier = tiers[0]
+	# one non-interactive label for the tier being played; it becomes a picker when a second
+	# tier exists (the tier workstream decides that)
+	if _difficulty != null:
+		var def := _threat_for(data, tier)
+		_difficulty.text = Loc.key(def.name_key) if def != null and def.name_key != "" else ""
+		_difficulty.visible = _difficulty.text != ""
+
+
+func _threat_for(data: Node, value: int) -> ThreatDef:
+	# Data.threats is keyed by tier
+	return data.threats.get(value) as ThreatDef
 
 
 ## The run that plays this tier: the first run whose threat_tiers covers it, by sorted id so
