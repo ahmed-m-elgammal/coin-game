@@ -26,6 +26,7 @@ func open() -> void:
 	if _modal != null:
 		return
 	get_tree().paused = true
+	_hold_stick(true)
 	_show_main()
 
 
@@ -56,6 +57,7 @@ func resume() -> void:
 	_clear()
 	get_tree().paused = false
 	UiState.modal_open = false
+	_hold_stick(false)
 	visible = false
 	resumed.emit()
 
@@ -64,6 +66,7 @@ func _quit() -> void:
 	_clear()
 	get_tree().paused = false
 	UiState.modal_open = false
+	_hold_stick(false)
 	visible = false
 	var game := get_node_or_null("/root/Game")
 	if game != null:
@@ -104,3 +107,11 @@ func _clear() -> void:
 	if _modal != null:
 		_modal.queue_free()
 		_modal = null
+
+
+## The touch stick draws above the HUD and does not update while the tree is paused, so it is
+## hidden for the length of the pause and gets its own visibility back on the next frame.
+func _hold_stick(hold: bool) -> void:
+	var stick := get_node_or_null("../../TouchStick") as CanvasItem
+	if stick != null and hold:
+		stick.visible = false

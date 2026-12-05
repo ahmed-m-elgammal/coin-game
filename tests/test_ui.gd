@@ -524,12 +524,12 @@ func _by_name(root: Node, name: String) -> Node:
 	return root.find_child(name, true, false)
 
 
-func _find_row(root: Node) -> HBoxContainer:
+func _find_row(root: Node) -> BoxContainer:
 	for node in _walk(root):
-		if node is HBoxContainer and (node as HBoxContainer).get_child_count() > 0:
+		if node is BoxContainer and (node as BoxContainer).get_child_count() > 0:
 			var first: Node = node.get_child(0)
 			if first is Button and (first as Button).custom_minimum_size.y >= CardSheet.CARD_HEIGHT_LANDSCAPE:
-				return node as HBoxContainer
+				return node as BoxContainer
 	return null
 
 

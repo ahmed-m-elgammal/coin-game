@@ -23,11 +23,11 @@ const SLIDE_SECONDS := 0.18
 const REVEAL_SECONDS := 0.22
 const REVEAL_STAGGER := 0.09
 ## How much of the screen the sheet takes. The rest is the fight, still running behind it.
-const HEIGHT_RATIO_PORTRAIT := 0.52
+const HEIGHT_RATIO_PORTRAIT := 0.66
 const HEIGHT_RATIO_LANDSCAPE := 0.62
 ## Card tile minimum height: roomy upright, tight on a short landscape screen so name,
 ## two lines of text and the stack count all fit above the bottom edge.
-const CARD_HEIGHT_PORTRAIT := 230.0
+const CARD_HEIGHT_PORTRAIT := 82.0
 const CARD_HEIGHT_LANDSCAPE := 112.0
 
 ## The ids on show, in the order the sheet lists them. Left card first, which is the one an
@@ -39,7 +39,7 @@ var auto_picks: int = 0
 var writes: int = 0
 
 var _panel: PanelContainer = null
-var _row: HBoxContainer = null
+var _row: BoxContainer = null
 var _title: Label = null
 var _auto_label: Label = null
 var _bar: ProgressBar = null
@@ -190,12 +190,35 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	tile.pressed.connect(_on_card.bind(index))
 
 	var box := UiKit.vbox(6)
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 8.0
-	box.offset_top = 6.0
-	box.offset_right = -8.0
-	box.offset_bottom = -6.0
-	tile.add_child(box)
+	var tex: Texture2D = null
+	if card.icon_path != "" and ResourceLoader.exists(card.icon_path):
+		tex = load(card.icon_path) as Texture2D
+	var frame := UiKit.hbox(4 if size.x < 760.0 and not _portrait() else 8)
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.offset_left = 8.0
+	frame.offset_top = 6.0
+	frame.offset_right = -8.0
+	frame.offset_bottom = -6.0
+	tile.add_child(frame)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var icon: TextureRect = null
+	if tex != null:
+		icon = TextureRect.new()
+		icon.name = "Icon"
+		icon.texture = tex
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# a 667 wide phone has 170 px a card: the icon shrinks before the text clips
+		var side := 32.0 if size.x < 760.0 and not _portrait() else 44.0
+		icon.custom_minimum_size = Vector2(side, side)
+	# a wide tile has the icon at the left of the text; a narrow one stacks it above
+	if icon != null:
+		icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		if _portrait():
+			icon.custom_minimum_size = Vector2(48.0, 48.0)
+		frame.add_child(icon)
+	frame.add_child(box)
 
 	var rarity_key := "card.rarity.%s" % Cards.RARITY_KEYS[clampi(int(card.rarity), 0, Cards.RARITY_KEYS.size() - 1)]
 	# rarity left, stack count right, on one row: the description gets the height they saved
@@ -207,13 +230,11 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	top.add_child(top_gap)
 	var held := int(state.card_counts.get(card.id, 0))
 	var stack_params := {"n": held, "max": card.max_stacks}
-	var upright := _portrait()
-	if not upright:
-		top.add_child(UiKit.key_label("card.sheet.stacks", UiKit.SIZE_SMALL - 1, UiKit.GOLD, stack_params))
+	top.add_child(UiKit.key_label("card.sheet.stacks", UiKit.SIZE_SMALL - 1, UiKit.GOLD, stack_params))
 	box.add_child(top)
 	var card_name := UiKit.key_label(card.name_key, UiKit.SIZE_BODY, UiKit.PAPER)
 	card_name.theme_type_variation = &"LabelHead"
-	card_name.add_theme_font_size_override("font_size", UiKit.SIZE_BODY - (3 if _portrait() else 0))
+	card_name.add_theme_font_size_override("font_size", UiKit.SIZE_BODY)
 	# three tiles across a 540 wide canvas leave about 120 px of text: a name that does not
 	# wrap runs under the tile next to it
 	card_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -229,9 +250,6 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	desc.max_lines_visible = 4
 	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(desc)
-	if upright:
-		# three narrow columns have no room for the count beside the rarity: it goes underneath
-		box.add_child(UiKit.key_label("card.sheet.stacks", UiKit.SIZE_SMALL - 1, UiKit.GOLD, stack_params))
 	return tile
 
 
@@ -290,7 +308,10 @@ func _build() -> void:
 	_bar = UiKit.bar(UiKit.GOLD, 8)
 	column.add_child(_bar)
 
-	_row = UiKit.hbox(10)
+	# a plain BoxContainer: a row of three on a wide screen, a column of three upright
+	_row = BoxContainer.new()
+	_row.add_theme_constant_override("separation", 10)
+	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_row)
 
@@ -324,8 +345,11 @@ func _layout() -> void:
 	var box := _panel.get_theme_stylebox("panel") as StyleBoxFlat
 	box.content_margin_top = margin
 	box.content_margin_bottom = margin
+	# upright, the three cards are rows, one under the other, each with its icon on the left
+	_row.vertical = portrait
 	for tile in _row.get_children():
 		(tile as Control).custom_minimum_size.y = CARD_HEIGHT_LANDSCAPE if tight else CARD_HEIGHT_PORTRAIT
+		(tile as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
 
 
 func _slide_in() -> void:
