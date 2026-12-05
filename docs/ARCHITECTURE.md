@@ -822,6 +822,14 @@ is the same block with the tool's own field once the five tools land (T10.2). A 
 `tools`, the only tool ids its runs may buy: five tools in one run cannot each sit inside a band
 the whole lot has to share under one 8% ceiling, so the bench reads one tool's price at a time.
 
+Every case can also be played once, on its own, to see that it runs at all: `bench_smoke.gd --case
+<id|path> [--steps N]` loads the case, plays its deck at each level it names with the case's first
+seed, and exits 0 when every level played, 2 when the case cannot run (no ThreatDef for its tier,
+an unreadable file). It is deliberately one case per process, so a case that dies takes only itself
+down and the shell loop over `tests/bench/cases/*.json` can attribute the failure to the file. It
+checks that a case runs and throws nothing; `bench_runner --case` is what checks what its median
+is, and the two are not a substitute for each other.
+
 `sim/autopilot.gd` is the prototype's own dev autopilot, ported: walk to the enemy closest
 to the castle and stop at 80% of sword range, collect every coin and table instantly, buy the
 cheapest affordable plot up to five times a tick, buy whatever tool it can afford once a tick,
