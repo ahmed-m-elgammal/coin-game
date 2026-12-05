@@ -220,3 +220,9 @@ hero.falconer.name,Falconer,Halconero
 hero.falconer.desc,A falcon that hunts flyers and marks what it lands on,Un halcón que caza voladores y marca lo que toca
 hero.necromancer.name,Necromancer,Nigromante
 hero.necromancer.desc,Raises a skeleton every fourth kill,Alza un esqueleto cada cuatro muertes
+loadout.deck.size,A deck has exactly {n} cards,Un mazo tiene exactamente {n} cartas
+loadout.deck.locked,Locked: clear threat {n} to open it,Bloqueada: supera la amenaza {n} para abrirla
+loadout.deck.duplicate,A card can be in a deck only once,Una carta solo puede estar una vez en el mazo
+loadout.deck.unknown,That card does not exist,Esa carta no existe
+loadout.hero.locked,Locked: clear threat {n} to open this hero,Bloqueado: supera la amenaza {n} para abrir a este héroe
+loadout.hero.unknown,That hero does not exist,Ese héroe no existe

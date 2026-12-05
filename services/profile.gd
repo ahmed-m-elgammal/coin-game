@@ -27,8 +27,22 @@ var banked: Array = []
 var pristine: bool = true
 
 
-## What a banked run changed, for the end-of-run screen.
+## Everything the end-of-run screen needs, in one read (`Game.last_payout`): what the run paid,
+## the wallet after it, and what it opened. `Services.bank_run` fills the money part, and
+## `Game` adds the run facts and the unlocks, which need the registry.
 class Payout extends RefCounted:
+	var outcome: StringName = &""
+	var tier: int = 0
+	var waves_cleared: int = 0
+	## The wallet after this run.
+	var gold_after: int = 0
+	## Copies now held, by id, for the ids this run paid.
+	var copies_after: Dictionary = {}
+	## Cards and heroes this run opened, sorted. Empty when nothing new.
+	var unlocked: Array = []
+	## The highest cleared tier after this run, and whether this run raised it.
+	var cleared_tier_after: int = -1
+	var tier_opened: bool = false
 	var gold: int = 0
 	var copies: Dictionary = {}
 	var copies_total: int = 0
@@ -67,12 +81,16 @@ func bank(run_key: String, gold_paid: int, copy_split: Dictionary, won: bool, ti
 		copies[String(id)] = int(copies.get(String(id), 0)) + n
 		payout.copies[id] = n
 		payout.copies_total += n
+		payout.copies_after[id] = int(copies[String(id)])
 	if bonus_applied:
 		loss_bonus = false
 	if won:
+		payout.tier_opened = tier > cleared_tier
 		cleared_tier = maxi(cleared_tier, tier)
 	else:
 		loss_bonus = true
+	payout.gold_after = gold
+	payout.cleared_tier_after = cleared_tier
 	banked.append(run_key)
 	while banked.size() > BANKED_KEEP:
 		banked.pop_front()

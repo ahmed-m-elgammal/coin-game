@@ -159,3 +159,51 @@ func _default_profile_path() -> String:
 	if DisplayServer.get_name() == "headless":
 		return ProfileStore.HEADLESS_PATH
 	return ProfileStore.PATH
+
+
+## Set the deck. Returns the reasons it was refused (`Loadout.check_deck`), or an empty array
+## when it was saved. A refused deck changes nothing.
+func set_deck(deck: Array) -> Array[Dictionary]:
+	var reg: DataRegistry = Sim.catalog()
+	if profile == null or reg == null:
+		return []
+	var reasons := Loadout.check_deck(deck, reg, profile.cleared_tier)
+	if not reasons.is_empty():
+		return reasons
+	profile.deck = deck.duplicate()
+	profile.pristine = false
+	save_profile()
+	profile_changed.emit()
+	return reasons
+
+
+## Pick the hero for the next run. Same contract as `set_deck`.
+func set_hero(hero: StringName) -> Array[Dictionary]:
+	var reg: DataRegistry = Sim.catalog()
+	if profile == null or reg == null:
+		return []
+	var reasons := Loadout.check_hero(hero, reg, profile.cleared_tier)
+	if not reasons.is_empty():
+		return reasons
+	profile.hero = hero
+	profile.pristine = false
+	save_profile()
+	profile_changed.emit()
+	return reasons
+
+
+## The loadout the next run starts with: the saved deck when it is still legal (a save can hold
+## a deck from before a content change), else the starting deck; the saved hero when it is still
+## open, else empty so the run uses its default; and the saved levels. One read for `Game`.
+func loadout() -> Dictionary:
+	var reg: DataRegistry = Sim.catalog()
+	var out := {"deck": [], "hero": &"", "hero_level": 1, "levels": {}}
+	if profile == null or reg == null:
+		return out
+	if not profile.deck.is_empty() and Loadout.check_deck(profile.deck, reg, profile.cleared_tier).is_empty():
+		out["deck"] = profile.deck.duplicate()
+	if profile.hero != &"" and Loadout.check_hero(profile.hero, reg, profile.cleared_tier).is_empty():
+		out["hero"] = profile.hero
+		out["hero_level"] = profile.level_of(profile.hero)
+	out["levels"] = profile.levels.duplicate()
+	return out

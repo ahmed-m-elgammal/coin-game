@@ -45,6 +45,15 @@ func start_run(run_id: StringName = &"threat", threat_tier: int = 0, seed_value:
 	if reg == null or not reg.is_frozen():
 		push_error("game: the data set is not playable; a run cannot start (ARCHITECTURE 6.3)")
 		return false
+	# a call that names no loadout plays the saved one (docs/META.md 4); a call that names its
+	# deck, hero or levels (a test, the bench, a shot) keeps exactly what it named
+	var services := get_node_or_null("/root/Services")
+	if services != null and deck.is_empty() and hero_id == &"" and levels.is_empty():
+		var saved: Dictionary = services.loadout()
+		deck = saved["deck"]
+		hero_id = saved["hero"]
+		hero_level = maxi(hero_level, int(saved["hero_level"]))
+		levels = saved["levels"]
 	if hero_id == &"":
 		hero_id = next_hero
 	hero_level = maxi(hero_level, next_hero_level)
@@ -170,7 +179,8 @@ func _bank_run() -> Profile.Payout:
 	var won: bool = state.outcome == &"win"
 	var cleared: int = state.waves_total if won else maxi(0, state.wave - 1)
 	var reg: DataRegistry = Sim.catalog()
-	return services.bank_run({
+	var cleared_before: int = services.profile.cleared_tier
+	var payout: Profile.Payout = services.bank_run({
 		"run_key": "%s:%d:%d" % [state.run_id, state.threat_tier, state.seed_value],
 		"won": won,
 		"tier": state.threat_tier,
@@ -178,20 +188,14 @@ func _bank_run() -> Profile.Payout:
 		"boss_died": state.stats.final_boss,
 		"seed": state.seed_value,
 		"deck": state.deck.duplicate(),
-		"owned": _owned_ids(reg, services.profile.cleared_tier),
+		"owned": Loadout.owned_ids(reg, cleared_before),
 	})
-
-
-## Every card and hero the player has: the starting set plus whatever a cleared tier opened
-## (clearing tier t opens everything with `unlock_tier <= t + 1`). Sorted, so the draw is stable.
-func _owned_ids(reg: DataRegistry, cleared_tier: int) -> Array:
-	var ids: Array = []
-	if reg == null:
-		return ids
-	for table in [reg.cards, reg.heroes]:
-		for key in table:
-			var def: Variant = table[key]
-			if def != null and def.unlock_tier <= cleared_tier + 1:
-				ids.append(StringName(key))
-	ids.sort()
-	return ids
+	payout.outcome = state.outcome
+	payout.tier = state.threat_tier
+	payout.waves_cleared = cleared
+	if not payout.already_banked:
+		var before: Array = Loadout.owned_ids(reg, cleared_before)
+		for id in Loadout.owned_ids(reg, payout.cleared_tier_after):
+			if not before.has(id):
+				payout.unlocked.append(id)
+	return payout

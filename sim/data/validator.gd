@@ -144,6 +144,8 @@ static func _check_balance(reg: DataRegistry, problems: Array[String], warnings:
 	for field in ["hp_growth", "loot_growth", "loot_flat_growth", "count_mult", "level_step"]:
 		if _num(bal, field) <= 0.0:
 			_problem(problems, rel, "V3", "%s must be greater than 0, got %s" % [field, _num(bal, field)])
+	if bal.deck_size < maxi(1, bal.hand_size):
+		_problem(problems, rel, "V3", "deck_size %d is smaller than hand_size %d, so a hand could not be drawn" % [bal.deck_size, bal.hand_size])
 	if bal.enemy_knockback < 0.0 or bal.enemy_knockback > 0.6:
 		_problem(problems, rel, "V3", "enemy_knockback %.2f is outside 0..0.6 tiles" % bal.enemy_knockback)
 	if bal.run_camera_zoom < 0.8 or bal.run_camera_zoom > 2.5:

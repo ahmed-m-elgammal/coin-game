@@ -219,6 +219,8 @@ extends Resource
 @export var tower_upgrade_pad_play_margin: float = 1
 @export var tower_upgrade_pad_base_margin: float = 0.75
 @export var hand_size: int = 3
+## Cards in a saved deck (docs/META.md 4). Read by `Loadout.check_deck` only.
+@export var deck_size: int = 8
 @export var reroll_base: int = 5
 @export var reroll_mult: float = 1.5
 ## How long the card sheet waits before it takes the left card for the player (T6.2). The

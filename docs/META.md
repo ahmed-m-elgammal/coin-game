@@ -37,6 +37,13 @@ the deck limits what the card sheet offers (6 offers, the sixth may draw outside
 the loadout power index raises enemy health by `PI^0.7` so a stronger deck faces a harder wave
 instead of a free win. Without that last part levelling is a trap; it is slice 4 and is benched.
 
+**Decision: hero copies (reviewable after a playtest).** The bible gives 60% of a run's copies
+to the deck and 40% to random owned cards, and says nothing about heroes, which also level with
+copies. Decision: owned heroes are in the same random pool as owned cards. Reason: otherwise hero
+levels could never progress. Consequence to watch: with 8 cards and a few heroes owned, a hero
+gets about 1 copy in 10 of the random share, so hero levels are slower than card levels. The split
+is one function, `Rewards.split_copies`, so a playtest can change it in one place.
+
 ## 4. What unlocks when
 
 Content already carries `unlock_tier` (starting 8 cards and Rogue at -1; Tinker and 5 cards at 1;
@@ -50,6 +57,14 @@ and then nothing more. Options: (A, recommended) ship the meta against that ceil
 authoring raise it, since the meta reads `ThreatDef` and needs no change when tiers land;
 (B) add an interim unlock track by cumulative waves. B is a schema change and a rule the bible
 did not choose, so I will not build it unasked.
+
+### One read for the end-of-run screen
+
+`Game.last_payout` (a `Profile.Payout`, set before `run_ended` fires) is the whole read: `outcome`,
+`tier`, `waves_cleared`, `gold` and `copies` (what this run paid), `copies_total`, `gold_after`
+(the wallet), `copies_after` (held copies for the ids this run paid), `unlocked` (cards and heroes
+this run opened), `cleared_tier_after`, `tier_opened`, `first_clear`, `bonus_applied` (the loss
+bonus was paid), and `already_banked`. A screen needs nothing else and calls nothing else.
 
 ## 5. Which tiles become real
 
@@ -99,9 +114,11 @@ hero, `cleared_tier`, `loss_bonus`, quest state. No run state; mid-run save is T
 2. **Level-up**, held until slice 4 is benched and sent with it (or alone with the level cap the bench proves safe). `Services.level_up(id)` with costs from `Balance`, blocked with a reason when
    short; profile levels feed `Game.start_run`. Tests: 1 to 7 costs sum to 1,820 and 92/53/30;
    a levelled deck changes a run's state hash.
-3. **Loadout.** Deck of 8, legality and reasons, hero pick, unlock gate from `cleared_tier`,
-   offer pool limited to the deck with the wild sixth. Needs a field (`wild_offer_index` on
-   `RunDef`), recorded in 6.5.
+3. **Loadout.** Deck of `Balance.deck_size` (8), legality with a reason per refusal, hero pick,
+   unlock gate from `cleared_tier`, the saved loadout reaching `Game.start_run`. The sim already
+   offers only from the deck. The wild sixth offer is slice 3b: it needs a field on `RunDef`
+   and the owned set passed into `Sim.create`, which is a sim signature change, so it is its
+   own reviewed patch.
 4. **Power index.** `PI(L)` and `hp * PI^0.7` in one sim function; bench before and after, tier 0
    clear rate within the bible's target.
 5. **Screens.** Heroes, Cards, Home. Test: `test_ui` checks, no literal text, size sweep shots.
