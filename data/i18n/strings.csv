@@ -38,6 +38,8 @@ spike.readout.unit,"unit ({x}, {y})   stick ({sx}, {sy})   world ({wx}, {wy})","
 hud.wave.count,Wave {n}/{total},Oleada {n}/{total}
 hud.castle.hp,{n}/{max},{n}/{max}
 hud.build,Build,Construir
+hud.build.need,Need {n},Faltan {n}
+hud.build.wait,Wait {s}s,Espera {s}s
 hud.music.on,Music on,Música activada
 hud.music.off,Music off,Música desactivada
 hud.sound.on,Sound on,Sonido activado

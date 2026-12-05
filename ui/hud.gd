@@ -35,8 +35,6 @@ var _coins: Label = null
 var _wave: Label = null
 var _hp: Label = null
 var _hp_bar: ProgressBar = null
-var _music: Button = null
-var _sound: Button = null
 var _build: Button = null
 var _active: Button = null
 var _sweep: CooldownSweep = null
@@ -68,9 +66,6 @@ func _ready() -> void:
 		game.run_ended.connect(_on_run_ended)
 		game.run_abandoned.connect(_on_run_abandoned)
 	var sfx := get_node_or_null("/root/Sfx")
-	if sfx != null:
-		sfx.settings_changed.connect(_refresh_switches)
-	_refresh_switches()
 	set_process(true)
 
 
@@ -135,14 +130,6 @@ func _build_bar() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(spacer)
 
-	_music = UiKit.switch_button(44)
-	_music.name = "MusicSwitch"
-	_music.pressed.connect(_on_music_pressed)
-	top.add_child(_music)
-	_sound = UiKit.switch_button(44)
-	_sound.name = "SoundSwitch"
-	_sound.pressed.connect(_on_sound_pressed)
-	top.add_child(_sound)
 	# pause sits last, in the corner, a full touch target; the bar's own height is fixed
 	_pause_btn = GButton.new()
 	_pause_btn.kind = GButton.Kind.SECONDARY
@@ -171,9 +158,6 @@ func _build_bar() -> void:
 ## from the pause menu) so the numbers and the pause button are never clipped.
 func _fit_bar() -> void:
 	var narrow := size.x < 520.0
-	if _music != null:
-		_music.visible = not narrow
-		_sound.visible = not narrow
 	if _hp_bar != null:
 		_hp_bar.visible = not narrow
 		_hp_bar.custom_minimum_size.x = 64.0
@@ -222,6 +206,7 @@ func _sync(st: SimState, delta: float = 1.0 / 60.0) -> void:
 		_coins.text = coins_text
 		writes += 1
 	_sync_active(st)
+	_sync_build(st)
 	var wave_text: String = Loc.key("hud.wave.count", {"n": st.wave, "total": st.waves_total})
 	if wave_text != _last_wave_text:
 		_last_wave_text = wave_text
@@ -314,28 +299,6 @@ func _on_build_pressed() -> void:
 		sfx.haptic(st.bal.haptic_ms_tap)
 
 
-func _on_music_pressed() -> void:
-	var sfx := get_node_or_null("/root/Sfx")
-	if sfx != null:
-		sfx.toggle_music()
-
-
-func _on_sound_pressed() -> void:
-	var sfx := get_node_or_null("/root/Sfx")
-	if sfx != null:
-		sfx.toggle_muted()
-
-
-func _refresh_switches() -> void:
-	var sfx := get_node_or_null("/root/Sfx")
-	if sfx == null or _music == null or _sound == null:
-		return
-	UiKit.set_switch(_music, sfx.music_on, UiKit.GOLD)
-	UiKit.set_switch(_sound, not sfx.muted, UiKit.PAPER)
-	_music.tooltip_text = Loc.key("hud.music.on" if sfx.music_on else "hud.music.off")
-	_sound.tooltip_text = Loc.key("hud.sound.on" if sfx.muted else "hud.sound.off")
-
-
 # --- run lifecycle ----------------------------------------------------------------------
 
 func _on_run_started(st: SimState) -> void:
@@ -362,6 +325,48 @@ func _on_run_abandoned() -> void:
 ## Shows the active button when the run can use one, and puts the cooldown on its face. The
 ## button's visibility is the hero's data flag and the hero's level, read from the state, so no
 ## control is hardcoded to a hero id.
+## The build button says what a press will do: ready (orange), cannot afford yet (grey, the
+## price still short) or cooling down (grey, seconds left). Nothing here is invented: it reads
+## the pads and the purse.
+func _sync_build(st: SimState) -> void:
+	if _build == null or st.player == null:
+		return
+	var ready := false
+	var short := INF
+	var wait := INF
+	for pad in st.pads:
+		if not pad.active or pad.done:
+			continue
+		if pad.cool > 0.0:
+			wait = minf(wait, pad.cool)
+			continue
+		var need: float = pad.cost - pad.paid - st.player.coins
+		if need <= 0.0:
+			ready = true
+		else:
+			short = minf(short, need)
+	var key := "hud.build"
+	var params := {}
+	var variation := &"BtnPrimary"
+	if not ready:
+		variation = &"BtnLocked"
+		if short < INF:
+			key = "hud.build.need"
+			params = {"n": Loc.num(ceilf(short))}
+		elif wait < INF:
+			key = "hud.build.wait"
+			params = {"s": ceili(wait)}
+	var text := Loc.key(key, params)
+	if _build.text != text:
+		_build.text = text
+	if _build.theme_type_variation != variation:
+		_build.theme_type_variation = variation
+		if ready:
+			_build.remove_theme_color_override("font_color")
+		else:
+			_build.add_theme_color_override("font_color", UiTokens.CREAM_DIM)
+
+
 func _sync_active(st: SimState) -> void:
 	if _active == null:
 		return

@@ -160,7 +160,7 @@ func _check_layout() -> void:
 	var screen := world.get_node("HUD/SafeArea/Screen") as Control
 	var rect: Rect2 = screen.get_rect()
 	var buttons := _all_buttons(screen)
-	_check(buttons.size() >= 3, "only %d buttons are on screen" % buttons.size())
+	_check(buttons.size() >= 2, "only %d buttons are on screen" % buttons.size())
 	var small: Array[String] = []
 	for button in buttons:
 		var size: Vector2 = (button as Control).size

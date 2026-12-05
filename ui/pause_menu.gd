@@ -34,6 +34,8 @@ func _show_main() -> void:
 	_clear()
 	_modal = GModal.make("pause.title")
 	_modal.body.add_child(_button("pause.resume", GButton.Kind.PRIMARY, resume, "Resume"))
+	_modal.body.add_child(_toggle("settings.music", "MusicToggle", "music"))
+	_modal.body.add_child(_toggle("settings.sound", "SoundToggle", "sound"))
 	_modal.body.add_child(_button("pause.settings", GButton.Kind.SECONDARY, _on_settings, "SettingsButton"))
 	_modal.body.add_child(_button("pause.quit", GButton.Kind.DANGER, _show_confirm, "Quit"))
 	_add(_modal)
@@ -89,6 +91,32 @@ func _back_from_settings(screen: Node) -> void:
 	screen.process_mode = Node.PROCESS_MODE_INHERIT
 	UiState.modal_open = true
 	_show_main()
+
+
+## A sound row in the pause menu: "Music: On". Pressing it flips the setting and rewrites the row.
+func _toggle(key: String, node_name: String, what: String) -> GButton:
+	var b := _button(key, GButton.Kind.SECONDARY, func(): pass, node_name)
+	UiKit.used_keys.append(key)
+	UiKit.used_keys.append("settings.on")
+	UiKit.used_keys.append("settings.off")
+	var refresh := func():
+		var sfx := get_node_or_null("/root/Sfx")
+		if sfx == null:
+			return
+		var on: bool = sfx.music_on if what == "music" else not sfx.muted
+		b.text = "%s: %s" % [Loc.key(key), Loc.key("settings.on" if on else "settings.off")]
+	for c in b.pressed.get_connections():
+		b.pressed.disconnect(c["callable"])
+	b.pressed.connect(func():
+		var sfx := get_node_or_null("/root/Sfx")
+		if sfx != null:
+			if what == "music":
+				sfx.toggle_music()
+			else:
+				sfx.toggle_muted()
+		refresh.call())
+	refresh.call()
+	return b
 
 
 func _button(key: String, kind: GButton.Kind, handler: Callable, node_name: String) -> GButton:
