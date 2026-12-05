@@ -126,6 +126,10 @@ func _state_with(mods: CardMods, seed_value: int = 2026) -> SimState:
 
 ## The amount a probe card states for a field, by its declared mode.
 func _probe_amount(field: StringName) -> float:
+	# a card that states the count the baseline volley already fires would be invisible against a
+	# deck with no Arrow Rain, so the probe states a count above the baseline
+	if field == &"arrow_rain_shots":
+		return float(bal.arrow_rain_baseline_shots + 2)
 	match EffectFields.mode_of(field):
 		CardEffect.Mode.MUL:
 			return PROBE_MUL

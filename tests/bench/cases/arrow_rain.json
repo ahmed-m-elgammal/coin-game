@@ -21,10 +21,10 @@
     "arrow_rain_shots": 5,
     "arrow_rain_every": 3
   },
-  "assert": "the volley fires three arrows on every fourth shot at level 1 and five on every third at level 7, so the arrows per shot rise by the bible's 1.11 ratio, and arrows fired per wave is at least 1.10 times the same seeds with no deck, against 1.00 if the volley never fired",
+  "assert": "the volley fires three arrows on every fourth shot at level 1 and five on every third at level 7, so the arrows per shot rise by the bible's 1.11 ratio, and arrows fired per wave is at least 1.10 times the same seeds with no deck, where no deck now fires the baseline one extra arrow every fourth shot, against 1.00 if the volley never fired at all",
   "measure": {
     "field": "arrows",
     "min_ratio": 1.1,
-    "reason": "the card fires 3 arrows every 4 shots at level 1 and 5 every 3 at level 7, so arrows in the air per wave have to sit at least a tenth above the same seeds with no deck, which fire one arrow a shot"
+    "reason": "the card fires 3 arrows every 4 shots at level 1 and 5 every 3 at level 7, so arrows in the air per wave have to sit at least a tenth above the same seeds with no deck, which fire the baseline one extra arrow every fourth shot rather than a bare one arrow a shot"
   }
 }

@@ -303,3 +303,14 @@ simulation functions (`enemy_stats_into`, `pick_enemy_kind`, `count_mult`, `spaw
 `tests/test_threat_mods.gd` pins each kind; V22 validates the data. No shipped balance number changed.
 Open: bible secondary effects with no kind (clear heal halved, castle damage +10%, Swarm health -8%
 via a second `hp` row).
+
+## A deck with no Arrow Rain fires a baseline volley
+
+The volley gate used to be the card's alone: with no Arrow Rain in the deck an archer tower fired one arrow a
+shot, which took away a volley the tower's own numbers were tuned around and made the game about a fifth
+harder for every deck without the card. The tower now fires `Balance.arrow_rain_baseline_shots` (2: the shot
+plus one extra) every `Balance.arrow_rain_every` shots, and the card states its own count on top of that.
+Measured on a twelve-case sample, the no-deck reference's mean waves go from 13.65 to 17.91, against 18.89 in
+the table before the volley gate changed; Arrow Rain's arrows per wave sit at 1.76x the reference rather than
+2.13x, so the card is still worth taking. `tests/test_arrow_rain_volley.gd` pins the baseline and the card's
+own numbers.

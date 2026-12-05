@@ -88,17 +88,18 @@ static func update_buildings(st: SimState, dt: float) -> void:
 		# the arrow-rain card turns every fourth archer shot into a volley; the reworked card
 		# states how many arrows that volley is, and the prototype's three is the fallback
 		b.volley += 1
-		# Only a card fires the volley: `rain_shots` is 0 on a deck without Arrow Rain, and the
-		# balance's interval is what the card's own interval falls back to, not a volley of its
-		# own. A run with no card fires one arrow a shot, which is what makes the card visible.
-		if rain_shots > 0 and b.s_arrow_rain and b.volley % maxi(2, rain_every) == 0:
+		# Every `rain_every` shots an archer tower fires a volley: the card's own arrow count when
+		# the deck holds Arrow Rain, and `arrow_rain_baseline_shots` when it does not. The
+		# baseline is the floor the tower's numbers were tuned at, so a deck with no card fires
+		# one extra arrow every fourth shot rather than falling below what the tower is worth.
+		if b.s_arrow_rain and b.volley % maxi(2, rain_every) == 0:
 			var others: Array = st.sort_scratch
 			others.clear()
 			for e in st.enemies:
 				if e != best and not e.submerged and SimCollision.dist(b.x, b.y, e.x, e.y) < b.s_range:
 					others.append(e)
 			_sort_by_distance(st, others, b.x, b.y)
-			var volley: int = rain_shots
+			var volley: int = rain_shots if rain_shots > 0 else maxi(2, bal.arrow_rain_baseline_shots)
 			for i in range(1, volley):
 				var target = others[i - 1] if others.size() >= i else best
 				_fire(st, b, target, scale)

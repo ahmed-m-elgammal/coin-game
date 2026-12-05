@@ -224,6 +224,10 @@ extends Resource
 @export var transfer_pad_mult: float = 1.6
 @export var pierce_radius: float = 1.4
 @export var arrow_rain_every: int = 4
+## The volley a deck with no Arrow Rain still fires: every `arrow_rain_every` shots an archer
+## tower fires this many arrows instead of one. It is the floor the tower's own numbers assume,
+## so a run that holds no card is not worse than the tower was tuned to be.
+@export var arrow_rain_baseline_shots: int = 2
 @export var drop_castle_pad: float = 0.2
 @export var coin_claim_age: float = 0.4
 @export var dog_per_enemy: int = 2
