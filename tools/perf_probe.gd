@@ -44,6 +44,9 @@ extends SceneTree
 ##   --spread N        widen the enemy ring N times, so part of the wave is off screen
 ##   --seed N          the world run's seed
 ##
+##   --census          also list the visible draw sources of a world frame by owner, each
+##                     surface once for colour and once more if it casts a shadow
+##
 ## Exit: 0 ran, 2 could not run.
 
 const MAIN_SCENE := "res://scenes/main.tscn"
@@ -75,6 +78,7 @@ var _enemies := 0
 var _cull := true
 var _spread := 1.0
 var _seed: int = Bench.SEED
+var _census := false
 var _frame := 0
 var _sample_start_usec := 0
 var _main: Node = null
@@ -95,6 +99,8 @@ func _initialize() -> void:
 		match arg:
 			"--loop":
 				_loop = true
+			"--census":
+				_census = true
 			"--render":
 				_render = true
 			"--no-readout":
@@ -374,6 +380,55 @@ func _sync_cost(pool, enemies: Array, cam: Camera3D) -> float:
 	return float(Time.get_ticks_usec() - t) / 200.0
 
 
+## Visible draw sources under the scene root, grouped by top-level owner and mesh.
+## A mesh surface is one colour draw call, plus one for the shadow pass when the node casts a
+## shadow, plus one more per surface while a material overlay is set. It is the count the
+## renderer's own monitor reports, split by who owns the nodes, so a cut can be aimed.
+func _print_census() -> void:
+	var groups := {}
+	_census_walk(_main, _main, groups)
+	var keys: Array = groups.keys()
+	keys.sort_custom(func(a, b): return groups[a][0] > groups[b][0])
+	var total := 0
+	for k in keys:
+		total += groups[k][0]
+	print("census: %d draw calls counted from %d owners (monitor above is the truth)" % [total, keys.size()])
+	for k in keys.slice(0, 18):
+		print("census: %5d draws %5d nodes  %s" % [groups[k][0], groups[k][1], k])
+
+
+func _census_walk(node: Node, root: Node, groups: Dictionary) -> void:
+	if node is Node3D and not (node as Node3D).visible:
+		return
+	var calls := 0
+	if node is MultiMeshInstance3D:
+		var mm: MultiMesh = (node as MultiMeshInstance3D).multimesh
+		if mm != null and mm.mesh != null and mm.visible_instance_count != 0:
+			calls = mm.mesh.get_surface_count()
+			if (node as MultiMeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				calls *= 2
+	elif node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			var surfaces := mi.mesh.get_surface_count()
+			calls = surfaces
+			if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				calls += surfaces
+			if mi.material_overlay != null:
+				calls += surfaces
+	if calls > 0:
+		var rel := String(root.get_path_to(node)).split("/")
+		var mesh: Mesh = (node as MeshInstance3D).mesh if node is MeshInstance3D else (node as MultiMeshInstance3D).multimesh.mesh
+		var what := mesh.resource_path.get_file() if mesh.resource_path != "" else mesh.get_class()
+		var key := "%s  %s%s" % [rel[0], what, "  (multimesh)" if node is MultiMeshInstance3D else ""]
+		if not groups.has(key):
+			groups[key] = [0, 0]
+		groups[key][0] += calls
+		groups[key][1] += 1
+	for c in node.get_children():
+		_census_walk(c, root, groups)
+
+
 func _report_render() -> void:
 	var frames := _frames
 	var elapsed := float(Time.get_ticks_usec() - _sample_start_usec) / 1000000.0
@@ -405,6 +460,8 @@ func _report_render() -> void:
 		pool.cull = was
 		print("enemy sync per call: %.1f us with the cull, %.1f us without (%.1f us saved)" % [
 			on_us, off_us, off_us - on_us])
+	if _census and _main != null:
+		_print_census()
 	var sc = _main.get("scenery") if _main != null else null
 	if sc != null:
 		print("scenery %d sectors, %d in view, %d MultiMesh nodes" % [
