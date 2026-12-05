@@ -48,7 +48,7 @@ func _draw() -> void:
 	# the name is scaled to the width it is given, so a narrow phone never clips it
 	var fs := NAME_SIZE
 	var tw := font.get_string_size(_name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var coin_room := 64.0
+	var coin_room := 0.0
 	var avail := w - coin_room - 24.0
 	if tw > avail:
 		fs = int(float(fs) * avail / tw)
@@ -57,7 +57,6 @@ func _draw() -> void:
 	var x0 := (w - total) * 0.5 + coin_room
 	var base_y := 98.0 + bob
 
-	_coin_stack(Vector2(x0 - 34.0, base_y - 18.0))
 
 	var pos := Vector2(x0, base_y)
 	# the stepped extrusion: the same word, darker, pushed down
