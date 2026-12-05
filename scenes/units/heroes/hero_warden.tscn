@@ -1,5 +1,17 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=5 format=3]
 
-[ext_resource type="PackedScene" path="res://scenes/units/character.tscn" id="1_hero"]
+[ext_resource type="Script" path="res://render/units.gd" id="1_units"]
+[ext_resource type="PackedScene" path="res://assets/models/heroes/hero_warden.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://assets/models/heroes/anim_rig_medium_movement.glb" id="3_movement"]
+[ext_resource type="PackedScene" path="res://assets/models/heroes/anim_rig_medium_general.glb" id="4_general"]
 
-[node name="Hero_warden" instance=ExtResource("1_hero")]
+[node name="Hero_warden" type="Node3D" node_paths=PackedStringArray("model", "animation_player")]
+script = ExtResource("1_units")
+unit_id = &"barbarian"
+model = NodePath("Model")
+animation_player = NodePath("AnimationPlayer")
+clip_sources = Array[PackedScene]([ExtResource("3_movement"), ExtResource("4_general")])
+
+[node name="Model" parent="." instance=ExtResource("2_model")]
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
