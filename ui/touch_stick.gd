@@ -28,20 +28,32 @@ signal tapped(at: Vector2)
 const REST_MARGIN := Vector2(150.0, 150.0)
 ## Below this fraction of the radius the stick reads as zero, so a resting thumb cannot walk.
 const DEAD_ZONE := 0.15
-## How faint the ring is while nothing is touching it, and how fast it comes up.
-const IDLE_ALPHA := 0.42
+## How fast the ring comes up, and how much of its colour it keeps before a thumb has ever
+## landed on it. Nothing: the prototype draws no stick at all until a finger lands, and the
+## ring is a mark for the thumb rather than a thing standing on the screen. The base stays
+## where it is, so once it has been seen it stays seen (port plan 3.2).
 const FADE_RATE := 8.0
+const IDLE_ALPHA := 0.0
+## The prototype's stick (`input.ts` `JOY_RADIUS`, `#joy` in `style.css`) is a 100 px circle
+## in a 375 px wide window: a 3 px white edge at 50% over a 12% black, with a knob at 40% of
+## the radius in white at 60%. The project's design width is 540, so every number here is the
+## prototype's times 540 / 375.
+const PROTOTYPE_SCALE := 540.0 / 375.0
+const KNOB_SCALE := 0.4
 
-@export var radius := 90.0
-@export var base_color := Color(0.06, 0.12, 0.05, 0.22)
-@export var ring_color := Color(1.0, 1.0, 1.0, 0.55)
-@export var knob_color := Color(1.0, 1.0, 1.0, 0.85)
+@export var radius := 50.0 * PROTOTYPE_SCALE
+@export var ring_width := 3.0 * PROTOTYPE_SCALE
+@export var base_color := Color(0.0, 0.0, 0.0, 0.12)
+@export var ring_color := Color(1.0, 1.0, 1.0, 0.5)
+@export var knob_color := Color(1.0, 1.0, 1.0, 0.6)
 
 ## The current stick vector. Read this instead of connecting the signal if a caller polls.
 var dir := Vector2.ZERO
 
 var _touch_index := -1
 var _active := false
+## Has a thumb ever landed? Until one has, the ring has nothing to mark and is not drawn.
+var _seen := false
 var _dragged := false
 var _base := Vector2.ZERO
 var _origin := Vector2.ZERO
@@ -68,7 +80,7 @@ func _process(delta: float) -> void:
 		_touch_index = -1
 		_set_dir(Vector2.ZERO)
 		_reset_rest()
-	var want: float = 1.0 if _active else IDLE_ALPHA
+	var want: float = 1.0 if _active or _seen else IDLE_ALPHA
 	if is_equal_approx(_alpha, want):
 		return
 	_alpha = lerpf(_alpha, want, minf(1.0, delta * FADE_RATE))
@@ -108,8 +120,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	draw_circle(_base, radius, _tint(base_color))
-	draw_arc(_base, radius, 0.0, TAU, 64, _tint(ring_color), 2.0, true)
-	draw_circle(_knob, radius * 0.42, _tint(knob_color))
+	# the prototype's edge is a border inside the circle, so the stroke sits on the inside
+	draw_arc(_base, radius - ring_width * 0.5, 0.0, TAU, 64, _tint(ring_color), ring_width, true)
+	draw_circle(_knob, radius * KNOB_SCALE, _tint(knob_color))
 
 
 func _tint(color: Color) -> Color:
@@ -119,6 +132,7 @@ func _tint(color: Color) -> Color:
 func _begin(index: int, at: Vector2) -> void:
 	_touch_index = index
 	_active = true
+	_seen = true
 	_dragged = false
 	_origin = at
 	_knob = _base
