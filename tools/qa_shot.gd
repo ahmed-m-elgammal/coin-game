@@ -50,6 +50,7 @@ func _audit(name: String) -> void:
 		var ins: Dictionary = sa.insets()
 		safe = Rect2(ins.left, ins.top, vp.size.x - ins.left - ins.right, vp.size.y - ins.top - ins.bottom)
 	var issues: Array = []
+	var samples: Array = []
 	var stack: Array = [_world.get_node("HUD")]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -93,6 +94,10 @@ func _audit(name: String) -> void:
 			font_size = (ctl as Button).get_theme_font_size("font_size")
 			wrap = (ctl as Button).autowrap_mode != TextServer.AUTOWRAP_OFF
 		if text != "":
+			samples.append({"node": path, "text": text.left(40), "font_px": font_size * minf(scale.x, scale.y), "box_px": [r.size.x * scale.x, r.size.y * scale.y]})
+		elif ctl.name.begins_with("Tile") or ctl.get_parent().name in ["Side", "Bottom"]:
+			samples.append({"node": path, "text": "", "font_px": 0, "box_px": [r.size.x * scale.x, r.size.y * scale.y]})
+		if text != "":
 			var font := ctl.get_theme_font("font")
 			if font_size > 0 and font_size < MIN_FONT:
 				issues.append(data.merged({"kind": "tiny_text", "text": text, "font_size": font_size}))
@@ -102,5 +107,5 @@ func _audit(name: String) -> void:
 					issues.append(data.merged({"kind": "text_overflow", "text": text, "text_size": [ext.x, ext.y]}))
 	var f := FileAccess.open("%s-%s.audit.json" % [_prefix, name], FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"screen": name, "viewport": [vp.size.x, vp.size.y], "scale": [scale.x, scale.y], "safe": [safe.position.x, safe.position.y, safe.size.x, safe.size.y], "issues": issues}, "  "))
+		f.store_string(JSON.stringify({"screen": name, "viewport": [vp.size.x, vp.size.y], "scale": [scale.x, scale.y], "safe": [safe.position.x, safe.position.y, safe.size.x, safe.size.y], "issues": issues, "samples": samples}, "  "))
 		f.close()
