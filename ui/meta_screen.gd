@@ -348,16 +348,19 @@ func _fill_bestiary(profile: Profile, reg: DataRegistry) -> void:
 		var text := UiKit.vbox(2)
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text.add_child(UiKit.label(Loc.key(def.name_key), UiKit.SIZE_BODY, UiKit.PAPER if open else UiKit.DIM))
-		var parts: Array[String] = [Loc.key("meta.bestiary.wave", {"n": def.from_wave}), Loc.key("meta.bestiary.hp", {"n": Loc.num(snappedf(def.hp_mult, 0.1))})]
 		UiKit.used_keys.append_array(["meta.bestiary.wave", "meta.bestiary.hp", "meta.bestiary.armour", "meta.bestiary.flies"])
-		if def.armour > 0:
-			parts.append(Loc.key("meta.bestiary.armour", {"n": def.armour}))
-		if def.flying:
-			parts.append(Loc.key("meta.bestiary.flies"))
+		# a locked kind is known by name and by when it arrives; what it does is the discovery
+		var parts: Array[String] = [Loc.key("meta.bestiary.wave", {"n": def.from_wave})]
+		if open:
+			parts.append(Loc.key("meta.bestiary.hp", {"n": Loc.num(snappedf(def.hp_mult, 0.1))}))
+			if def.armour > 0:
+				parts.append(Loc.key("meta.bestiary.armour", {"n": def.armour}))
+			if def.flying:
+				parts.append(Loc.key("meta.bestiary.flies"))
 		text.add_child(UiKit.label("  ·  ".join(parts), UiKit.SIZE_SMALL, UiKit.GOLD if open else UiKit.DIM))
-		var does := _enemy_does(def)
+		var does := _enemy_does(def) if open else ""
 		if does != "":
-			text.add_child(UiKit.label(does, UiKit.SIZE_SMALL, UiKit.PAPER if open else UiKit.DIM))
+			text.add_child(UiKit.label(does, UiKit.SIZE_SMALL, UiKit.PAPER))
 		if not open:
 			text.add_child(UiKit.key_label("meta.locked", UiKit.SIZE_SMALL, UiKit.DIM, {"n": Loadout.tier_to_clear(def.tier)}))
 		row.add_child(text)
