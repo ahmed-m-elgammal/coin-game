@@ -52,6 +52,16 @@ title.game.name,Coinkeep,Coinkeep
 title.tagline,One hero. One castle. Twenty waves.,Un héroe. Un castillo. Veinte oleadas.
 title.threat.label,Threat,Amenaza
 title.play,Play,Jugar
+title.prompt,Tap to start your adventure,Toca para empezar tu aventura
+title.soon,Soon,Pronto
+title.tile.rewards,Rewards,Premios
+title.tile.daily,Daily,Diario
+title.tile.achievements,Achievements,Logros
+title.tile.shop,Shop,Tienda
+title.tile.collection,Collection,Colección
+title.tile.upgrade,Upgrade,Mejoras
+title.tile.heroes,Heroes,Héroes
+title.hero.level,Lv {n},Nv {n}
 run_end.win.title,The castle holds,El castillo resiste
 run_end.loss.title,The castle fell,El castillo cayó
 run_end.waves,Waves cleared {n} of {total},Oleadas superadas {n} de {total}

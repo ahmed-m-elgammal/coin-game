@@ -36,8 +36,8 @@ const SHOWCASE_TOWERS := 4
 const SHOWCASE_ENEMIES := 5
 ## The castle sits this far below the screen's middle, in half-heights, so it centres in the
 ## room between the logo and the Play button instead of in the whole screen.
-const SHOWCASE_LOWER := 0.08
-const SHOWCASE_ZOOM := 1.12
+const SHOWCASE_LOWER := 0.17
+const SHOWCASE_ZOOM := 0.95
 const SHOWCASE_ORBIT_RATE := 0.12
 
 ## How high a plot's price floats above it. The prototype anchors its label 0.3 tiles up and
@@ -165,7 +165,7 @@ func start_showcase() -> void:
 	rig.follow = false
 	rig.zoom = SHOWCASE_ZOOM
 	rig.camera.size = CameraRig.size_for_viewport(get_viewport().get_visible_rect().size) / rig.zoom
-	rig.camera.v_offset = -SHOWCASE_LOWER * rig.camera.size
+	rig.camera.v_offset = SHOWCASE_LOWER * rig.camera.size
 	rig.global_position = Vector3(run.bal.base_x, 0.0, run.bal.base_y)
 
 

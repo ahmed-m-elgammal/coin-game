@@ -27,7 +27,7 @@ var _t := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(0.0, 190.0)
+	custom_minimum_size = Vector2(ART_W * 0.5, ART_H * 0.5)
 	_name_text = Loc.key("title.game.name")
 	_tag_text = Loc.key("title.tagline")
 	UiKit.used_keys.append("title.game.name")
@@ -41,9 +41,23 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## The art is drawn in a 340 x 150 box and scaled to whatever box the layout gives it, so it
+## fills a phone's width and a tablet's header alike.
+const ART_W := 340.0
+const ART_H := 150.0
+
+
 func _draw() -> void:
+	var k := minf(size.x / ART_W, size.y / ART_H)
+	var origin := Vector2((size.x - ART_W * k) * 0.5, (size.y - ART_H * k) * 0.5)
+	draw_set_transform(origin, 0.0, Vector2(k, k))
+	_draw_art()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_art() -> void:
 	var font := ThemeDB.fallback_font
-	var w := size.x
+	var w := ART_W
 	var bob := sin(_t * 1.6) * 3.0
 	# the name is scaled to the width it is given, so a narrow phone never clips it
 	var fs := NAME_SIZE
@@ -55,7 +69,7 @@ func _draw() -> void:
 		tw = font.get_string_size(_name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var total := tw + coin_room
 	var x0 := (w - total) * 0.5 + coin_room
-	var base_y := 98.0 + bob
+	var base_y := 78.0 + bob
 
 
 	var pos := Vector2(x0, base_y)

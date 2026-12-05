@@ -13,6 +13,15 @@ var tier: int = 0
 
 var _play: Button = null
 var _settings: Button = null
+var _logo: TitleLogo = null
+var _crest: Control = null
+var _side: BoxContainer = null
+var _bottom: HBoxContainer = null
+var _prompt: Label = null
+var _t := 0.0
+
+## The side of the gear and the side tiles, in game units.
+const SIDE_TILE := 56.0
 
 
 func _ready() -> void:
@@ -48,43 +57,125 @@ func _build() -> void:
 	ambience.name = "Ambience"
 	add_child(ambience)
 
-	var margin := MarginContainer.new()
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_top", 28)
-	margin.add_theme_constant_override("margin_bottom", 24)
-	UiKit.full_rect(self, margin, false)
+	# the logo: top centre, as wide as the room between the corners allows
+	_logo = TitleLogo.new()
+	_logo.name = "Logo"
+	add_child(_logo)
 
-	var column := UiKit.vbox(0)
-	margin.add_child(column)
-	var logo := TitleLogo.new()
-	logo.name = "Logo"
-	column.add_child(logo)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(spacer)
-	var play_row := MarginContainer.new()
-	play_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	play_row.add_theme_constant_override("margin_left", 6)
-	play_row.add_theme_constant_override("margin_right", 6)
-	_play = GameButton.make("title.play", true, 40, GameButton.Mark.PLAY)
-	_play.name = "Play"
-	_play.custom_minimum_size = Vector2(0.0, 92.0)
-	_play.pressed.connect(_on_play)
-	play_row.add_child(_play)
-	column.add_child(play_row)
+	# the hero's crest, top left: the name and level of whoever will walk into the run
+	_crest = HeroCrest.new()
+	_crest.name = "Crest"
+	add_child(_crest)
 
 	# settings is a gear in the corner of the world, not a row of the menu
 	_settings = GameButton.make("", false, 20, GameButton.Mark.GEAR)
 	_settings.name = "Settings"
-	_settings.custom_minimum_size = Vector2(52.0, 52.0)
-	_settings.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_settings.offset_left = -52.0
-	_settings.offset_bottom = 52.0
-	_settings.offset_top = 0.0
-	_settings.offset_right = 0.0
+	_settings.custom_minimum_size = Vector2(SIDE_TILE, SIDE_TILE)
 	_settings.pressed.connect(_on_settings)
 	add_child(_settings)
+
+	# the side menu: three tiles, locked until the systems behind them exist
+	_side = BoxContainer.new()
+	_side.name = "Side"
+	_side.add_theme_constant_override("separation", 10)
+	_side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_side.add_child(MenuTile.make("title.tile.rewards", MenuTile.Icon.GIFT, true))
+	_side.add_child(MenuTile.make("title.tile.daily", MenuTile.Icon.CALENDAR, true))
+	_side.add_child(MenuTile.make("title.tile.achievements", MenuTile.Icon.TROPHY, true))
+	add_child(_side)
+
+	# the bottom menu
+	_bottom = HBoxContainer.new()
+	_bottom.name = "Bottom"
+	_bottom.add_theme_constant_override("separation", 10)
+	_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bottom.add_child(MenuTile.make("title.tile.shop", MenuTile.Icon.SHOP, true))
+	_bottom.add_child(MenuTile.make("title.tile.collection", MenuTile.Icon.CARDS, true))
+	_bottom.add_child(MenuTile.make("title.tile.upgrade", MenuTile.Icon.UPGRADE, true))
+	_bottom.add_child(MenuTile.make("title.tile.heroes", MenuTile.Icon.HEROES, true))
+	add_child(_bottom)
+
+	# the one dominant action
+	_play = GameButton.make("title.play", true, 44, GameButton.Mark.PLAY)
+	_play.name = "Play"
+	_play.pressed.connect(_on_play)
+	add_child(_play)
+
+	# a soft prompt over the board
+	UiKit.used_keys.append("title.prompt")
+	_prompt = UiKit.outlined(UiKit.label(Loc.key("title.prompt"), 17, Color(1.0, 0.97, 0.88)))
+	_prompt.name = "Prompt"
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_prompt)
+
+	resized.connect(_layout)
+	_layout()
+
+
+## Lay the pieces out for the shape of the screen. Every piece is anchored to an edge or a
+## corner and sized from the room it has, so the same code serves a phone on its side, a
+## tablet, a desktop window and an upright phone. A wide frame puts the side menu down the
+## left edge and Play at the bottom right; a tall frame stacks the menus above a full-width Play.
+func _layout() -> void:
+	if _play == null:
+		return
+	var w := size.x
+	var h := size.y
+	var wide := w >= h * 1.15
+	var gap := 10.0
+	var unit := clampf(minf(w, h * 1.7) / 812.0, 0.7, 1.6)
+	var tile_h := (MenuTile.TILE + 22.0)
+	# the gear, top right
+	var gear := SIDE_TILE * 0.8
+	_set_box(_settings, Vector2(w - gear, 0.0), Vector2(gear, gear))
+	# the crest, top left
+	var crest_size := Vector2(minf(230.0, w * 0.4), 64.0)
+	_set_box(_crest, Vector2.ZERO, crest_size)
+	# Play
+	var play_size := Vector2(clampf(w * 0.34, 230.0, 360.0), clampf(h * 0.24, 76.0, 116.0))
+	if not wide:
+		play_size = Vector2(w, 88.0)
+	_set_box(_play, Vector2(w - play_size.x, h - play_size.y), play_size)
+	# the bottom menu
+	var row_w := 4.0 * MenuTile.TILE + 3.0 * gap
+	if wide:
+		_bottom.vertical = false
+		_set_box(_bottom, Vector2(0.0, h - tile_h), Vector2(row_w, tile_h))
+	else:
+		_set_box(_bottom, Vector2(0.0, h - play_size.y - gap - tile_h), Vector2(row_w, tile_h))
+	# the side menu
+	if wide:
+		_side.vertical = true
+		var col_h := 3.0 * tile_h + 2.0 * gap
+		_set_box(_side, Vector2(0.0, maxf(crest_size.y + gap, (h - col_h) * 0.5 - tile_h * 0.35)), Vector2(MenuTile.TILE, col_h))
+	else:
+		_side.vertical = false
+		var rw := 3.0 * MenuTile.TILE + 2.0 * gap
+		_set_box(_side, Vector2(0.0, _bottom.position.y - gap - tile_h), Vector2(rw, tile_h))
+	# the logo: centred, between the crest and the gear
+	var logo_w := clampf(w * (0.40 if wide else 0.92), 260.0, 560.0)
+	var logo_h := logo_w * (150.0 / 340.0)
+	var logo_y := 4.0 if wide else crest_size.y + gap
+	_set_box(_logo, Vector2((w - logo_w) * 0.5, logo_y), Vector2(logo_w, logo_h))
+	# the prompt, over the board's lower middle
+	var prompt_w := minf(w * 0.5, 420.0)
+	var prompt_y := h - tile_h - 4.0 if wide else _side.position.y - 36.0
+	_set_box(_prompt, Vector2((w - prompt_w) * 0.5 + (0.0 if wide else 0.0), prompt_y), Vector2(prompt_w, 30.0))
+	if unit < 0.0:
+		return
+
+
+func _set_box(node: Control, at: Vector2, box: Vector2) -> void:
+	node.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	node.position = at
+	node.size = box
+
+
+func _process(delta: float) -> void:
+	if not visible or _prompt == null:
+		return
+	_t += delta
+	_prompt.modulate.a = 0.55 + 0.45 * (0.5 + 0.5 * sin(_t * 2.4))
 
 
 ## The tier is chosen in data: with one threat tier in the content there is nothing to pick,
