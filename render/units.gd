@@ -14,6 +14,10 @@ extends Node3D
 ## imported file, so re-importing a GLB cannot change how big a unit is.
 const SCALE := {
 	&"rogue": 0.46,
+	&"barbarian": 0.42,   # measured: 2.3978 tall at 1.0 against the rogue's 2.1804 (T9.3)
+	&"knight": 0.41,      # 2.4666 at 1.0, the widest shoulders of the four
+	&"mage": 0.40,        # 3.0028 at 1.0, but the body is 2.4 of it: the hat rides over the rest
+	&"hooded": 0.45,      # 2.2513 at 1.0, the rogue's hooded release
 	&"skeleton": 0.44,
 	&"minion": 0.4,
 	&"boss": 0.8,
@@ -113,17 +117,57 @@ func _build_clips() -> void:
 		animation_player.root_node = animation_player.get_path_to(model)
 
 
-## Identifies the clip source set. Two units built from the same GLBs share a library; a unit
-## with no clip sources gets none.
+## Identifies the clip source set. Two units built from the same GLBs and the same armature share
+## a library; a unit with no clip sources gets none. The armature is part of the key because the
+## tracks are re-pointed at it (see `_retarget`).
 func _library_key() -> String:
 	var paths: PackedStringArray = []
 	for source in clip_sources:
 		paths.append(source.resource_path if source != null else "")
+	paths.append("skel=" + _skeleton_path())
 	return "|".join(paths)
+
+
+## Where this unit's skeleton sits under its model ("Rig/Skeleton3D"), the prefix every retargeted
+## track path takes. Empty when the model has no skeleton.
+func _skeleton_path() -> String:
+	if model == null:
+		return ""
+	var skel := _find_skeleton(model)
+	if skel == null:
+		return ""
+	return String(model.get_path_to(skel))
+
+
+static func _find_skeleton(n: Node) -> Skeleton3D:
+	if n is Skeleton3D:
+		return n as Skeleton3D
+	for c in n.get_children():
+		var found := _find_skeleton(c)
+		if found != null:
+			return found
+	return null
+
+
+## A clip library writes its tracks against its own armature ("Rig_Medium/Skeleton3D:hips"). A
+## body from another KayKit release names that armature differently ("Rig/Skeleton3D"), and the
+## pack ships its own meshes with no clips at all, so each track is re-pointed at this unit's
+## skeleton and bound by bone name. Nothing else is retargeted: the rigs share their bone names,
+## and a clip for a bone the body does not have simply drives nothing.
+func _retarget(anim: Animation, skel_path: String) -> void:
+	if skel_path.is_empty():
+		return
+	for t in range(anim.get_track_count()):
+		var path := String(anim.track_get_path(t))
+		var colon := path.find(":")
+		if colon < 0:
+			continue
+		anim.track_set_path(t, NodePath(skel_path + path.substr(colon)))
 
 
 func _build_library() -> AnimationLibrary:
 	var library := AnimationLibrary.new()
+	var skel_path := _skeleton_path()
 	for source in clip_sources:
 		if source == null:
 			continue
@@ -139,6 +183,7 @@ func _build_library() -> AnimationLibrary:
 				continue
 			var anim := source_player.get_animation(clip_in_source).duplicate() as Animation
 			anim.loop_mode = Animation.LOOP_LINEAR
+			_retarget(anim, skel_path)
 			library.add_animation(play_as, anim)
 		holder.free()
 	if library.get_animation_list().is_empty():
