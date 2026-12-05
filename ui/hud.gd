@@ -20,6 +20,13 @@ extends Control
 ## across frames where nothing changed.
 var writes: int = 0
 
+## The counter climbs to the truth instead of jumping to it: a collection ticks up over a
+## few frames, which is the whole reason the coin exists as a feeling and not a number. A
+## spend snaps down on the same frame, because a drop is a fact the player just chose, not a
+## thing to watch. The slowest the tick may move, in coins a second, so a +2 pickup lands in
+## a beat and not a crawl.
+const COIN_TICK_MIN := 24.0
+
 var _coins: Label = null
 var _wave: Label = null
 var _hp: Label = null
@@ -29,7 +36,8 @@ var _sound: Button = null
 var _build: Button = null
 var _active: Button = null
 
-var _last_coins: int = -1
+var _coins_shown: float = -1.0
+var _last_coins_text: String = ""
 var _last_wave_text: String = ""
 var _last_hp_text: String = ""
 var _last_hp_frac: float = -1.0
@@ -57,13 +65,13 @@ func _ready() -> void:
 	set_process(true)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not visible:
 		return
 	var game := get_node_or_null("/root/Game")
 	if game == null or game.state == null:
 		return
-	_sync(game.state)
+	_sync(game.state, delta)
 
 
 # --- build ------------------------------------------------------------------------------
@@ -134,13 +142,19 @@ func _build_build_button() -> void:
 
 # --- values -----------------------------------------------------------------------------
 
-func _sync(st: SimState) -> void:
+func _sync(st: SimState, delta: float = 1.0 / 60.0) -> void:
 	if st.player == null:
 		return
-	var coins: int = roundi(st.player.coins)
-	if coins != _last_coins:
-		_last_coins = coins
-		_coins.text = Loc.num(st.player.coins)
+	var target: float = st.player.coins
+	if _coins_shown < 0.0 or target < _coins_shown:
+		_coins_shown = target
+	elif target > _coins_shown:
+		var step: float = maxf((target - _coins_shown) * 10.0, COIN_TICK_MIN) * delta
+		_coins_shown = minf(target, _coins_shown + step)
+	var coins_text := Loc.num(floorf(_coins_shown))
+	if coins_text != _last_coins_text:
+		_last_coins_text = coins_text
+		_coins.text = coins_text
 		writes += 1
 	_sync_active(st)
 	var wave_text: String = Loc.key("hud.wave.count", {"n": st.wave, "total": st.waves_total})
@@ -255,7 +269,8 @@ func _refresh_switches() -> void:
 
 func _on_run_started(st: SimState) -> void:
 	# a fresh run means every cached value is wrong, including the ones the last run left
-	_last_coins = -1
+	_coins_shown = -1.0
+	_last_coins_text = ""
 	_last_wave_text = ""
 	_last_hp_text = ""
 	_last_hp_frac = -1.0

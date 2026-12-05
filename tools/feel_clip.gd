@@ -22,13 +22,17 @@ extends SceneTree
 ##   --flash 0|1     at burst start, set every enemy's `hit` to the balance flash time, so
 ##                   the hit feedback lands on frame one of the clip instead of whenever a
 ##                   wave happens to strike (default 0)
-##   --kill N        at burst start, kill the N on-screen enemies nearest the castle through
-##                   the simulation's own damage path, so the death and the loot arc land on
+##   --kill N        at burst start, kill the N enemies nearest the player through the
+##                   simulation's own damage path, so the death and the loot arc land on
 ##                   frame one (default 0)
+##   --run 0|1       start the run through the title screen's own Play button instead of the
+##                   bench attach, so the live HUD is on camera; --seconds then counts real
+##                   frames after Play before the burst (default 0)
 ##
 ## Exit: 0 every frame captured, 2 a frame could not be written.
 
 const WORLD := "res://scenes/world.tscn"
+const SCREEN := "HUD/SafeArea/Screen/"
 const Bench := preload("res://tools/world_bench.gd")
 
 var _wave := 5
@@ -41,6 +45,8 @@ var _debug := false
 var _hud := true
 var _flash := false
 var _kill := 0
+var _run := false
+var _played := false
 var _world: Node = null
 var _tick := 0
 var _taken := 0
@@ -79,16 +85,20 @@ func _initialize() -> void:
 				_flash = value != "0"
 			"--kill":
 				_kill = int(value)
+			"--run":
+				_run = value != "0"
 		i += 1
-	var st: SimState = Bench.play_to_wave(_seed, _wave)
-	if _seconds > 0.0:
-		Bench.advance(st, _seconds)
 	var packed := load(WORLD) as PackedScene
 	_world = packed.instantiate()
 	_world.autostart = false
 	_world.autopilot = true
 	_world.show_debug = _debug
 	get_root().add_child(_world)
+	if _run:
+		return
+	var st: SimState = Bench.play_to_wave(_seed, _wave)
+	if _seconds > 0.0:
+		Bench.advance(st, _seconds)
 	_world.attach(st)
 	if not _hud:
 		var hud := _world.get_node_or_null("HUD") as CanvasLayer
@@ -105,14 +115,29 @@ func _process(_delta: float) -> bool:
 		quit(0)
 		return true
 	_tick += 1
+	if _run and not _played:
+		if _tick < 6:
+			return false
+		var title := _world.get_node_or_null(SCREEN + "Title")
+		var play := title.find_child("Play", true, false) as Button if title != null else null
+		if play == null:
+			printerr("feel_clip: the title screen has no Play button")
+			quit(2)
+			return true
+		play.pressed.emit()
+		_played = true
+		print("feel_clip: Play pressed, run starting")
+		_fast_forward()
+		return false
 	# warm frames let the rig settle on the player before the burst starts
-	if _tick <= 8:
-		if _tick == 8:
+	var warm: int = 8
+	if _tick <= warm:
+		if _tick == warm:
 			var st: SimState = _world.state
-			if _flash:
+			if st != null and _flash:
 				for e in st.enemies:
 					e.hit = st.bal.enemy_hit_flash
-			if _kill > 0:
+			if st != null and _kill > 0:
 				_kill_nearest(st, _kill)
 		return false
 	if (_tick - 8) % _every != 0:
@@ -138,6 +163,32 @@ func _kill_nearest(st: SimState, count: int) -> void:
 			continue
 		Enemies.damage_enemy(st, e, e.hp + 1.0, tower, "archer")
 		killed += 1
+
+
+## Steps the just-started run for --seconds of simulation without rendering, the way
+## ui_shot plays a run forward: a burst does not wait on a wall-clock wave.
+func _fast_forward() -> void:
+	if _seconds <= 0.0:
+		return
+	var game: Node = get_root().get_node_or_null("/root/Game")
+	var st: SimState = game.state if game != null else null
+	if st == null:
+		return
+	# the world's own stepping would double-step the state while the fast forward drives it
+	_world.set_physics_process(false)
+	var dt: float = Sim.step_dt(st)
+	var steer := PackedFloat64Array([0.0, 0.0])
+	var steps: int = int(_seconds * 60.0)
+	for i in range(steps):
+		if st.over:
+			break
+		SimAutopilot.steer(st, steer)
+		game.step(dt, steer[0], steer[1])
+		SimAutopilot.economy(st)
+		SimAutopilot.resolve_offer(st)
+	_world.set_physics_process(true)
+	_world._sync_player(true)
+	print("feel_clip: fast forwarded to wave %d, %d enemies, %.0f coins" % [st.wave, st.enemies.size(), st.player.coins])
 
 
 func _capture() -> void:

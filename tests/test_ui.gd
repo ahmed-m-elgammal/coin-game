@@ -102,9 +102,22 @@ func _check_hud() -> void:
 	for i in range(10):
 		hud._sync(st)
 	_check(hud.writes == writes, "the HUD wrote %d labels for ten frames in which nothing changed" % (hud.writes - writes))
-	st.player.coins += 7.0
+	# a gain ticks up over a few frames and then settles; a spend snaps on the spot
+	var total: float = st.player.coins + 7.0
+	st.player.coins = total
 	hud._sync(st)
-	_check(hud.writes == writes + 1, "the HUD did not write exactly one label for a coin change")
+	_check(hud.writes > writes, "the HUD did not write for a coin change")
+	_check(hud._coins.text != Loc.num(total), "the counter jumped to the truth instead of ticking to it")
+	for i in range(90):
+		hud._sync(st)
+	_check(hud._coins.text == Loc.num(total), "the counter never reached the truth")
+	writes = hud.writes
+	for i in range(10):
+		hud._sync(st)
+	_check(hud.writes == writes, "the counter kept writing after it settled")
+	st.player.coins = total - 5.0
+	hud._sync(st)
+	_check(hud._coins.text == Loc.num(total - 5.0), "a spend did not snap the counter down")
 	var wave_text := Loc.key("hud.wave.count", {"n": st.wave, "total": st.waves_total})
 	_check(_find_label(hud, wave_text) != null, "the wave label does not read as its key with the run's wave")
 	_check(_by_name(hud, "BuildButton") != null, "the HUD has no build button")
