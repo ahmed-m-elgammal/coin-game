@@ -77,6 +77,17 @@ func _process(delta: float) -> void:
 # --- build ------------------------------------------------------------------------------
 
 func _build_bar() -> void:
+	# A soft strip behind the bar so the numbers never sit straight on grass.
+	var strip := Panel.new()
+	strip.name = "TopStrip"
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	strip.offset_bottom = UiKit.TOUCH
+	var strip_box := StyleBoxFlat.new()
+	strip_box.bg_color = Color(UiKit.INK.r, UiKit.INK.g, UiKit.INK.b, 0.55)
+	strip_box.set_corner_radius_all(0)
+	strip.add_theme_stylebox_override("panel", strip_box)
+	add_child(strip)
 	var top := UiKit.hbox(8)
 	top.name = "TopBar"
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -89,13 +100,13 @@ func _build_bar() -> void:
 
 	var coins := UiKit.hbox(4)
 	coins.add_child(UiKit.chip(UiKit.GOLD, 22))
-	_coins = UiKit.label(Loc.num(0.0), UiKit.SIZE_HEAD, UiKit.GOLD)
+	_coins = UiKit.outlined(UiKit.label(Loc.num(0.0), UiKit.SIZE_HEAD, UiKit.GOLD))
 	coins.add_child(_coins)
 	top.add_child(coins)
 
 	var wave := UiKit.hbox(4)
 	wave.add_child(UiKit.chip(UiKit.PAPER, 22))
-	_wave = UiKit.key_label("hud.wave.count", UiKit.SIZE_SMALL, UiKit.PAPER, {"n": 1, "total": 1})
+	_wave = UiKit.outlined(UiKit.key_label("hud.wave.count", UiKit.SIZE_BODY, UiKit.PAPER, {"n": 1, "total": 1}))
 	wave.add_child(_wave)
 	top.add_child(wave)
 
@@ -103,8 +114,9 @@ func _build_bar() -> void:
 	castle.add_child(UiKit.chip(UiKit.BLOOD, 22))
 	_hp_bar = UiKit.bar(UiKit.BLOOD, 14)
 	_hp_bar.custom_minimum_size = Vector2(72.0, 14.0)
+	_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	castle.add_child(_hp_bar)
-	_hp = UiKit.key_label("hud.castle.hp", UiKit.SIZE_SMALL, UiKit.PAPER, {"n": 1, "max": 1})
+	_hp = UiKit.outlined(UiKit.key_label("hud.castle.hp", UiKit.SIZE_BODY, UiKit.PAPER, {"n": 1, "max": 1}))
 	castle.add_child(_hp)
 	top.add_child(castle)
 

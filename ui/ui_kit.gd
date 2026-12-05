@@ -107,6 +107,16 @@ static func label(text: String, size: int = SIZE_BODY, color: Color = PAPER) -> 
 
 
 ## A label whose text is a translation key. This is the only place a screen gets words.
+## Text that sits on the board, not on a panel: a dark outline keeps it readable on grass and
+## sand alike.
+const OUTLINE := Color(0.03, 0.05, 0.04, 0.92)
+const OUTLINE_PX := 5
+
+static func outlined(node: Label) -> Label:
+	node.add_theme_color_override("font_outline_color", OUTLINE)
+	node.add_theme_constant_override("outline_size", OUTLINE_PX)
+	return node
+
 static func key_label(text_key: String, size: int = SIZE_BODY, color: Color = PAPER, params: Dictionary = {}) -> Label:
 	if not used_keys.has(text_key):
 		used_keys.append(text_key)
