@@ -8,7 +8,7 @@ extends Control
 ## say no with a reason the screen shows. Nothing here is a number a player can feel: the prices,
 ## the deck size and the levels all come from data.
 
-enum Mode { COLLECTION, UPGRADE, HEROES, QUESTS }
+enum Mode { COLLECTION, UPGRADE, HEROES, QUESTS, BESTIARY }
 
 ## The player closed the screen, so whoever opened it can come back.
 signal closed
@@ -35,7 +35,7 @@ const PANEL_MAX_WIDTH := 760.0
 const ICON_PX := 40
 const ROW_GAP := 8
 const BTN_W := 84.0
-const TITLE_KEYS := ["meta.collection.title", "meta.upgrade.title", "meta.heroes.title", "quest.title"]
+const TITLE_KEYS := ["meta.collection.title", "meta.upgrade.title", "meta.heroes.title", "quest.title", "meta.bestiary.title"]
 
 
 func _ready() -> void:
@@ -168,6 +168,8 @@ func refresh() -> void:
 			_fill_heroes(profile, reg)
 		Mode.QUESTS:
 			_fill_quests(profile, reg)
+		Mode.BESTIARY:
+			_fill_bestiary(profile, reg)
 	for box in [_list, _footer]:
 		_wrap_labels(box)
 
@@ -318,6 +320,46 @@ func _fill_heroes(profile: Profile, reg: DataRegistry) -> void:
 			pick.disabled = picked
 			pick.pressed.connect(_on_pick.bind(id))
 			row.add_child(pick)
+		_list.add_child(row)
+
+
+## The roster of enemies, in the order they arrive. Locked kinds stay on the list, dimmed,
+## with the threat that opens them, like the heroes. Every figure is read from the EnemyDef.
+func _fill_bestiary(profile: Profile, reg: DataRegistry) -> void:
+	var ids: Array = reg.enemies.keys()
+	ids.sort_custom(func(a, b) -> bool:
+		var da := reg.enemies[a] as EnemyDef
+		var db := reg.enemies[b] as EnemyDef
+		if da.tier != db.tier:
+			return da.tier < db.tier
+		if da.from_wave != db.from_wave:
+			return da.from_wave < db.from_wave
+		return String(a) < String(b))
+	for id in ids:
+		var def := reg.enemies[id] as EnemyDef
+		var open: bool = Loadout.is_unlocked(def.tier, profile.cleared_tier)
+		var px := 32 if size.x < 420.0 else ICON_PX
+		var row := UiKit.hbox(10)
+		row.name = "Enemy_%s" % id
+		if def.icon_path != "" and ResourceLoader.exists(def.icon_path):
+			row.add_child(UiKit.icon(def.icon_path, px))
+		else:
+			row.add_child(UiKit.chip(UiKit.rarity_color(CardDef.Rarity.COMMON), px))
+		var text := UiKit.vbox(2)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.add_child(UiKit.label(Loc.key(def.name_key), UiKit.SIZE_BODY, UiKit.PAPER if open else UiKit.DIM))
+		var parts: Array[String] = [Loc.key("meta.bestiary.wave", {"n": def.from_wave}), Loc.key("meta.bestiary.hp", {"n": Loc.num(snappedf(def.hp_mult, 0.1))})]
+		UiKit.used_keys.append_array(["meta.bestiary.wave", "meta.bestiary.hp", "meta.bestiary.armour", "meta.bestiary.flies"])
+		if def.armour > 0:
+			parts.append(Loc.key("meta.bestiary.armour", {"n": def.armour}))
+		if def.flying:
+			parts.append(Loc.key("meta.bestiary.flies"))
+		text.add_child(UiKit.label("  ·  ".join(parts), UiKit.SIZE_SMALL, UiKit.GOLD if open else UiKit.DIM))
+		if not open:
+			text.add_child(UiKit.key_label("meta.locked", UiKit.SIZE_SMALL, UiKit.DIM, {"n": Loadout.tier_to_clear(def.tier)}))
+		row.add_child(text)
+		if not open:
+			row.modulate = Color(1.0, 1.0, 1.0, 0.6)
 		_list.add_child(row)
 
 

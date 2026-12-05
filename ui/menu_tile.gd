@@ -7,7 +7,7 @@ extends Button
 ##
 ## Drawing numbers only: sizes, radii and tints.
 
-enum Icon { GIFT, CALENDAR, TROPHY, SHOP, CARDS, UPGRADE, HEROES }
+enum Icon { GIFT, CALENDAR, TROPHY, SHOP, CARDS, UPGRADE, HEROES, BESTIARY }
 
 const WOOD := Color("#18202E")
 const WOOD_LIGHT := Color("#222C3D")
@@ -129,6 +129,12 @@ func _glyph(c: Vector2, r: float, dim: float) -> void:
 			draw_circle(c + Vector2(r * 0.25, -r * 0.1), r * 0.3, m.call(BLUE))
 		Icon.UPGRADE:
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0.0, -r), c + Vector2(r, 0.0), c + Vector2(r * 0.4, 0.0), c + Vector2(r * 0.4, r), c + Vector2(-r * 0.4, r), c + Vector2(-r * 0.4, 0.0), c + Vector2(-r, 0.0)]), m.call(GREEN))
+		Icon.BESTIARY:
+			# a skull: cranium, jaw, two dark eyes
+			draw_circle(c + Vector2(0.0, -r * 0.2), r * 0.8, m.call(CREAM))
+			draw_rect(Rect2(c + Vector2(-r * 0.45, r * 0.4), Vector2(r * 0.9, r * 0.6)), m.call(CREAM))
+			draw_circle(c + Vector2(-r * 0.32, -r * 0.2), r * 0.2, m.call(WOOD_DARK))
+			draw_circle(c + Vector2(r * 0.32, -r * 0.2), r * 0.2, m.call(WOOD_DARK))
 		Icon.HEROES:
 			draw_circle(c + Vector2(0.0, -r * 0.45), r * 0.5, m.call(CREAM))
 			draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.8, r), c + Vector2(-r * 0.6, r * 0.2), c + Vector2(r * 0.6, r * 0.2), c + Vector2(r * 0.8, r)]), m.call(BLUE))

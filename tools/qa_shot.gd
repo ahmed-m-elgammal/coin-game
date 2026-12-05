@@ -69,7 +69,7 @@ func _check_clipped(sheet: Node, key: String) -> void:
 func _meta_screens() -> void:
 	var meta := _screen("Meta")
 	for entry in [["Daily", MetaScreen.Mode.QUESTS], ["Collection", MetaScreen.Mode.COLLECTION],
-			["Upgrade", MetaScreen.Mode.UPGRADE], ["Heroes", MetaScreen.Mode.HEROES]]:
+			["Upgrade", MetaScreen.Mode.UPGRADE], ["Heroes", MetaScreen.Mode.HEROES], ["Bestiary", MetaScreen.Mode.BESTIARY]]:
 		if not meta.has_method("show_mode"):
 			return
 		_screen("Title").hide_screen()

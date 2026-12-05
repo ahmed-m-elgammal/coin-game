@@ -134,6 +134,14 @@ func _run() -> void:
 	pick.pressed.emit()
 	_check(services.profile.hero == &"tinker", "picking a hero saves it")
 
+	# bestiary: one row per enemy def, locked rows stay
+	meta.show_mode(MetaScreen.Mode.BESTIARY)
+	var rows := 0
+	for eid in reg.enemies:
+		if _find(meta, "Enemy_%s" % eid) != null:
+			rows += 1
+	_check(rows == reg.enemies.size() and rows > 0, "the bestiary has a row for every enemy def")
+
 	# quests: the day's three, a finished one can be claimed from the screen, once
 	meta.show_mode(MetaScreen.Mode.QUESTS)
 	_check(services.profile.quest_ids.size() == reg.balance.daily_quest_count, "opening the quests rolls the day's quests")

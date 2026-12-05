@@ -102,7 +102,8 @@ func _build() -> void:
 	# (docs/META.md 5), and a tile is only unlocked when its screen exists
 	for entry in [["title.tile.collection", MenuTile.Icon.CARDS, MetaScreen.Mode.COLLECTION],
 			["title.tile.upgrade", MenuTile.Icon.UPGRADE, MetaScreen.Mode.UPGRADE],
-			["title.tile.heroes", MenuTile.Icon.HEROES, MetaScreen.Mode.HEROES]]:
+			["title.tile.heroes", MenuTile.Icon.HEROES, MetaScreen.Mode.HEROES],
+			["title.tile.bestiary", MenuTile.Icon.BESTIARY, MetaScreen.Mode.BESTIARY]]:
 		var tile := MenuTile.make(entry[0], entry[1], false)
 		tile.pressed.connect(_on_meta.bind(entry[2]))
 		_bottom.add_child(tile)
@@ -175,7 +176,7 @@ func _layout() -> void:
 		_set_box(_tabs, Vector2(0.0, h - tabs_h), Vector2(w, tabs_h))
 		_set_box(_play, Vector2(gap, h - tabs_h - gap - play_size.y), play_size)
 	# the bottom menu
-	var row_w := 4.0 * MenuTile.TILE + 3.0 * gap
+	var row_w := 5.0 * MenuTile.TILE + 4.0 * gap
 	if wide:
 		_bottom.vertical = false
 		_set_box(_bottom, Vector2(MenuTile.TILE + 3.0 * gap, h - tile_h), Vector2(row_w, tile_h))
@@ -297,6 +298,17 @@ func _on_tab(tab: StringName) -> void:
 ## The systems that are not built yet, listed once, locked, with no counters.
 func _show_more() -> void:
 	var modal := GModal.make("title.tab.more")
+	# the bestiary is real: it opens the roster
+	UiKit.used_keys.append("title.tile.bestiary")
+	var bestiary := Button.new()
+	bestiary.name = "Bestiary"
+	bestiary.theme_type_variation = &"BtnSecondary"
+	bestiary.text = Loc.key("title.tile.bestiary")
+	bestiary.custom_minimum_size = Vector2(0.0, 48.0)
+	bestiary.pressed.connect(func():
+		modal.close()
+		_on_meta(MetaScreen.Mode.BESTIARY))
+	modal.body.add_child(bestiary)
 	for key in ["title.tile.rewards", "title.tile.achievements", "title.tile.shop"]:
 		UiKit.used_keys.append(key)
 		UiKit.used_keys.append("title.soon")

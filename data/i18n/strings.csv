@@ -290,6 +290,12 @@ pause.cancel,Cancel,Cancelar
 meta.collection.title,Collection,Colección
 meta.upgrade.title,Upgrade,Mejoras
 meta.heroes.title,Heroes,Héroes
+meta.bestiary.title,Bestiary,Bestiario
+meta.bestiary.wave,From wave {n},Desde la oleada {n}
+meta.bestiary.hp,HP x{n},Vida x{n}
+meta.bestiary.armour,Armour {n},Armadura {n}
+meta.bestiary.flies,Flies,Vuela
+title.tile.bestiary,Bestiary,Bestiario
 meta.wallet,{n} gold,{n} de oro
 meta.back,Back,Volver
 meta.level,Level {level}  ·  {copies} copies,Nivel {level}  ·  {copies} copias
