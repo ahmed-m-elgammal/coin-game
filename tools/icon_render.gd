@@ -17,10 +17,20 @@ const UNITS := {
 	"heroes/hero_warden": "res://assets/models/heroes/hero_warden.glb",
 	"heroes/hero_necromancer": "res://scenes/units/heroes/hero_necromancer.tscn",
 	"heroes/hero_tinker": "res://scenes/units/heroes/hero_tinker.tscn",
+	"heroes/hero_ranger": "res://scenes/units/heroes/hero_ranger.tscn",
 	"enemies/enemy_bat": "res://assets/models/quaternius/monsters/bat.glb",
 	"enemies/enemy_warrior": "res://assets/models/kaykit/skeletons/Skeleton_Warrior.glb",
 	"enemies/enemy_minion": "res://assets/models/kaykit/skeletons/Skeleton_Minion.glb",
 	"enemies/enemy_mage": "res://assets/models/kaykit/skeletons/Skeleton_Mage.glb",
+	# the eight Quaternius bodies: the scene, not the file, so the icon is the unit the data names
+	"enemies/enemy_shieldbearer": "res://scenes/units/enemies/enemy_shieldbearer.tscn",
+	"enemies/enemy_golem": "res://scenes/units/enemies/enemy_golem.tscn",
+	"enemies/enemy_necromancer": "res://scenes/units/enemies/enemy_necromancer.tscn",
+	"enemies/enemy_harpy": "res://scenes/units/enemies/enemy_harpy.tscn",
+	"enemies/enemy_burrower": "res://scenes/units/enemies/enemy_burrower.tscn",
+	"enemies/enemy_sapper": "res://scenes/units/enemies/enemy_sapper.tscn",
+	"enemies/enemy_hexer": "res://scenes/units/enemies/enemy_hexer.tscn",
+	"enemies/enemy_leech": "res://scenes/units/enemies/enemy_leech.tscn",
 }
 
 const SIZE := 512

@@ -14,4 +14,4 @@ clip_sources = Array[PackedScene]([ExtResource("3_movement"), ExtResource("4_gen
 
 [node name="Model" parent="." instance=ExtResource("2_model")]
 
-[node name="AnimationPlayer" parent="."]
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]

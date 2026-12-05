@@ -45,7 +45,7 @@ Two ids that exist in two categories keep the category prefix and stay distingui
 | Character, enemy, boss, tower model | GLB, embedded textures | hero 4,000 tris, enemy 2,000, boss 6,000, tower level 1,200 | Root Type `Node3D` (or `Skeleton3D` for characters), animations to `.res`, LODs off, shadows on for characters and towers |
 | Prop and scenery model | GLB | prop 3,000, scenery 800 | Same, shadows off for deep scenery |
 | Texture | PNG inside the GLB, or a shared `colormap.png` per pack | 1024 for heroes, bosses, towers; 512 for enemies and props | Metallic 0, roughness at least 0.75; ETC2/ASTC for Android, uncompressed for web |
-| Icon | PNG, RGBA, transparent background | 256x256 for art drawn here; the CC0 pack glyphs ship at their own 100 or 128 px (3.5); 128x128 for the bosses' small badge | Filter on, mipmaps off, no compression on the icon atlas |
+| Icon | PNG, RGBA, transparent background | 256x256 for a hero render, 128x128 for an enemy render; the CC0 pack glyphs ship at their own 100 or 128 px (3.5); 128x128 for the bosses' small badge | Filter on, mipmaps off, no compression on the icon atlas |
 | UI element | PNG, RGBA, nine-patch where stated | As listed per row | Filter on, nine-patch margins set in the theme |
 | Sound effect | WAV, mono, 44.1 kHz, 16 bit | As listed per row, under 0.3 MB total per file | No looping |
 | Music | OGG Vorbis, stereo, 44.1 kHz, quality 5 | 60 to 90 s loop, loop point at bar 0 | Loop on, single stream |
@@ -205,17 +205,20 @@ coins and board the same way, so those stay procedural: a ring per plot kind, on
 instanced four thousand times, four ground discs, and the Tower Defense Kit's own arrow and
 cannonball for the shots.
 
-### 3.5 The icon drop: 120 CC0 glyphs
+### 3.5 The icon drop: CC0 glyphs for the UI, renders for the cast
 
 The 145 icon placeholders were flat silhouettes with the id printed on them. 120 of them are
-now real art: all 60 cards, the 8 heroes and their 8 portraits, the 12 enemies, the 8 towers,
-the 8 tools and 16 UI glyphs. Three placeholder files are left, all in `assets/icons/ui/`
-(`rarity_gem_common`, `build_button`, `threat_badge`); the other 22 frame paths are retired,
-see section 11.
+now real art, in two kinds. 92 are CC0 Kenney glyphs: all 60 cards, the 8 towers, the 8 tools
+and 16 UI glyphs. 28 are renders of the game's own models, flattened to the same gold: the 8
+heroes, their 8 portraits and the 12 enemies. Three placeholder files are left, all in
+`assets/icons/ui/` (`rarity_gem_common`, `build_button`, `threat_badge`); the other 22 frame
+paths are retired, see section 11.
 
-Every icon comes from one of three Kenney packs, all CC0 1.0, and every one is recoloured to
-`UiTokens.GOLD_400` `#FFC94A`. Nothing in the set was drawn here and no file comes from
-anywhere else.
+The 92 glyph icons come from one of three Kenney packs, all CC0 1.0, and every one is
+recoloured to `UiTokens.GOLD_400` `#FFC94A`. Nothing in the set was drawn here and no file
+comes from anywhere else. The 28 renders are not pack art at all: they are the models in
+section 3.4, rendered by `tools/icon_render.gd` and flattened by `tools/icon_flatten.py` to the
+same three gold steps.
 
 | Pack | Icons used | Source | Author | Licence | Licence file | Downloaded |
 |---|---|---|---|---|---|---|
@@ -239,15 +242,27 @@ same symbol repeats on purpose, because four sword cards are four swords. Across
 repeats too: the shield card and the shieldbearer enemy are the same shield, and the ranger hero
 and the archer tower are the same bow.
 
-The 12 enemy icons and the 8 hero icons are the weakest part of the set, and deliberately so.
-Kenney's icon packs have no fantasy creatures, so a bat is a pawn, the burrower is a chess pawn,
-the golem is a rook, the harpy is a knight and the mage is a queen: they identify a unit, they
-do not depict it. The fix is not another pack. `tools/author_art.gd` already assembles the enemy
-and hero GLBs, so a render of each model, flattened to the same gold silhouette, would beat
-anything on a shelf and would match the model the player actually sees.
+**The cast icons are renders, not glyphs.** Kenney's packs have no fantasy creatures, so for a
+while a bat was a pawn, the burrower a chess pawn, the golem a rook and the mage a queen: they
+identified a unit without depicting it, and next to real bodies on the board they looked like
+placeholders. They are gone. Every hero and every enemy icon is now the unit's own model,
+rendered at three quarters front under one key light and flattened to the same three gold steps,
+so the icon and the thing on the board are the same shape:
 
-Sizes are the pack's own: 128x128 for Board Game Icons, 100x100 for the other two. The 256x256
-rule in section 2 was written for art drawn here. Scaling a 128 px source to 256 adds no detail
+```
+xvfb-run -a -s "-screen 0 700x700x24" godot --rendering-driver opengl3 --path . \
+    --script tools/icon_render.gd -- --out /tmp/units_raw
+python3 tools/icon_flatten.py --in /tmp/units_raw --out assets/icons --colour FFC94A --size 256
+```
+
+`tools/icon_render.gd` frames each model by its own box, so a wide bat and a small leech fill
+their icons to the same weight, and it reads the unit's scene for anything the data names, so
+re-running it after an art change is the whole update. Hero icons are 256, enemy icons 128,
+which is what the slots draw. Card, tower, tool and UI icons stay pack glyphs: there is no
+model behind most of them, and a glyph is the right answer for a symbol.
+
+Glyph sizes are the pack's own: 128x128 for Board Game Icons, 100x100 for the other two. The
+256x256 rule in section 2 applies to the cast renders (heroes 256, enemies 128). Scaling a 128 px source to 256 adds no detail
 and triples the bytes, and every slot in the game draws its icon well under 128 px. Import is
 unchanged: filter on, mipmaps off.
 
@@ -321,34 +336,34 @@ python3 tools/tint_icons.py --packs ~/kenney-icons --colour FFC94A
 | `cards/card_twin_nock.png` | Board Game Icons | `bg_cards_diagonal` | 128x128 |
 | `cards/card_wardrum.png` | Board Game Icons | `bg_dice_3D` | 128x128 |
 | `cards/card_whirlwind.png` | Board Game Icons | `bg_spinner` | 128x128 |
-| `enemies/enemy_bat.png` | Board Game Icons | `bg_pawn` | 128x128 |
-| `enemies/enemy_burrower.png` | Board Game Icons | `bg_chess_pawn` | 128x128 |
-| `enemies/enemy_golem.png` | Board Game Icons | `bg_chess_rook` | 128x128 |
-| `enemies/enemy_harpy.png` | Board Game Icons | `bg_chess_knight` | 128x128 |
-| `enemies/enemy_hexer.png` | Board Game Icons | `bg_chess_bishop` | 128x128 |
-| `enemies/enemy_leech.png` | Board Game Icons | `bg_pawns` | 128x128 |
-| `enemies/enemy_mage.png` | Board Game Icons | `bg_chess_queen` | 128x128 |
-| `enemies/enemy_minion.png` | Board Game Icons | `bg_token` | 128x128 |
-| `enemies/enemy_necromancer.png` | Board Game Icons | `bg_cards_skull` | 128x128 |
-| `enemies/enemy_sapper.png` | Board Game Icons | `bg_exploding_6` | 128x128 |
-| `enemies/enemy_shieldbearer.png` | Board Game Icons | `bg_shield` | 128x128 |
-| `enemies/enemy_warrior.png` | Board Game Icons | `bg_sword` | 128x128 |
-| `heroes/hero_alchemist.png` | Board Game Icons | `bg_flask_full` | 128x128 |
-| `heroes/hero_alchemist_portrait.png` | Board Game Icons | `bg_flask_full` | 128x128 |
-| `heroes/hero_bannerlord.png` | Board Game Icons | `bg_crown_a` | 128x128 |
-| `heroes/hero_bannerlord_portrait.png` | Board Game Icons | `bg_crown_a` | 128x128 |
-| `heroes/hero_falconer.png` | Board Game Icons | `bg_card_flip` | 128x128 |
-| `heroes/hero_falconer_portrait.png` | Board Game Icons | `bg_card_flip` | 128x128 |
-| `heroes/hero_necromancer.png` | Board Game Icons | `bg_skull` | 128x128 |
-| `heroes/hero_necromancer_portrait.png` | Board Game Icons | `bg_skull` | 128x128 |
-| `heroes/hero_ranger.png` | Board Game Icons | `bg_bow` | 128x128 |
-| `heroes/hero_ranger_portrait.png` | Board Game Icons | `bg_bow` | 128x128 |
-| `heroes/hero_rogue.png` | Board Game Icons | `bg_sword` | 128x128 |
-| `heroes/hero_rogue_portrait.png` | Board Game Icons | `bg_sword` | 128x128 |
-| `heroes/hero_tinker.png` | Game Icons | `wrench` | 100x100 |
-| `heroes/hero_tinker_portrait.png` | Game Icons | `wrench` | 100x100 |
-| `heroes/hero_warden.png` | Board Game Icons | `bg_chess_king` | 128x128 |
-| `heroes/hero_warden_portrait.png` | Board Game Icons | `bg_chess_king` | 128x128 |
+| `enemies/enemy_bat.png` | render of the model | `scenes/units/enemies/enemy_bat.tscn` | 128x128 |
+| `enemies/enemy_burrower.png` | render of the model | `scenes/units/enemies/enemy_burrower.tscn` | 128x128 |
+| `enemies/enemy_golem.png` | render of the model | `scenes/units/enemies/enemy_golem.tscn` | 128x128 |
+| `enemies/enemy_harpy.png` | render of the model | `scenes/units/enemies/enemy_harpy.tscn` | 128x128 |
+| `enemies/enemy_hexer.png` | render of the model | `scenes/units/enemies/enemy_hexer.tscn` | 128x128 |
+| `enemies/enemy_leech.png` | render of the model | `scenes/units/enemies/enemy_leech.tscn` | 128x128 |
+| `enemies/enemy_mage.png` | render of the model | `scenes/units/enemies/enemy_mage.tscn` | 128x128 |
+| `enemies/enemy_minion.png` | render of the model | `scenes/units/enemies/enemy_minion.tscn` | 128x128 |
+| `enemies/enemy_necromancer.png` | render of the model | `scenes/units/enemies/enemy_necromancer.tscn` | 128x128 |
+| `enemies/enemy_sapper.png` | render of the model | `scenes/units/enemies/enemy_sapper.tscn` | 128x128 |
+| `enemies/enemy_shieldbearer.png` | render of the model | `scenes/units/enemies/enemy_shieldbearer.tscn` | 128x128 |
+| `enemies/enemy_warrior.png` | render of the model | `scenes/units/enemies/enemy_warrior.tscn` | 128x128 |
+| `heroes/hero_alchemist.png` | render of the model | `scenes/units/heroes/hero_alchemist.tscn` | 256x256 |
+| `heroes/hero_alchemist_portrait.png` | render of the model | `scenes/units/heroes/hero_alchemist_portrait.tscn` | 256x256 |
+| `heroes/hero_bannerlord.png` | render of the model | `scenes/units/heroes/hero_bannerlord.tscn` | 256x256 |
+| `heroes/hero_bannerlord_portrait.png` | render of the model | `scenes/units/heroes/hero_bannerlord_portrait.tscn` | 256x256 |
+| `heroes/hero_falconer.png` | render of the model | `scenes/units/heroes/hero_falconer.tscn` | 256x256 |
+| `heroes/hero_falconer_portrait.png` | render of the model | `scenes/units/heroes/hero_falconer_portrait.tscn` | 256x256 |
+| `heroes/hero_necromancer.png` | render of the model | `scenes/units/heroes/hero_necromancer.tscn` | 256x256 |
+| `heroes/hero_necromancer_portrait.png` | render of the model | `scenes/units/heroes/hero_necromancer_portrait.tscn` | 256x256 |
+| `heroes/hero_ranger.png` | render of the model | `scenes/units/heroes/hero_ranger.tscn` | 256x256 |
+| `heroes/hero_ranger_portrait.png` | render of the model | `scenes/units/heroes/hero_ranger_portrait.tscn` | 256x256 |
+| `heroes/hero_rogue.png` | render of the model | `scenes/units/heroes/hero_rogue.tscn` | 256x256 |
+| `heroes/hero_rogue_portrait.png` | render of the model | `scenes/units/heroes/hero_rogue_portrait.tscn` | 256x256 |
+| `heroes/hero_tinker.png` | render of the model | `scenes/units/heroes/hero_tinker.tscn` | 256x256 |
+| `heroes/hero_tinker_portrait.png` | render of the model | `scenes/units/heroes/hero_tinker_portrait.tscn` | 256x256 |
+| `heroes/hero_warden.png` | render of the model | `scenes/units/heroes/hero_warden.tscn` | 256x256 |
+| `heroes/hero_warden_portrait.png` | render of the model | `scenes/units/heroes/hero_warden_portrait.tscn` | 256x256 |
 | `tools/tool_barricade.png` | Board Game Icons | `bg_structure_wall` | 128x128 |
 | `tools/tool_conscription.png` | Board Game Icons | `bg_pawns` | 128x128 |
 | `tools/tool_frost_flask.png` | Board Game Icons | `bg_flask_empty` | 128x128 |
@@ -531,7 +546,7 @@ GLB carries zero clips), which is why the necromancer's body is driven the same 
 Model budget: 2,000 tris, 512x512 atlas, five clips (`idle`, `walk`, `attack`, `hit`, `die`).
 Flying kinds also need a `fly` idle. A kind whose mechanic changes its silhouette (Burrower
 submerged, Sapper with a pick) needs that variant in the same file as a second animation or a
-second mesh node, not a second file. The 12 icons are CC0 pack glyphs (3.5).
+second mesh node, not a second file. The 12 icons are renders of these models (3.5).
 
 | # | Enemy id | Tier | From wave | Model (scene over file) | Icon | Source | Licence |
 |---|---|---|---|---|---|---|---|
