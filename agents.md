@@ -92,6 +92,7 @@ site and never by tuning the numbers down by hand:
 | Wolf damage bonus (`wolf_increment` 0.96 means a 1.96 ceiling) | +96% | `sim/card_mods.gd:_apply_caps` |
 | Last Stand missing-health product | 0.8 | `sim/card_mods.gd:last_stand_bonus` |
 | Wave enemy count multiplier | 1.8 | `sim/card_mods.gd:_apply_caps` |
+| Blood pact all-damage bonus | 2.1 | `sim/card_mods.gd:_apply_caps` |
 
 `sim/data/effect_fields.gd` `CAP_OWNERS` names the same eight functions, and
 `tests/test_card_mods.gd` fails when a `Caps` field has no owner there.
