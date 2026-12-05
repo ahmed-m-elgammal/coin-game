@@ -1,0 +1,330 @@
+class_name MetaScreen
+extends Control
+## The between-run screens (docs/META.md 5): Collection (the deck), Upgrade (level up) and Heroes
+## (pick). One panel, one list, three modes, so the three lobby tiles open the same code.
+##
+## The screen holds no progress of its own. Every row reads `Services.profile` and `Loadout` /
+## `Leveling`, and every press goes through `Services.set_deck`, `set_hero` or `level_up`, which
+## say no with a reason the screen shows. Nothing here is a number a player can feel: the prices,
+## the deck size and the levels all come from data.
+
+enum Mode { COLLECTION, UPGRADE, HEROES }
+
+## The player closed the screen, so whoever opened it can come back.
+signal closed
+
+var mode: int = Mode.COLLECTION
+
+var _title: Label = null
+var _wallet: Label = null
+var _notice: Label = null
+var _list: VBoxContainer = null
+var _footer: VBoxContainer = null
+var _panel: PanelContainer = null
+## The deck being edited in the collection, saved with the Save button.
+var _draft: Array = []
+var _draft_reason: String = ""
+
+const MARGIN := 12
+const PANEL_MAX_WIDTH := 760.0
+const ICON_PX := 40
+const ROW_GAP := 8
+const TITLE_KEYS := ["meta.collection.title", "meta.upgrade.title", "meta.heroes.title"]
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build()
+	var services := get_node_or_null("/root/Services")
+	if services != null and services.has_signal("profile_changed"):
+		services.profile_changed.connect(_on_profile_changed)
+	visible = false
+
+
+func show_mode(which: int) -> void:
+	mode = which
+	_draft = _starting_draft()
+	_draft_reason = ""
+	visible = true
+	UiState.modal_open = true
+	refresh()
+
+
+func hide_screen() -> void:
+	visible = false
+	UiState.modal_open = false
+
+
+func is_shown() -> bool:
+	return visible
+
+
+# --- build ------------------------------------------------------------------------------
+
+func _build() -> void:
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.04, 0.07, 0.05, 0.86)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.full_rect(self, backdrop, false)
+
+	var center := MarginContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right", "top", "bottom"]:
+		center.add_theme_constant_override("margin_" + side, MARGIN)
+	UiKit.full_rect(self, center, false)
+
+	_panel = UiKit.panel(UiKit.INK, 22)
+	var box := _panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if box != null:
+		box.border_color = UiKit.GOLD
+		box.set_border_width_all(3)
+	_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_panel.custom_minimum_size.x = 0.0
+	center.add_child(_panel)
+
+	var column := UiKit.vbox(10)
+	_panel.add_child(column)
+
+	var header := UiKit.hbox(12)
+	column.add_child(header)
+	_title = UiKit.key_label(TITLE_KEYS[0], UiKit.SIZE_HEAD, UiKit.GOLD)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(_title)
+	_wallet = UiKit.label("", UiKit.SIZE_BODY, UiKit.GOLD)
+	_wallet.name = "Wallet"
+	header.add_child(_wallet)
+	var back := UiKit.button("meta.back", true, UiKit.SIZE_BODY)
+	back.name = "Back"
+	back.custom_minimum_size = Vector2(120.0, UiKit.TOUCH)
+	back.pressed.connect(_on_back)
+	header.add_child(back)
+
+	_notice = UiKit.label("", UiKit.SIZE_SMALL, UiKit.BLOOD)
+	_notice.name = "Notice"
+	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_notice)
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_child(scroll)
+	_list = UiKit.vbox(ROW_GAP)
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_list)
+
+	_footer = UiKit.vbox(6)
+	column.add_child(_footer)
+
+
+# --- showing ----------------------------------------------------------------------------
+
+## Redraw from the profile. Called when the screen opens and whenever the profile changes.
+func refresh() -> void:
+	var services := get_node_or_null("/root/Services")
+	var reg: DataRegistry = Sim.catalog()
+	if services == null or reg == null or services.profile == null:
+		return
+	var profile: Profile = services.profile
+	_title.text = Loc.key(TITLE_KEYS[clampi(mode, 0, TITLE_KEYS.size() - 1)])
+	_wallet.text = Loc.key("meta.wallet", {"n": Loc.num(profile.gold)})
+	_notice.text = _notice_text(services.profile_status)
+	_notice.visible = _notice.text != ""
+	# taken out of the tree at once, so a redraw never leaves the old row beside the new one
+	for box in [_list, _footer]:
+		for child in box.get_children():
+			box.remove_child(child)
+			child.queue_free()
+	match mode:
+		Mode.COLLECTION:
+			_fill_collection(profile, reg)
+		Mode.UPGRADE:
+			_fill_upgrade(profile, reg)
+		Mode.HEROES:
+			_fill_heroes(profile, reg)
+
+
+func _notice_text(status: int) -> String:
+	if status == ProfileStore.Status.NEWER:
+		return Loc.key("meta.save.newer")
+	if status == ProfileStore.Status.BAD:
+		return Loc.key("meta.save.bad")
+	return ""
+
+
+## Sorted so the cards the player has come first, then by what clears them, then by id.
+func _sorted_ids(table: Dictionary, profile: Profile) -> Array:
+	var ids: Array = table.keys()
+	ids.sort_custom(func(a, b) -> bool:
+		var ua: int = table[a].unlock_tier
+		var ub: int = table[b].unlock_tier
+		var la: bool = not Loadout.is_unlocked(ua, profile.cleared_tier)
+		var lb: bool = not Loadout.is_unlocked(ub, profile.cleared_tier)
+		if la != lb:
+			return lb
+		if ua != ub:
+			return ua < ub
+		return String(a) < String(b))
+	return ids
+
+
+func _fill_collection(profile: Profile, reg: DataRegistry) -> void:
+	var size: int = reg.balance.deck_size
+	for id in _sorted_ids(reg.cards, profile):
+		var def := reg.cards[id] as CardDef
+		var open: bool = Loadout.is_unlocked(def.unlock_tier, profile.cleared_tier)
+		var row := _row(def.icon_path, def.name_key, id, profile, open, def.rarity)
+		var in_deck: bool = _draft.has(id)
+		if open:
+			var toggle := UiKit.button("meta.deck.remove" if in_deck else "meta.deck.add", not in_deck, UiKit.SIZE_SMALL)
+			toggle.name = "Toggle_%s" % id
+			toggle.custom_minimum_size = Vector2(110.0, UiKit.TOUCH)
+			toggle.pressed.connect(_on_toggle.bind(id))
+			row.add_child(toggle)
+		_list.add_child(row)
+	var count := UiKit.key_label("meta.deck.count", UiKit.SIZE_BODY, UiKit.PAPER, {"n": _draft.size(), "size": size})
+	count.name = "DeckCount"
+	_footer.add_child(count)
+	if _draft_reason != "":
+		var why := UiKit.label(_draft_reason, UiKit.SIZE_SMALL, UiKit.BLOOD)
+		why.name = "DeckReason"
+		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_footer.add_child(why)
+	var save := UiKit.button("meta.deck.save", true, UiKit.SIZE_BODY)
+	save.name = "SaveDeck"
+	save.pressed.connect(_on_save_deck)
+	_footer.add_child(save)
+
+
+func _fill_upgrade(profile: Profile, reg: DataRegistry) -> void:
+	for table in [reg.heroes, reg.cards]:
+		for id in _sorted_ids(table, profile):
+			var def: Resource = table[id]
+			var open: bool = Loadout.is_unlocked(def.unlock_tier, profile.cleared_tier)
+			if not open:
+				continue
+			var rarity: int = def.rarity if def is CardDef else CardDef.Rarity.RARE
+			var row := _row(def.icon_path, def.name_key, id, profile, true, rarity)
+			var go := UiKit.button("meta.upgrade.go", true, UiKit.SIZE_SMALL)
+			go.name = "Level_%s" % id
+			go.custom_minimum_size = Vector2(110.0, UiKit.TOUCH)
+			var reasons := Leveling.check(profile, id, reg)
+			go.disabled = not reasons.is_empty()
+			go.pressed.connect(_on_level.bind(id))
+			var price := Leveling.cost(reg.balance, def, profile.level_of(id))
+			var note := UiKit.label(_upgrade_note(price, reasons), UiKit.SIZE_SMALL, UiKit.DIM if reasons.is_empty() else UiKit.BLOOD)
+			note.custom_minimum_size.x = 150.0
+			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			row.add_child(note)
+			row.add_child(go)
+			_list.add_child(row)
+
+
+func _upgrade_note(price: Dictionary, reasons: Array[Dictionary]) -> String:
+	if not reasons.is_empty():
+		return Loc.key(String(reasons[0]["key"]), {"n": Loc.num(float(reasons[0]["n"]))})
+	return Loc.key("meta.upgrade.price", {"gold": Loc.num(float(price["gold"])), "copies": Loc.num(float(price["copies"]))})
+
+
+func _fill_heroes(profile: Profile, reg: DataRegistry) -> void:
+	var chosen: StringName = profile.hero if profile.hero != &"" else &"rogue"
+	for id in _sorted_ids(reg.heroes, profile):
+		var def := reg.heroes[id] as HeroDef
+		var open: bool = Loadout.is_unlocked(def.unlock_tier, profile.cleared_tier)
+		var row := _row(def.icon_path, def.name_key, id, profile, open, CardDef.Rarity.RARE)
+		if open:
+			var picked: bool = id == chosen
+			var pick := UiKit.button("meta.hero.picked" if picked else "meta.hero.pick", not picked, UiKit.SIZE_SMALL)
+			pick.name = "Pick_%s" % id
+			pick.custom_minimum_size = Vector2(110.0, UiKit.TOUCH)
+			pick.disabled = picked
+			pick.pressed.connect(_on_pick.bind(id))
+			row.add_child(pick)
+		_list.add_child(row)
+
+
+## One row: the icon, the name with its level and copies, or the reason it is locked. The caller
+## adds the row's button.
+func _row(icon_path: String, name_key: String, id: StringName, profile: Profile, open: bool, rarity: int) -> HBoxContainer:
+	var row := UiKit.hbox(10)
+	row.name = "Row_%s" % id
+	var mark: Control
+	if icon_path != "" and ResourceLoader.exists(icon_path):
+		mark = UiKit.icon(icon_path, ICON_PX)
+	else:
+		mark = UiKit.chip(UiKit.rarity_color(rarity), ICON_PX)
+	row.add_child(mark)
+	var text := UiKit.vbox(2)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var name_label := UiKit.label(Loc.key(name_key), UiKit.SIZE_BODY, UiKit.PAPER if open else UiKit.DIM)
+	name_label.clip_text = true
+	text.add_child(name_label)
+	if open:
+		text.add_child(UiKit.key_label("meta.level", UiKit.SIZE_SMALL, UiKit.GOLD, {"level": profile.level_of(id), "copies": Loc.num(profile.copies_of(id))}))
+	else:
+		var reg: DataRegistry = Sim.catalog()
+		var def: Resource = Leveling.def_of(reg, id)
+		var tier: int = Loadout.tier_to_clear(def.unlock_tier) if def != null else 0
+		text.add_child(UiKit.key_label("meta.locked", UiKit.SIZE_SMALL, UiKit.DIM, {"n": tier}))
+	row.add_child(text)
+	if not open:
+		row.modulate = Color(1.0, 1.0, 1.0, 0.6)
+	return row
+
+
+# --- intents ----------------------------------------------------------------------------
+
+func _starting_draft() -> Array:
+	var services := get_node_or_null("/root/Services")
+	var reg: DataRegistry = Sim.catalog()
+	if services != null and services.profile != null and not services.profile.deck.is_empty():
+		return services.profile.deck.duplicate()
+	if reg == null:
+		return []
+	return Array(Cards.starter_deck(reg.cards))
+
+
+func _on_toggle(id: StringName) -> void:
+	if _draft.has(id):
+		_draft.erase(id)
+	else:
+		_draft.append(id)
+	_draft_reason = ""
+	refresh()
+
+
+func _on_save_deck() -> void:
+	var services := get_node_or_null("/root/Services")
+	if services == null:
+		return
+	var reasons: Array = services.set_deck(_draft)
+	if reasons.is_empty():
+		_draft_reason = ""
+		_footer.add_child(UiKit.key_label("meta.deck.saved", UiKit.SIZE_SMALL, UiKit.LEAF))
+		return
+	_draft_reason = Loc.key(String(reasons[0]["key"]), {"n": Loc.num(float(reasons[0]["n"]))})
+	refresh()
+
+
+func _on_level(id: StringName) -> void:
+	var services := get_node_or_null("/root/Services")
+	if services != null:
+		services.level_up(id)
+
+
+func _on_pick(id: StringName) -> void:
+	var services := get_node_or_null("/root/Services")
+	if services != null:
+		services.set_hero(id)
+
+
+func _on_profile_changed() -> void:
+	if visible:
+		refresh()
+
+
+func _on_back() -> void:
+	hide_screen()
+	closed.emit()

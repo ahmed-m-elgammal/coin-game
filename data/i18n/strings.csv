@@ -284,3 +284,21 @@ pause.quit.title,Quit this run?,¿Abandonar la partida?
 pause.quit.body,You lose this run's progress and earn no rewards.,Pierdes el progreso de esta partida y no ganas recompensas.
 pause.quit.confirm,Quit run,Abandonar
 pause.cancel,Cancel,Cancelar
+meta.collection.title,Collection,Colección
+meta.upgrade.title,Upgrade,Mejoras
+meta.heroes.title,Heroes,Héroes
+meta.wallet,{n} gold,{n} de oro
+meta.back,Back,Volver
+meta.level,Level {level}  ·  {copies} copies,Nivel {level}  ·  {copies} copias
+meta.locked,Locked: clear threat {n},Bloqueado: supera la amenaza {n}
+meta.deck.add,Add,Añadir
+meta.deck.remove,Remove,Quitar
+meta.deck.count,Deck {n} of {size},Mazo {n} de {size}
+meta.deck.save,Save deck,Guardar mazo
+meta.deck.saved,Deck saved,Mazo guardado
+meta.upgrade.go,Level up,Subir
+meta.upgrade.price,{gold} gold and {copies} copies,{gold} de oro y {copies} copias
+meta.hero.pick,Pick,Elegir
+meta.hero.picked,Picked,Elegido
+meta.save.newer,This save is from a newer version of the game. Progress will not be kept until you update.,Esta partida es de una versión más nueva del juego. El progreso no se guardará hasta que actualices.
+meta.save.bad,Your save was damaged and set aside. You are starting fresh.,Tu partida estaba dañada y se apartó. Empiezas de cero.

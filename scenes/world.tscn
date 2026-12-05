@@ -15,6 +15,7 @@
 [ext_resource type="Script" path="res://ui/title_screen.gd" id="13_title"]
 [ext_resource type="Script" path="res://ui/run_end.gd" id="14_end"]
 [ext_resource type="Script" path="res://ui/settings_screen.gd" id="15_settings"]
+[ext_resource type="Script" path="res://ui/meta_screen.gd" id="16_meta"]
 
 [sub_resource type="Environment" id="Environment_world"]
 background_mode = 1
@@ -134,6 +135,16 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("15_settings")
+[node name="Meta" type="Control" parent="HUD/SafeArea/Screen"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("16_meta")
+
 [node name="RunEnd" type="Control" parent="HUD/SafeArea/Screen"]
 layout_mode = 1
 anchors_preset = 15

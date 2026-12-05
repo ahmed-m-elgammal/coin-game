@@ -94,9 +94,14 @@ func _build() -> void:
 	_bottom.add_theme_constant_override("separation", 10)
 	_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bottom.add_child(MenuTile.make("title.tile.shop", MenuTile.Icon.SHOP, true))
-	_bottom.add_child(MenuTile.make("title.tile.collection", MenuTile.Icon.CARDS, true))
-	_bottom.add_child(MenuTile.make("title.tile.upgrade", MenuTile.Icon.UPGRADE, true))
-	_bottom.add_child(MenuTile.make("title.tile.heroes", MenuTile.Icon.HEROES, true))
+	# these three are real: the systems behind them are the profile, the levels and the heroes
+	# (docs/META.md 5), and a tile is only unlocked when its screen exists
+	for entry in [["title.tile.collection", MenuTile.Icon.CARDS, MetaScreen.Mode.COLLECTION],
+			["title.tile.upgrade", MenuTile.Icon.UPGRADE, MetaScreen.Mode.UPGRADE],
+			["title.tile.heroes", MenuTile.Icon.HEROES, MetaScreen.Mode.HEROES]]:
+		var tile := MenuTile.make(entry[0], entry[1], false)
+		tile.pressed.connect(_on_meta.bind(entry[2]))
+		_bottom.add_child(tile)
 	add_child(_bottom)
 
 	# the one dominant action
@@ -252,6 +257,16 @@ func _on_settings() -> void:
 	if screen.has_signal("closed"):
 		screen.closed.connect(show_screen, CONNECT_ONE_SHOT)
 	screen.show_screen()
+
+
+func _on_meta(which: int) -> void:
+	var screen := get_node_or_null("../Meta")
+	if screen == null or not screen.has_method("show_mode"):
+		return
+	hide_screen()
+	if screen.has_signal("closed"):
+		screen.closed.connect(show_screen, CONNECT_ONE_SHOT)
+	screen.show_mode(which)
 
 
 func _on_play() -> void:
