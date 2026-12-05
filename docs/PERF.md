@@ -224,9 +224,66 @@ asserts the pooled test agrees with the engine's on every enemy.
 Frame time from these runs is llvmpipe, a CPU rasteriser: 170 to 290 ms per frame. It is not a
 phone number and is not quoted as one. D10 is unanswered, so T5.6's 16.6 ms is unjudged here.
 
+### 5.5 The real art, measured (feat/real-art)
+
+The stand-ins are gone and the world draws the CC0 kits' own geometry (`docs/ASSETS.md` 3.4).
+Same probe, same box, same flags as 5.4, so the two tables are comparable:
+
+```
+xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 \
+    --resolution 1280x720 --script tools/perf_probe.gd -- \
+    --render --scene res://scenes/world.tscn --wave 3 --enemies 90 --frames 30
+```
+
+| 91 enemies, wave 3 | Draw calls | Primitives | Video memory |
+|---|---|---|---|
+| 1280x720, cull on | 548 | 1,190,234 | 54.6 MB |
+| 1280x720, cull off | 552 | 1,204,016 | 54.6 MB |
+| 375x812, cull on | 498 | 1,054,486 | 49.9 MB |
+| 1280x720, ring widened 2.5x, cull on | 386 | 738,636 | 54.7 MB |
+
+Against the stand-in build in 5.4, which was 343 draw calls for the same wave, the real art
+costs about 205 more and 2.7 times the primitives. It is inside the 120 to 600 band, at the top
+of it rather than in the middle, and the frame time in this table is an llvmpipe number, not a
+phone number: the device floor is still D10.
+
+**The headroom, in the terms the band is written in.** 548 of 600 leaves 52 draw calls, which is
+about 8 percent, and that is the number a bigger wave or a busier board eats first. Nothing in
+this build is over the band; the wave that was measured is 91 enemies, above the 60 to 90 the
+frame budget in section 3 assumes. If D10 turns out to be a 2019 phone, the levers go in this
+order, cheapest first:
+
+1. Enemy shadows off. Every enemy is drawn once for colour and once for the shadow map, so this
+   removes one draw call per surface: about 180 at 91 enemies, and 5 per bat, since the bat kept
+   five surfaces. It is the largest single lever and it is one setting per pool, not a geometry
+   change.
+2. The glow-eyes material. A skeleton enemy is two surfaces because its eyes are a second
+   material with no texture; folding them into the character atlas takes each skeleton from 4
+   draw calls (two surfaces, colour and shadow) to 2, about 90 at this wave.
+3. Scenery. One MultiMesh per species per sector is 30 nodes on this board; bucketing a sector
+   to two species instead of three takes roughly a third of them away.
+
+Geometry is not on that list on purpose: the primitives were cheaper and wrong.
+
+Where the draw calls go, per entity, measured by baking one of each and reading the surface
+count:
+
+| Entity | Before the merge | After | Why |
+|---|---|---|---|
+| Skeleton enemy (warrior, minion, mage) | 10 mesh parts, 20 draw calls with shadows | 2 surfaces, 4 draw calls | one surface per material; the glow eyes are the second |
+| Bat | 101 primitives, 202 draw calls | 5 surfaces, 10 draw calls | its six flat materials, one surface each |
+| Tower level | 8 to 12 kit pieces | 1 surface | `tools/merge_static.gd`, one bake per level |
+| Castle, hut, kennel | 20 to 40 pieces | 1 to 2 surfaces | same bake, per material |
+
+The character merge is `render/merge_skinned.gd`: it concatenates the parts' skinned arrays,
+which is safe because every part of one character comes from one glTF file and shares one rig,
+and it folds a weapon (or the bat's eyes) into the mesh weighted to the bone it rides, so a
+sword is not a draw call per enemy. That is 6.1's bake, done. The 90 character frame in section
+4's table, 1,260 draw calls for enemies alone, is now 360 for the same 90.
+
 ## 6. Deliberately deferred, with the decision each one needs
 
-### 6.1 Merge each character's seven mesh parts into one. Needs D10.
+### 6.1 Merge each character's seven mesh parts into one. Landed with the art drop.
 
 The hero is seven mesh parts on one material with one skeleton, so a bake that merges them
 gives one surface: 2 draw calls per character instead of 14. Measured by hiding six of the
@@ -244,6 +301,11 @@ The work is a `merge_static.gd`-style bake for skinned meshes, which is T5.3's t
 T5.4's pooling, and it needs a provenance row in `docs/ASSETS.md` section 3.2 like every other
 baked asset. It is not done here because a half built bake in the render path is worse than a
 measured number and a named task.
+
+**Update (feat/real-art):** this is built and measured, see 5.5. One enemy is 2 surfaces
+after `render/merge_skinned.gd`, 5 for the bat, and the numbers above are what the art drop
+actually landed at. What is still open is the device floor, D10: at 548 draw calls for a wave
+of 91, a 2019 phone is the configuration where the next lever matters.
 
 What it needs from Ahmed: the device floor, D10. Under option A, a 2019 mid-range Android, 1,260
 draw calls for enemies alone is over the ceiling before anything else is drawn, so the bake is
