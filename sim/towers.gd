@@ -14,6 +14,11 @@ static func update_buildings(st: SimState, dt: float) -> void:
 	var aura: float = m.get_field(&"tower_aura")
 	var chain: int = int(round(m.get_field(&"chain_shots")))
 	var rain_shots: int = int(round(m.get_field(&"arrow_rain_shots")))
+	# Arrow Rain states both numbers now: how many arrows the volley is, and how often it
+	# comes. A card that states no interval leaves the balance's value in charge.
+	var rain_every: int = int(round(m.get_field(&"arrow_rain_every")))
+	if rain_every < int(EffectFields.floor_of(&"arrow_rain_every")):
+		rain_every = bal.arrow_rain_every
 	for b in st.buildings:
 		# the level ladder, the deck and the forge multiplier change the stats, and nothing
 		# else does: recompute only when one of them moved
@@ -71,7 +76,7 @@ static func update_buildings(st: SimState, dt: float) -> void:
 		# the arrow-rain card turns every fourth archer shot into a volley; the reworked card
 		# states how many arrows that volley is, and the prototype's three is the fallback
 		b.volley += 1
-		if b.s_arrow_rain and b.volley % bal.arrow_rain_every == 0:
+		if b.s_arrow_rain and b.volley % maxi(2, rain_every) == 0:
 			var others: Array = st.sort_scratch
 			others.clear()
 			for e in st.enemies:

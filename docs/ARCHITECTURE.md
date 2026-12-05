@@ -270,6 +270,7 @@ the balance is generated from the prototype's config, and nothing reads it any m
 | `wolf_increment` | 0.96 | `card_mods.gd:_apply_caps` | written as a bonus, so the ceiling on `wolf_dmg` is 1.96 |
 | `last_stand_cap` | 0.8 | `card_mods.gd:last_stand_bonus` | the missing-health product is clamped in the reader |
 | `enemy_count_mult` | 1.8 | `card_mods.gd:_apply_caps` | the `enemy_count` value is clamped at build time |
+| `blood_pact_cap` | 2.1 | `card_mods.gd:_apply_caps` | the ceiling on what one blood pact may add to all damage (bible 3.11) |
 
 `EffectFields.CAP_OWNERS` is this table in code: one row per `Caps` field, naming the one
 function that enforces it. `tests/test_card_mods.gd` walks every property on `Caps` and
@@ -348,6 +349,7 @@ using a field from this table is data only; a card needing a new field is a sche
 | `archer_slow` | add | fraction | `enemies.gd:apply_hit` |  |
 | `archer_rate_per_tower` | add | fraction | `card_mods.gd:archer_rate_per_tower` | 0.32 |
 | `arrow_rain_shots` | custom | arrows | `towers.gd:update_buildings` |  |
+| `arrow_rain_every` | custom | shots | `towers.gd:update_buildings` | floor 2 |
 | `cannon_splash` | mul | fraction | `balance_math.gd:tower_stats_into` |  |
 | `cannon_splash_flat` | add | tiles | `balance_math.gd:tower_stats_into` |  |
 | `cannon_dmg` | mul | fraction | `enemies.gd:card_damage` | `damage_product` |
@@ -365,6 +367,7 @@ using a field from this table is data only; a card needing a new field is a sche
 | `pierce` | add | targets | `projectiles.gd:update_shots` |  |
 | `coin_dmg` | add | fraction/coin | `card_mods.gd:coin_dmg_bonus` | 0.48 |
 | `tower_aura` | mul | fraction | `towers.gd:update_buildings` |  |
+| `whirlwind_reach` | add | tiles | `player_sim.gd:_attack` | 2.0 tiles |
 | `castle_max_hp` | add | hp | `sim.gd:_apply_castle_cards` |  |
 | `castle_heal` | add | fraction | `sim.gd:_apply_castle_cards` |  |
 | `castle_armor` | add | fraction | `enemies.gd:update_enemies` |  |
@@ -612,6 +615,7 @@ a diff. `Data.ids()` is sorted at load because dictionary order is not part of t
 | 2 | `Balance` gains `offer_auto_pick_seconds`, `pad_tap_stop_radius`, `haptic_ms_tap`, `haptic_ms_heavy` | none, each has a default |
 | 2 (no bump) | New content category `audio`: one `AudioDef` in `data/audio/sfx_map.tres`, the event to sound map, the bus levels, the voice pool and the per-sound gap (T7.2). `Perf` gains `battery_saver_fps` (T7.3) | none: a new category and a new field with a default, and neither can invalidate a saved profile |
 | 2 (no bump) | `TowerDef` gains `range_mod`, `per_tower_mod`; `EnemyDef` gains `undead`; `Balance` gains the fourteen card timers `slow_duration`, `burn_duration`, `armour_strip_duration`, `execute_below`, `berserk_below`, `second_wind_below`, `coin_charge_seconds`, `tower_aura_radius`, `castle_turret_interval`, `castle_turret_radius`, `interest_cap_base`, `multi_shot_share`, `chain_every`, `dash_interval` (T8.1) | none: every new field has a default that keeps the existing files valid, and none of them is saved into a profile |
+| 2 (no bump) | `EffectFields` gains `arrow_rain_every` (the interval Arrow Rain volleys come at, floor 2) and `whirlwind_reach` (extra cleave tiles, capped at 2.0); `Caps` gains `blood_pact_cap` 2.1 (T8.3) | none: a field with no card on it is neutral, and the cap only lowers a value a card could not reach before |
 | | *append new rows here* | |
 
 A saved profile records `schema_version`. A save from a newer version is refused with a

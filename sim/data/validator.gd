@@ -158,6 +158,8 @@ static func _check_balance(reg: DataRegistry, problems: Array[String], warnings:
 				_problem(problems, rel, "V3", "caps.%s %s is outside (0, 1]" % [field, v])
 		if caps.tool_spend_share <= 0.0 or caps.tool_spend_share > 1.0:
 			_problem(problems, rel, "V3", "caps.tool_spend_share %s is outside (0, 1]" % caps.tool_spend_share)
+		if caps.blood_pact_cap <= 0.0:
+			_problem(problems, rel, "V3", "caps.blood_pact_cap %s must be greater than 0" % caps.blood_pact_cap)
 		if caps.enemy_count_mult < 1.0:
 			_problem(problems, rel, "V3", "caps.enemy_count_mult %s must be at least 1" % caps.enemy_count_mult)
 	if bal.perf != null:
@@ -369,6 +371,9 @@ static func _check_v5_effects(reg: DataRegistry, problems: Array[String]) -> voi
 			var want := EffectFields.mode_of(effect.field)
 			if int(effect.mode) != want:
 				_problem(problems, String(e["path"]), "V5", "%s mode %d does not match the registry's %d" % [effect.field, int(effect.mode), want])
+			var lowest: float = EffectFields.floor_of(effect.field)
+			if lowest != INF and minf(effect.l1, effect.l7) < lowest:
+				_problem(problems, String(e["path"]), "V5", "%s is %s, below its floor of %s" % [effect.field, minf(effect.l1, effect.l7), lowest])
 	for e in _entries(reg, "towers"):
 		var tower := e["def"] as TowerDef
 		if tower == null:

@@ -113,6 +113,12 @@ func _apply_caps() -> void:
 		var value: float = float(values.get(field, EffectFields.neutral(field)))
 		if value > ceiling:
 			values[field] = ceiling
+	# bloodPact's own ceiling, on top of the damage product: the bible caps what that one card
+	# may add to all damage at 2.1, whatever else the deck is carrying.
+	if caps != null and caps.blood_pact_cap > 0.0:
+		var all_dmg: float = float(values.get(&"all_dmg", EffectFields.neutral(&"all_dmg")))
+		if all_dmg > caps.blood_pact_cap:
+			values[&"all_dmg"] = caps.blood_pact_cap
 	if caps == null or caps.damage_product <= 0.0:
 		return
 	var product: float = 1.0

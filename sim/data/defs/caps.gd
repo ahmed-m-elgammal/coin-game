@@ -13,3 +13,5 @@ extends Resource
 @export var wolf_increment: float = 0.96
 @export var last_stand_cap: float = 0.8
 @export var enemy_count_mult: float = 1.8
+## The ceiling on what one blood pact card may add to all damage (bible 3.11).
+@export var blood_pact_cap: float = 2.1

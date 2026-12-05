@@ -155,7 +155,7 @@ func _check_registry() -> void:
 		consumers[consumer] = int(consumers.get(consumer, 0)) + 1
 	_expect(consumers.size() > 0, "no field names a consumer")
 	var cap_fields: Array[StringName] = _caps_fields()
-	_expect(cap_fields.size() == 8, "Caps has %d rows, expected the eight in ARCHITECTURE 5.2" % cap_fields.size())
+	_expect(cap_fields.size() == 9, "Caps has %d rows, expected the nine in ARCHITECTURE 5.2" % cap_fields.size())
 	for cap_field in cap_fields:
 		var owner: String = EffectFields.cap_owner_of(cap_field)
 		_expect(owner != "", "caps.%s has no enforcement site in EffectFields.CAP_OWNERS" % cap_field)
@@ -210,9 +210,9 @@ const PROBES := {
 	&"cannon_rate": "tower", &"cannon_splash": "tower", &"cannon_splash_flat": "tower",
 	&"archer_rate_per_tower": "tower",
 	&"multi_shot": "fire", &"focus_dmg": "fire", &"tower_aura": "fire",
-	&"chain_shots": "fire", &"arrow_rain_shots": "fire",
+	&"chain_shots": "fire", &"arrow_rain_shots": "fire", &"arrow_rain_every": "fire",
 	&"hero_speed": "player", &"dash_distance": "player", &"hero_rate": "player",
-	&"magnet_radius": "player", &"whirlwind": "player",
+	&"magnet_radius": "player", &"whirlwind": "player", &"whirlwind_reach": "player",
 	&"castle_max_hp": "castle", &"castle_heal": "castle", &"castle_armor": "castle",
 	&"thorns": "castle", &"castle_turret": "castle", &"second_wind": "castle",
 	&"burrow_reveal": "castle", &"castle_slow": "castle", &"wall_burn": "castle",
@@ -231,6 +231,7 @@ const PROBES := {
 ## with no interest to hold back moves no number.
 const PROBE_BASE := {
 	&"interest_cap": {&"interest": 0.05},
+	&"whirlwind_reach": {&"whirlwind": 1.0},
 }
 
 
@@ -410,14 +411,14 @@ func _probe_fire(st: SimState, field: StringName) -> float:
 		st.player.x = b.x
 		st.player.y = b.y + 1.0
 	var volleys: int = 1
-	if field == &"chain_shots" or field == &"arrow_rain_shots":
+	if field == &"chain_shots" or field == &"arrow_rain_shots" or field == &"arrow_rain_every":
 		volleys = 4
 	for i in range(volleys):
 		b.cd = 0.0
 		Towers.update_buildings(st, DT)
 	var first = st.shots[0] if st.shots.size() > 0 else null
 	match field:
-		&"multi_shot", &"chain_shots", &"arrow_rain_shots":
+		&"multi_shot", &"chain_shots", &"arrow_rain_shots", &"arrow_rain_every":
 			return float(st.shots.size())
 		&"focus_dmg":
 			return float(first.target_id) + first.dmg if first != null else -1.0
@@ -454,6 +455,15 @@ func _probe_player(st: SimState, field: StringName) -> float:
 			p.cd = 0.0
 			PlayerSim.update_player(st, DT, 0.0, 0.0)
 			return (100.0 - st.enemies[0].hp) + (100.0 - st.enemies[1].hp)
+		&"whirlwind_reach":
+			# the second enemy stands outside the balance's cleave circle, so only a card that
+			# reaches further can touch it
+			var outside: float = st.bal.sword_range + st.bal.whirlwind_reach_pad + 0.5
+			st.enemies.append(_enemy(1, p.x + 0.4, p.y, 100.0))
+			st.enemies.append(_enemy(2, p.x + outside, p.y, 100.0))
+			p.cd = 0.0
+			PlayerSim.update_player(st, DT, 0.0, 0.0)
+			return 100.0 - st.enemies[1].hp
 	return 0.0
 
 
@@ -628,6 +638,11 @@ func _check_caps() -> void:
 	_expect(0.05 * 100.0 > bal.caps.last_stand_cap, "the last stand deck must be past the cap")
 	_expect_near(stand.last_stand_bonus(1.0), bal.caps.last_stand_cap, "caps.last_stand_cap is not held")
 	_expect_near(stand.last_stand_bonus(0.1), 0.5, "last stand is not proportional below its cap")
+
+	# blood_pact_cap: the bible caps what one blood pact may add to all damage at 2.1
+	var pact: CardMods = _mods_for(&"all_dmg", 5.0)
+	_expect(6.0 > bal.caps.blood_pact_cap, "the blood pact deck must be past the cap")
+	_expect_near(pact.get_field(&"all_dmg"), bal.caps.blood_pact_cap, "caps.blood_pact_cap is not held")
 
 	# enemy_count_mult
 	var swarm: CardMods = _mods_for(&"enemy_count", 2.0)

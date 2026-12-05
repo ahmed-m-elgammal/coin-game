@@ -127,11 +127,16 @@ static func _attack(st: SimState, dt: float) -> void:
 		# sword: melee, instant and strong
 		var sword_dmg: float = p.sword_dmg * st.tower_mult * level
 		Enemies.damage_enemy(st, best, sword_dmg, null, "sword", &"sword_dmg")
-		# the whirlwind card: the slash also hits everyone else within reach
-		if st.mods.get_field(&"whirlwind") > 0.0:
+		# the whirlwind card: the slash also hits everyone else within reach. Its value is the
+		# share of the sword hit the cleave deals, so level 1 is the whole hit and the level 7
+		# card is a quarter more. `whirlwind_reach` is the card's own extra tiles on top of the
+		# balance's pad, capped in the registry so a deck cannot swallow the board.
+		var cleave: float = st.mods.get_field(&"whirlwind")
+		if cleave > 0.0:
+			var reach: float = bal.sword_range + bal.whirlwind_reach_pad + st.mods.get_field(&"whirlwind_reach")
 			for e in st.enemies:
-				if e != best and SimCollision.dist(p.x, p.y, e.x, e.y) - e.r < bal.sword_range + bal.whirlwind_reach_pad:
-					Enemies.damage_enemy(st, e, sword_dmg, null, "sword", &"sword_dmg")
+				if e != best and SimCollision.dist(p.x, p.y, e.x, e.y) - e.r < reach:
+					Enemies.damage_enemy(st, e, sword_dmg * cleave, null, "sword", &"sword_dmg")
 		p.weapon = &"sword"
 		p.cd = bal.sword_cd / rate
 		p.attack_t = bal.player_sword_anim

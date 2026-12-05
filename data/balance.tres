@@ -18,6 +18,7 @@ hero_level_mult = 1.6
 wolf_increment = 0.96
 last_stand_cap = 0.8
 enemy_count_mult = 1.8
+blood_pact_cap = 2.1
 
 [sub_resource type="Resource" id="Perf_1"]
 script = ExtResource("3")

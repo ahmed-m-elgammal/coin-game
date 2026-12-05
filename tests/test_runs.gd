@@ -210,10 +210,13 @@ func _check_draw_rules(reg: DataRegistry) -> void:
 		card.rarity = i % 3
 		card.max_stacks = 3 if i % 3 == 0 else 2
 		var effect := CardEffect.new()
+		# all_dmg is the observable this harness uses for "the pick moved the mods", so the
+		# deck stays under caps.blood_pact_cap: eight cards at 0.1 would sit at 2.14, already
+		# past the 2.1 ceiling, and a clamped pick would look like no change at all.
 		effect.field = &"all_dmg"
 		effect.mode = CardEffect.Mode.MUL
-		effect.l1 = 0.1
-		effect.l7 = 0.16
+		effect.l1 = 0.05
+		effect.l7 = 0.08
 		var effects: Array[CardEffect] = [effect]
 		card.effects = effects
 		st.card_defs[id] = card
@@ -277,10 +280,13 @@ func _check_reroll_price(reg: DataRegistry) -> void:
 		card.rarity = 0
 		card.max_stacks = 3
 		var effect := CardEffect.new()
+		# all_dmg is the observable this harness uses for "the pick moved the mods", so the
+		# deck stays under caps.blood_pact_cap: eight cards at 0.1 would sit at 2.14, already
+		# past the 2.1 ceiling, and a clamped pick would look like no change at all.
 		effect.field = &"all_dmg"
 		effect.mode = CardEffect.Mode.MUL
-		effect.l1 = 0.1
-		effect.l7 = 0.16
+		effect.l1 = 0.05
+		effect.l7 = 0.08
 		var effects: Array[CardEffect] = [effect]
 		card.effects = effects
 		st.card_defs[id] = card
@@ -435,10 +441,13 @@ func _check_run_override(reg: DataRegistry) -> void:
 		card.rarity = 0
 		card.max_stacks = 3
 		var effect := CardEffect.new()
+		# all_dmg is the observable this harness uses for "the pick moved the mods", so the
+		# deck stays under caps.blood_pact_cap: eight cards at 0.1 would sit at 2.14, already
+		# past the 2.1 ceiling, and a clamped pick would look like no change at all.
 		effect.field = &"all_dmg"
 		effect.mode = CardEffect.Mode.MUL
-		effect.l1 = 0.1
-		effect.l7 = 0.16
+		effect.l1 = 0.05
+		effect.l7 = 0.08
 		var effects: Array[CardEffect] = [effect]
 		card.effects = effects
 		st.card_defs[id] = card

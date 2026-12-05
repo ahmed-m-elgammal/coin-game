@@ -52,6 +52,7 @@ const FIELDS := {
 	&"archer_slow": {"mode": CardEffect.Mode.ADD, "unit": "fraction", "consumer": "enemies.gd:apply_hit"},
 	&"archer_rate_per_tower": {"mode": CardEffect.Mode.ADD, "unit": "fraction", "consumer": "card_mods.gd:archer_rate_per_tower", "cap": 0.32, "cap_kind": CAP_DERIVED},
 	&"arrow_rain_shots": {"mode": CardEffect.Mode.CUSTOM, "unit": "arrows", "consumer": "towers.gd:update_buildings"},
+	&"arrow_rain_every": {"mode": CardEffect.Mode.CUSTOM, "unit": "shots", "consumer": "towers.gd:update_buildings", "floor": 2},
 	&"cannon_splash": {"mode": CardEffect.Mode.MUL, "unit": "fraction", "consumer": "balance_math.gd:tower_stats_into"},
 	&"cannon_splash_flat": {"mode": CardEffect.Mode.ADD, "unit": "tiles", "consumer": "balance_math.gd:tower_stats_into"},
 	&"cannon_dmg": {"mode": CardEffect.Mode.MUL, "unit": "fraction", "consumer": "enemies.gd:card_damage", "cap_field": &"damage_product", "cap_kind": CAP_VALUE},
@@ -104,6 +105,7 @@ const FIELDS := {
 	&"berserk": {"mode": CardEffect.Mode.ADD, "unit": "fraction", "consumer": "enemies.gd:card_damage"},
 	&"last_stand": {"mode": CardEffect.Mode.ADD, "unit": "fraction per %", "consumer": "card_mods.gd:last_stand_bonus", "cap_field": &"last_stand_cap", "cap_kind": CAP_DERIVED},
 	&"whirlwind": {"mode": CardEffect.Mode.ADD, "unit": "fraction", "consumer": "player_sim.gd:_attack"},
+	&"whirlwind_reach": {"mode": CardEffect.Mode.ADD, "unit": "tiles", "consumer": "player_sim.gd:_attack", "cap": 2.0, "cap_kind": CAP_VALUE},
 }
 
 ## Every cap in `Caps`, and the one function that enforces it. A cap that is not in here is
@@ -119,6 +121,7 @@ const CAP_OWNERS := {
 	&"wolf_increment": "card_mods.gd:_apply_caps",
 	&"last_stand_cap": "card_mods.gd:last_stand_bonus",
 	&"enemy_count_mult": "card_mods.gd:_apply_caps",
+	&"blood_pact_cap": "card_mods.gd:_apply_caps",
 }
 
 
@@ -148,6 +151,13 @@ static func unit_of(field: StringName) -> String:
 
 
 ## The one function that reads this field, as `file.gd:function`.
+## The smallest value a card may state for `field`, or INF when it has no floor. The floor is
+## data, next to the field, so the rule lives in one place instead of in the consumer.
+static func floor_of(field: StringName) -> float:
+	var row: Dictionary = FIELDS.get(field, {})
+	return float(row.get("floor", INF))
+
+
 static func consumer_of(field: StringName) -> String:
 	var row: Dictionary = FIELDS.get(field, {})
 	return String(row.get("consumer", ""))
