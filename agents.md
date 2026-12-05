@@ -274,6 +274,10 @@ Nothing goes in the repo root except `project.godot`, `README.md`, `agents.md`,
   runs in CI.
 - **Unit tests** use Godot's built-in runner (GUT is not a dependency; a plain
   `SceneTree` test script is enough for the simulation). Each test file covers one module.
+- **Text guard.** `tests/test_i18n.gd` scans the code a player runs (`autoload/`, `render/`,
+  `scenes/`, `services/`, `sim/`, `ui/`) for a literal that reaches a label, a button or a
+  text setter, for a key the table does not have, and for a translated cell that drops a
+  placeholder. It fails with the file and the line, and it runs with the other tests.
 
 Do not merge a content change without a bench line. "It looks fine" is not a measurement.
 
