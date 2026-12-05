@@ -193,6 +193,37 @@ The frame cap is a battery number, not a frame time number. Measured as CPU seco
 second with 90 characters, headless: uncapped 0.257 of a core, capped at 60 0.124. Same work
 per frame, half the frames, half the power.
 
+### 5.4 The world scene, measured (E5)
+
+The first numbers from a real run drawn by `scenes/world.tscn`, taken with
+`tools/perf_probe.gd --scene res://scenes/world.tscn`. The art gate is still open: every model
+is a primitive stand-in from `render/stand_ins.gd`, so these are the system's draw calls, not the
+finished game's. Wave 3, seed 2026, the bench autopilot at the stick.
+
+| Frame | Draw calls | Enemies on screen / culled | Forest sectors in view |
+|---|---|---|---|
+| 1280x720, 91 enemies on a ring inside the view | 343 | 82 / 4 | 11 of 12 |
+| 1280x720, the same ring widened 2.5x (a wave marching in) | 268 | 62 / 30 | 11 of 12 |
+| 1280x720, widened ring, cull off | 294 | 92 / 0 | 11 of 12 |
+| 375x812, 91 enemies on a ring inside the view | 309 | 72 / 14 | 7 of 12 |
+| 1280x720, wave 9 board, field empty (4 towers, 1 enemy left) | 201 | 3 / 7 | 10 of 12 |
+
+So the board costs about 200 draw calls with the field empty, 30 of them the forest, and a 90
+character wave adds 140. Both sit inside the prototype's 120 to 600 band that T5.6 is judged
+against, at the top of the band rather than the bottom.
+
+The on screen cull, as measured rather than as intended: `EnemyPool.sync` costs 374 us per frame
+with the cull and 310 us without it at 91 enemies. It does not pay for itself yet, and the
+reason is the art gate: what it skips today is a sine bob, which is nearly free, while the test
+costs 6 to 12 plane checks per enemy in GDScript. What it buys now is draw calls (294 to 268 in
+the widened frame); what it will buy after the art drop is the skinned pose work, which is the
+expensive half of a character. The planes are fetched once per `sync` instead of through
+`Camera3D.is_position_in_frustum`, which rebuilds all six per call, and `tests/test_world.gd`
+asserts the pooled test agrees with the engine's on every enemy.
+
+Frame time from these runs is llvmpipe, a CPU rasteriser: 170 to 290 ms per frame. It is not a
+phone number and is not quoted as one. D10 is unanswered, so T5.6's 16.6 ms is unjudged here.
+
 ## 6. Deliberately deferred, with the decision each one needs
 
 ### 6.1 Merge each character's seven mesh parts into one. Needs D10.
@@ -280,6 +311,14 @@ godot --headless --script tools/perf_probe.gd -- --loop --units 89 --frames 200 
 # draw calls and frame time, both reference viewports
 xvfb-run -a godot --rendering-driver opengl3 --resolution 1280x720 \
     --script tools/perf_probe.gd -- --render --units 89 --frames 20 --shot /tmp/wave.png
+
+# the world scene: draw calls and frame time for a 90 character wave, cull on and off
+xvfb-run -a godot --rendering-driver opengl3 --resolution 1280x720 \
+    --script tools/perf_probe.gd -- --render --scene res://scenes/world.tscn \
+    --wave 3 --enemies 90 --spread 2.5 --frames 40
+xvfb-run -a godot --rendering-driver opengl3 --resolution 1280x720 \
+    --script tools/perf_probe.gd -- --render --scene res://scenes/world.tscn \
+    --wave 3 --enemies 90 --spread 2.5 --cull 0 --frames 40
 
 # the merged mesh ceiling from 6.1
 xvfb-run -a godot --rendering-driver opengl3 --resolution 1280x720 \

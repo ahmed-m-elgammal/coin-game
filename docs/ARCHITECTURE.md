@@ -855,6 +855,16 @@ so frustum culling drops most of the forest. Coins are one `MultiMeshInstance3D`
 because Godot has no instanced skinned mesh; measure with
 `Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME` before optimising anything else.
 
+**One place chooses a model.** Every mesh in the world comes from `render/stand_ins.gd`: enemy,
+tower, prop, pad, coin, castle, hut, kennel, helper, shot and hero. It asks the data first
+(`EnemyDef.scene_path`, `TowerDef.level_scenes`, `TowerDef.baked_meshes`) and falls back to a
+merged primitive when the file is not there, which is the state the art gate leaves it in. So the
+art drop is a swap inside that one file: point the data paths at the models, or change the
+fallback, and no call site in `world.gd`, `enemy_pool.gd` or `scenery.gd` is touched. Towers keep
+their bake: `tools/merge_static.gd` writes `assets/baked/tower_<type>_<level>.res` from the source
+scene, `StandIns.tower_mesh` prefers it when present, and the bakes are reproducible build output
+rather than committed art.
+
 **Camera.** A `Node3D` rig at the player position, `lerp` at `delta * 6`, a `Camera3D` child
 at local `(12, 14, 12)` looking at the rig, `PROJECTION_ORTHOGONAL`,
 `size = 2 * max(6.5, 5.2 * h / w)` recomputed on `size_changed`, `keep_aspect = KEEP_HEIGHT`.
