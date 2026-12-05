@@ -28,7 +28,7 @@ const HEIGHT_RATIO_LANDSCAPE := 0.65
 ## Card tile minimum height: roomy upright, tight on a short landscape screen so name,
 ## two lines of text and the stack count all fit above the bottom edge.
 const CARD_HEIGHT_PORTRAIT := 120.0
-const CARD_HEIGHT_LANDSCAPE := 140.0
+const CARD_HEIGHT_LANDSCAPE := 128.0
 
 ## The ids on show, in the order the sheet lists them. Left card first, which is the one an
 ## ignored sheet takes.
@@ -49,6 +49,7 @@ var _column: VBoxContainer = null
 var _header: HBoxContainer = null
 var _timer: float = 0.0
 var _duration: float = 0.0
+var _hint: Control = null
 var _shown_seconds: int = -1
 var _open: bool = false
 var _tween: Tween = null
@@ -218,12 +219,19 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 		icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		if _portrait():
 			icon.custom_minimum_size = Vector2(48.0, 48.0)
-		frame.add_child(icon)
+		# a short phone on its side: the icon rides the top row so the text gets the full width
+		if size.x < 760.0 and not _portrait():
+			icon.custom_minimum_size = Vector2(22.0, 22.0)
+			icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		else:
+			frame.add_child(icon)
 	frame.add_child(box)
 
 	var rarity_key := "card.rarity.%s" % Cards.RARITY_KEYS[clampi(int(card.rarity), 0, Cards.RARITY_KEYS.size() - 1)]
 	# rarity left, stack count right, on one row: the description gets the height they saved
 	var top := UiKit.hbox(6)
+	if icon != null and icon.get_parent() == null:
+		top.add_child(icon)
 	top.add_child(UiKit.key_label(rarity_key, UiKit.SIZE_SMALL - 2, color))
 	var top_gap := Control.new()
 	top_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -238,16 +246,41 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	card_name.add_theme_font_size_override("font_size", UiKit.SIZE_BODY)
 	# three tiles across a 540 wide canvas leave about 120 px of text: a name that does not
 	# wrap runs under the tile next to it
-	card_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# names stay on one line: the font shrinks to fit the room the card has (never below 12)
+	card_name.autowrap_mode = TextServer.AUTOWRAP_OFF
+	card_name.clip_text = true
+	card_name.custom_minimum_size.x = 0.0
 	card_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card_name.resized.connect(_fit_name.bind(card_name))
 	box.add_child(card_name)
-	var desc := UiKit.key_label(card.desc_key, UiKit.SIZE_SMALL, UiKit.DIM)
+	var narrow_row: bool = size.x < 760.0 and not _portrait()
+	var desc := UiKit.key_label(card.desc_key, UiKit.SIZE_SMALL - (2 if narrow_row else 0), UiKit.DIM)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# the whole description shows; the card grows and the sheet scrolls
 	desc.custom_minimum_size.y = 0.0
 	box.add_child(desc)
 	return tile
+
+
+func _fit_name(label: Label) -> void:
+	var font := label.get_theme_font("font")
+	var room := label.size.x
+	if font == null or room < 20.0:
+		return
+	var px := UiKit.SIZE_BODY
+	while px > 12 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room:
+		px -= 1
+	label.add_theme_font_size_override("font_size", px)
+
+
+## A fade and a chevron at the foot of the list while there is more below it.
+func _update_hint() -> void:
+	if _hint == null or _scroll == null:
+		return
+	var bar := _scroll.get_v_scroll_bar()
+	_hint.visible = _scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED \
+		and bar.max_value > bar.page + 4.0 and _scroll.scroll_vertical < bar.max_value - bar.page - 4.0
 
 
 func _refresh_reroll(state: SimState) -> void:
@@ -317,7 +350,42 @@ func _build() -> void:
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.add_child(_row)
-	column.add_child(_scroll)
+	var wrap := Control.new()
+	wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(wrap)
+	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wrap.add_child(_scroll)
+	var fade := Gradient.new()
+	fade.set_color(0, Color(UiKit.INK.r, UiKit.INK.g, UiKit.INK.b, 0.0))
+	fade.set_color(1, Color(UiKit.INK.r, UiKit.INK.g, UiKit.INK.b, 0.96))
+	var tex := GradientTexture2D.new()
+	tex.gradient = fade
+	tex.fill_from = Vector2(0.0, 0.0)
+	tex.fill_to = Vector2(0.0, 1.0)
+	_hint = TextureRect.new()
+	_hint.name = "ScrollHint"
+	(_hint as TextureRect).texture = tex
+	(_hint as TextureRect).expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.anchor_top = 1.0
+	_hint.anchor_bottom = 1.0
+	_hint.anchor_right = 1.0
+	_hint.offset_top = -44.0
+	var chev := Label.new()
+	chev.text = "v"
+	chev.add_theme_font_size_override("font_size", UiKit.SIZE_BODY)
+	chev.add_theme_color_override("font_color", UiKit.GOLD)
+	chev.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	chev.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	chev.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	chev.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.add_child(chev)
+	_hint.visible = false
+	wrap.add_child(_hint)
+	_scroll.get_v_scroll_bar().value_changed.connect(func(_v): _update_hint())
+	_scroll.get_v_scroll_bar().changed.connect(_update_hint)
 
 	UiKit.used_keys.append("card.sheet.reroll")
 	resized.connect(_layout)
@@ -352,6 +420,7 @@ func _layout() -> void:
 	# upright, the three cards are rows, one under the other, each with its icon on the left
 	_row.vertical = portrait
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if portrait else ScrollContainer.SCROLL_MODE_DISABLED
+	_update_hint.call_deferred()
 	for tile in _row.get_children():
 		(tile as Control).custom_minimum_size.y = CARD_HEIGHT_LANDSCAPE if tight else CARD_HEIGHT_PORTRAIT
 		(tile as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
