@@ -11,6 +11,7 @@ static func update_buildings(st: SimState, dt: float) -> void:
 	# the hero's own repeating mechanic (the Tinker's repair pulse) runs with the towers, which
 	# is the only system that owns a building's health
 	HeroPerks.repair_tick(st, dt)
+	HeroPerks.banner_tick(st, dt)
 	var m: CardMods = st.mods
 	# the deck's tower fields, read once per step: they are the same for every tower
 	var focus: float = m.get_field(&"focus_dmg")
@@ -67,6 +68,9 @@ static func update_buildings(st: SimState, dt: float) -> void:
 		var scale: float = focus if focus > 1.0 else 1.0
 		if aura > 1.0 and SimCollision.dist(b.x, b.y, st.player.x, st.player.y) <= bal.tower_aura_radius:
 			scale *= aura
+		# the Bannerlord's aura is the same idea from the hero rather than a card, and it is
+		# read here so a tower has one place that decides its multiplier
+		scale *= HeroPerks.tower_aura(st, b)
 		var ax: float = best.x - b.x
 		var ay: float = best.y - b.y
 		var am: float = SimCollision.hypot(ax, ay)

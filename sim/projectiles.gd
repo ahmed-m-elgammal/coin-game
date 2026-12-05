@@ -23,6 +23,9 @@ static func update_shots(st: SimState, dt: float) -> void:
 		s.z = s.z0 + (s.tz - s.z0) * k + sin(k * PI) * s.arc
 		if d <= step:
 			s.done = true
+			# the Alchemist's potion does its work where the flask lands, before the splash
+			if s.potion != 0:
+				HeroPerks.potion_land(st, s.potion, s.tx, s.ty)
 			if s.splash > 0.0:
 				st.events.append({"type": &"boom", "x": s.tx, "y": s.ty, "r": s.splash})
 				for e in st.enemies:

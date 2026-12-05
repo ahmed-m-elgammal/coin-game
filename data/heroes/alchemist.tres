@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="HeroDef" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/hero_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/weapon_def.gd" id="2"]
+[ext_resource type="Script" path="res://sim/data/defs/hero_perk.gd" id="3"]
+
+[sub_resource type="Resource" id="sword"]
+script = ExtResource("2")
+kind = 0
+damage = 1.2
+range = 1.3
+cooldown = 0.6
+
+[sub_resource type="Resource" id="alt"]
+script = ExtResource("2")
+kind = 2
+damage = 1.5
+range = 3.5
+cooldown = 0.9
+splash = 1.2
+
+[sub_resource type="Resource" id="signature"]
+script = ExtResource("3")
+kind = 16
+params = PackedFloat64Array(5.0, 0.03, 2.0, 2.0)
+
+[sub_resource type="Resource" id="passive"]
+script = ExtResource("3")
+kind = 16
+params = PackedFloat64Array(4.0)
+
+[sub_resource type="Resource" id="active"]
+script = ExtResource("3")
+kind = 16
+params = PackedFloat64Array(3.0, 1.6)
+
+[resource]
+script = ExtResource("1")
+id = &"alchemist"
+schema_version = 1
+name_key = "hero.alchemist.name"
+desc_key = "hero.alchemist.desc"
+icon_path = "res://assets/icons/heroes/hero_alchemist.png"
+unlock_tier = 8
+scene_path = "res://scenes/units/heroes/hero_alchemist.tscn"
+sword = SubResource("sword")
+alt = SubResource("alt")
+speed = 4.2
+magnet_radius = 1.8
+signature = SubResource("signature")
+passive = SubResource("passive")
+active = SubResource("active")
+active_button = false

@@ -202,3 +202,7 @@ hud.active,Active,Activo
 hud.active.cd,{n}s,{n}s
 hero.tinker.name,Tinker,Manitas
 hero.tinker.desc,The economy hero: cheap fast plots and a repair pulse,El héroe de la economía: parcelas baratas y rápidas y un pulso de reparación
+hero.bannerlord.name,Bannerlord,Señor del estandarte
+hero.bannerlord.desc,Towers near the hero hit harder,Las torres cercanas al héroe golpean más fuerte
+hero.alchemist.name,Alchemist,Alquimista
+hero.alchemist.desc,Splash flasks and a potion every few throws,Frascos de salpicadura y una poción cada pocos lanzamientos

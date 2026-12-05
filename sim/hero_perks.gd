@@ -121,3 +121,108 @@ static func repair_tick(st: SimState, dt: float) -> void:
 		return
 	st.hero_timer = 0.0
 	st.base_hp = minf(st.base_max, st.base_hp + st.base_max * share)
+
+
+# --- the Bannerlord ------------------------------------------------------------------------
+
+## The aura a tower at `b` fires with. The signature states the multiplier and its radius, the
+## level 4 passive raises the multiplier, and the level 7 banner widens the radius while it
+## flies. A tower outside the radius fires at its own strength.
+static func tower_aura(st: SimState, b) -> float:
+	var sig: HeroPerk = of_kind(st, 1, HeroPerk.Kind.TOWER_AURA)
+	if sig == null:
+		return 1.0
+	var mult: float = param(sig, 0, 1.0)
+	var radius: float = param(sig, 1)
+	var l4: HeroPerk = of_kind(st, 4, HeroPerk.Kind.TOWER_AURA)
+	if l4 != null:
+		mult = maxf(mult, param(l4, 0, mult))
+	var l7: HeroPerk = of_kind(st, 7, HeroPerk.Kind.TOWER_AURA)
+	if l7 != null and st.hero_banner_t > 0.0:
+		mult = maxf(mult, param(l7, 0, mult))
+		radius = maxf(radius, param(l7, 1, radius))
+	if radius <= 0.0:
+		return 1.0
+	if SimCollision.dist(b.x, b.y, st.player.x, st.player.y) > radius:
+		return 1.0
+	return maxf(1.0, mult)
+
+
+## The level 7 banner: every interval seconds it flies for its duration, and while it flies the
+## aura reaches further. It is a rule and not a button, which is why the Bannerlord's
+## `active_button` is off.
+static func banner_tick(st: SimState, dt: float) -> void:
+	var l7: HeroPerk = of_kind(st, 7, HeroPerk.Kind.TOWER_AURA)
+	if l7 == null:
+		return
+	st.hero_banner_t = maxf(0.0, st.hero_banner_t - dt)
+	var interval: float = param(l7, 3)
+	if interval <= 0.0:
+		return
+	st.hero_timer += dt
+	if st.hero_timer < interval:
+		return
+	st.hero_timer = 0.0
+	st.hero_banner_t = param(l7, 2, 0.0)
+
+
+# --- the Alchemist -------------------------------------------------------------------------
+
+## How often a flask carries a potion: the signature states it, the level 4 passive makes it
+## more often, and the level 7 rule more often again. 0 when the hero has no potion cycle.
+static func potion_every(st: SimState) -> int:
+	var sig: HeroPerk = of_kind(st, 1, HeroPerk.Kind.POTION)
+	if sig == null:
+		return 0
+	var n: int = int(round(param(sig, 0)))
+	var l4: HeroPerk = of_kind(st, 4, HeroPerk.Kind.POTION)
+	if l4 != null:
+		n = mini(n, int(round(param(l4, 0, float(n)))))
+	var l7: HeroPerk = of_kind(st, 7, HeroPerk.Kind.POTION)
+	if l7 != null:
+		n = mini(n, int(round(param(l7, 0, float(n)))))
+	return maxi(2, n)
+
+
+## Which potion the `n`th flask carries: 0 none, 1 a castle heal, 2 a freeze. They alternate,
+## so a run sees a heal and then a freeze and then a heal again.
+static func potion_for(st: SimState, n: int) -> int:
+	var every: int = potion_every(st)
+	if every <= 0 or n <= 0 or n % every != 0:
+		return 0
+	return 1 if (n / every) % 2 == 1 else 2
+
+
+## The potion's strength: the level 7 rule multiplies both effects.
+static func potion_mult(st: SimState) -> float:
+	var l7: HeroPerk = of_kind(st, 7, HeroPerk.Kind.POTION)
+	if l7 == null:
+		return 1.0
+	return maxf(1.0, param(l7, 1, 1.0))
+
+
+static func potion_heal_share(st: SimState) -> float:
+	var sig: HeroPerk = of_kind(st, 1, HeroPerk.Kind.POTION)
+	if sig == null:
+		return 0.0
+	return param(sig, 1) * potion_mult(st)
+
+
+## The freeze a potion leaves: x seconds, y radius in tiles.
+static func potion_freeze(st: SimState) -> Vector2:
+	var sig: HeroPerk = of_kind(st, 1, HeroPerk.Kind.POTION)
+	if sig == null:
+		return Vector2.ZERO
+	return Vector2(param(sig, 2) * potion_mult(st), param(sig, 3))
+
+
+## A potion landing at (x, y): a heal raises the castle, a freeze holds every enemy inside the
+## radius still. Called once, where a flask lands.
+static func potion_land(st: SimState, potion: int, x: float, y: float) -> void:
+	if potion == 1:
+		st.base_hp = minf(st.base_max, st.base_hp + st.base_max * potion_heal_share(st))
+	elif potion == 2:
+		var f: Vector2 = potion_freeze(st)
+		for e in st.enemies:
+			if SimCollision.dist(e.x, e.y, x, y) < f.y:
+				e.freeze_t = maxf(e.freeze_t, f.x)

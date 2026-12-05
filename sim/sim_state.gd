@@ -90,8 +90,11 @@ var hero_level: int = 1
 ## The hero record the run plays (T9.1). Its level 4 passive and level 7 active are read from
 ## here; `hero_level` is the level that unlocks them.
 var hero: HeroDef = null
-## Seconds since the hero's own repeating mechanic last fired (the Tinker's repair pulse).
+## Seconds since the hero's own repeating mechanic last fired (the Tinker's repair pulse, the
+## Bannerlord's banner). A hero has one signature, so one clock is enough.
 var hero_timer: float = 0.0
+## Seconds the Bannerlord's banner is still flying, 0 when it is not.
+var hero_banner_t: float = 0.0
 var transfer_acc: float = 0.0
 var helper_levels: Dictionary = {}
 var built: int = 0
@@ -214,6 +217,8 @@ class PlayerState extends RefCounted:
 	## carries after a dash active.
 	var active_cd: float = 0.0
 	var boost: float = 0.0
+	## Flasks thrown this run, for the Alchemist's potion cycle.
+	var flask_n: int = 0
 
 
 ## One enemy on the field.
@@ -248,6 +253,8 @@ class EnemyState extends RefCounted:
 	var armour: float = 0.0
 	var strip: float = 0.0
 	var strip_t: float = 0.0
+	## Seconds left frozen: a frozen enemy does not move at all (the Alchemist's potion, T9.2).
+	var freeze_t: float = 0.0
 	## Suppressing Fire: the slow a hit left behind, and how long it has left. The amount is
 	## stored on the record so the field is read once, where the hit lands.
 	var slow: float = 0.0
@@ -293,6 +300,7 @@ class EnemyState extends RefCounted:
 		strip_t = 0.0
 		slow = 0.0
 		slow_t = 0.0
+		freeze_t = 0.0
 		burn_dps = 0.0
 		burn_t = 0.0
 		vuln = 1.0
@@ -354,6 +362,8 @@ class ShotState extends RefCounted:
 	## The id the target had when the shot was fired, so a pooled enemy record cannot be
 	## mistaken for the enemy this shot was aimed at.
 	var target_id: int = -1
+	## The potion this flask carries: 0 none, 1 a castle heal, 2 a freeze (Alchemist, T9.2).
+	var potion: int = 0
 
 	func reset() -> void:
 		id = 0

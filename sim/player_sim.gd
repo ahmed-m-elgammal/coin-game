@@ -178,6 +178,14 @@ static func _attack(st: SimState, dt: float) -> void:
 		shot.splash = 0.0
 		shot.from = null
 		shot.arc = bal.player_shot_arc
+		# the Alchemist's flask: a lobbed splash instead of an arrow, and every Nth flask is a
+		# potion, alternating a castle heal and a freeze (T9.2)
+		if st.hero != null and st.hero.alt != null and st.hero.alt.kind == WeaponDef.Kind.FLASK:
+			shot.type = &"flask"
+			shot.source = "flask"
+			shot.splash = st.hero.alt.splash
+			p.flask_n += 1
+			shot.potion = HeroPerks.potion_for(st, p.flask_n)
 		st.shots.append(shot)
 		p.weapon = &"bow"
 		p.cd = p.bow_cd / rate

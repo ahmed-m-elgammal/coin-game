@@ -48,6 +48,8 @@ func _run() -> int:
 	_check_passive()
 	_check_active()
 	_check_tinker()
+	_check_bannerlord()
+	_check_alchemist()
 	_check_button()
 	if problems.is_empty():
 		print("test_hero: %d checks, %d heroes, 0 problems" % [checks, reg.heroes.size()])
@@ -366,3 +368,146 @@ func _check_tinker() -> void:
 	_expect(tinker.active != null and tinker.active.kind == HeroPerk.Kind.TRAP_PAD, "the tinker's level 7 rule is not the trap pad")
 	var t7 := _sim(&"tinker", 7)
 	_expect(not PlayerSim.active_ready(t7), "the tinker's active is ready even though it has no button")
+
+
+# --- the Bannerlord (T9.2) -----------------------------------------------------------------
+
+func _tower(st: SimState, dist: float) -> SimState.BuildingState:
+	var b := SimState.BuildingState.new()
+	b.id = SimState.take_id(st)
+	b.type = &"archer"
+	b.x = st.player.x + dist
+	b.y = st.player.y
+	b.level = 1
+	b.start_level = 1
+	b.cd = 0.0
+	b.stats_dirty = true
+	st.buildings.append(b)
+	return b
+
+
+func _check_bannerlord() -> void:
+	var hero: HeroDef = reg.heroes.get(&"bannerlord") as HeroDef
+	_expect(hero != null, "the bannerlord is missing from data/heroes")
+	if hero == null:
+		return
+	_expect(hero.unlock_tier == 10, "the bannerlord is not behind a threat 10 clear")
+	_near(hero.sword.damage, 2.4, "the bannerlord's sword damage is not the bible's")
+	_near(hero.sword.range, 1.6, "the bannerlord's sword range is not the bible's")
+	_near(hero.alt.damage, 1.0, "the bannerlord's bow damage is not the bible's")
+	_near(hero.alt.range, 5.0, "the bannerlord's bow range is not the bible's")
+	_near(hero.speed, 4.0, "the bannerlord's speed is not the bible's")
+	_near(hero.magnet_radius, 1.8, "the bannerlord's magnet is not the bible's")
+	_expect(hero.signature != null and hero.signature.kind == HeroPerk.Kind.TOWER_AURA, "the bannerlord has no tower aura signature")
+	var st1 := _sim(&"bannerlord", 1)
+	var near_b := _tower(st1, 2.0)
+	var far_b := _tower(st1, 4.0)
+	_near(HeroPerks.tower_aura(st1, near_b), 1.15, "the bannerlord's aura is not +15% inside its radius")
+	_near(HeroPerks.tower_aura(st1, far_b), 1.0, "the bannerlord's aura reached a tower outside its radius")
+	var st4 := _sim(&"bannerlord", 4)
+	_near(HeroPerks.tower_aura(st4, _tower(st4, 2.0)), 1.22, "the bannerlord's level 4 aura is not +22%")
+	var st7 := _sim(&"bannerlord", 7)
+	var far7 := _tower(st7, 5.0)
+	_near(HeroPerks.tower_aura(st7, far7), 1.0, "the bannerlord's aura reached 5 tiles with no banner")
+	var dt: float = 1.0 / 60.0
+	for i in range(int(ceil(20.0 / dt)) + 2):
+		HeroPerks.banner_tick(st7, dt)
+	_expect(st7.hero_banner_t > 0.0, "the banner never flew")
+	_near(HeroPerks.tower_aura(st7, far7), 1.3, "the flying banner did not take the aura to +30% at 6 tiles")
+	for i in range(int(ceil(6.0 / dt)) + 2):
+		HeroPerks.banner_tick(st7, dt)
+	_expect(st7.hero_banner_t == 0.0, "the banner never landed")
+	_near(HeroPerks.tower_aura(st7, far7), 1.0, "the aura stayed wide after the banner landed")
+	var dmg_in := _tower_shot_dmg(_sim(&"bannerlord", 1), 2.0)
+	var dmg_out := _tower_shot_dmg(_sim(&"rogue", 1), 2.0)
+	_near(dmg_in, dmg_out * 1.15, "the tower's shot did not take the bannerlord's aura", 0.001)
+	_expect(not hero.active_button, "the bannerlord has an active button")
+
+
+## One archer tower at `dist`, one enemy in its range, one step: what the shot carries.
+func _tower_shot_dmg(st: SimState, dist: float) -> float:
+	_clear(st)
+	st.shots.clear()
+	var b := _tower(st, dist)
+	var e := _enemy(st, 0.0)
+	e.x = b.x
+	e.y = b.y + 2.0
+	e.hp = 1000.0
+	e.max_hp = 1000.0
+	Towers.update_buildings(st, DT)
+	var total: float = 0.0
+	for s in st.shots:
+		total += s.dmg
+	return total
+
+
+# --- the Alchemist (T9.2) ------------------------------------------------------------------
+
+func _check_alchemist() -> void:
+	var hero: HeroDef = reg.heroes.get(&"alchemist") as HeroDef
+	_expect(hero != null, "the alchemist is missing from data/heroes")
+	if hero == null:
+		return
+	_expect(hero.unlock_tier == 8, "the alchemist is not behind a threat 8 clear")
+	_near(hero.sword.damage, 1.2, "the alchemist's sword damage is not the bible's")
+	_near(hero.sword.range, 1.3, "the alchemist's sword range is not the bible's")
+	_near(hero.sword.cooldown, 0.60, "the alchemist's sword cooldown is not the bible's")
+	_expect(hero.alt.kind == WeaponDef.Kind.FLASK, "the alchemist does not throw a flask")
+	_near(hero.alt.damage, 1.5, "the alchemist's flask damage is not the bible's")
+	_near(hero.alt.range, 3.5, "the alchemist's flask range is not the bible's")
+	_near(hero.alt.cooldown, 0.90, "the alchemist's flask cooldown is not the bible's")
+	_near(hero.alt.splash, 1.2, "the alchemist's splash is not 1.2 tiles")
+	_near(hero.speed, 4.2, "the alchemist's speed is not the bible's")
+	_expect(hero.signature != null and hero.signature.kind == HeroPerk.Kind.POTION, "the alchemist has no potion cycle")
+	# the potion comes every 5th flask, then every 4th at level 4 and every 3rd at level 7
+	var st1 := _sim(&"alchemist", 1)
+	_expect(HeroPerks.potion_every(st1) == 5, "the alchemist's potion is not every 5th flask")
+	_expect(HeroPerks.potion_every(_sim(&"alchemist", 4)) == 4, "the alchemist's level 4 potion is not every 4th flask")
+	var st7 := _sim(&"alchemist", 7)
+	_expect(HeroPerks.potion_every(st7) == 3, "the alchemist's level 7 potion is not every 3rd flask")
+	# they alternate a heal and a freeze
+	_expect(HeroPerks.potion_for(st1, 1) == 0, "the first flask carried a potion")
+	_expect(HeroPerks.potion_for(st1, 5) == 1, "the fifth flask is not a heal")
+	_expect(HeroPerks.potion_for(st1, 10) == 2, "the tenth flask is not a freeze")
+	_expect(HeroPerks.potion_for(st1, 15) == 1, "the fifteenth flask is not a heal again")
+	# the heal is 3% of the castle, and 4.8% with the level 7 rule
+	_near(HeroPerks.potion_heal_share(st1), 0.03, "the potion's heal is not 3%")
+	_near(HeroPerks.potion_heal_share(st7), 0.048, "the level 7 potion's heal is not 4.8%")
+	st1.base_max = 100.0
+	st1.base_hp = 50.0
+	HeroPerks.potion_land(st1, 1, st1.player.x, st1.player.y)
+	_near(st1.base_hp, 53.0, "the potion healed the wrong share", 0.001)
+	# the freeze is 2 s in 2 tiles, and 3.2 s at level 7
+	var f1: Vector2 = HeroPerks.potion_freeze(st1)
+	_near(f1.x, 2.0, "the potion's freeze is not 2 s")
+	_near(f1.y, 2.0, "the potion's freeze is not 2 tiles")
+	_near(HeroPerks.potion_freeze(st7).x, 3.2, "the level 7 freeze is not 3.2 s")
+	_clear(st1)
+	var near_e := _enemy(st1, 1.0)
+	var far_e := _enemy(st1, 5.0)
+	HeroPerks.potion_land(st1, 2, st1.player.x, st1.player.y)
+	_near(near_e.freeze_t, 2.0, "the freeze did not hold the enemy beside it")
+	_near(far_e.freeze_t, 0.0, "the freeze reached an enemy outside its radius")
+	# a frozen enemy does not move
+	var before: float = near_e.x
+	for i in range(60):
+		Enemies.update_enemies(st1, DT)
+	_near(near_e.x, before, "a frozen enemy moved", 0.001)
+	# end to end: the alchemist throws a flask, and the fifth one carries a potion
+	var st := _sim(&"alchemist", 1)
+	_clear(st)
+	_enemy(st, 2.0)
+	st.player.cd = 0.0
+	PlayerSim.update_player(st, DT, 0.0, 0.0)
+	_expect(st.shots.size() == 1, "the alchemist did not throw")
+	if st.shots.size() == 1:
+		_expect(st.shots[0].type == &"flask", "the alchemist's throw is not a flask")
+		_near(st.shots[0].splash, 1.2, "the flask carries no splash")
+		_expect(st.shots[0].potion == 0, "the first flask carried a potion")
+	for i in range(4):
+		st.player.cd = 0.0
+		PlayerSim.update_player(st, DT, 0.0, 0.0)
+	_expect(st.shots.size() == 5, "the alchemist did not throw five flasks")
+	if st.shots.size() == 5:
+		_expect(st.shots[4].potion == 1, "the fifth flask did not carry a potion")
+	_expect(not hero.active_button, "the alchemist has an active button")

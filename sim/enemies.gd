@@ -272,6 +272,10 @@ static func update_enemies(st: SimState, dt: float) -> void:
 		# the moat card slows whatever comes close to the castle, and an archer hit slows what
 		# it lands on for a moment (Suppressing Fire)
 		var sp: float = e.speed
+		# a frozen enemy does not move at all until the potion's ice runs out
+		if e.freeze_t > 0.0:
+			e.freeze_t = maxf(0.0, e.freeze_t - dt)
+			sp = 0.0
 		if box < bal.castle_half + bal.enemy_moat_radius_add:
 			# castle_slow is an amount of slow, not a factor (ARCHITECTURE 5.4)
 			sp *= maxf(0.0, 1.0 - st.mods.get_field(&"castle_slow"))

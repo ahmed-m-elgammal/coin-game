@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="HeroDef" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/hero_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/weapon_def.gd" id="2"]
+[ext_resource type="Script" path="res://sim/data/defs/hero_perk.gd" id="3"]
+
+[sub_resource type="Resource" id="sword"]
+script = ExtResource("2")
+kind = 0
+damage = 2.4
+range = 1.6
+cooldown = 0.4
+
+[sub_resource type="Resource" id="alt"]
+script = ExtResource("2")
+kind = 1
+damage = 1.0
+range = 5.0
+cooldown = 0.55
+
+[sub_resource type="Resource" id="signature"]
+script = ExtResource("3")
+kind = 15
+params = PackedFloat64Array(1.15, 3.0)
+
+[sub_resource type="Resource" id="passive"]
+script = ExtResource("3")
+kind = 15
+params = PackedFloat64Array(1.22, 3.0)
+
+[sub_resource type="Resource" id="active"]
+script = ExtResource("3")
+kind = 15
+params = PackedFloat64Array(1.3, 6.0, 6.0, 20.0)
+
+[resource]
+script = ExtResource("1")
+id = &"bannerlord"
+schema_version = 1
+name_key = "hero.bannerlord.name"
+desc_key = "hero.bannerlord.desc"
+icon_path = "res://assets/icons/heroes/hero_bannerlord.png"
+unlock_tier = 10
+scene_path = "res://scenes/units/heroes/hero_bannerlord.tscn"
+sword = SubResource("sword")
+alt = SubResource("alt")
+speed = 4.0
+magnet_radius = 1.8
+signature = SubResource("signature")
+passive = SubResource("passive")
+active = SubResource("active")
+active_button = false
