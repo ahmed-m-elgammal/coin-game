@@ -16,16 +16,16 @@ extends RefCounted
 ## at the art drop without a call site moving.
 
 ## Panels: near black, so the board stays the bright thing on screen.
-const INK := Color(0.055, 0.075, 0.065, 0.94)
-const INK_SOFT := Color(0.085, 0.115, 0.095, 0.86)
+const INK := Color(0.063, 0.082, 0.122, 0.94)
+const INK_SOFT := Color(0.106, 0.141, 0.196, 0.90)
 ## Text: warm off white, and a dimmer tone for the second line of anything.
-const PAPER := Color(0.95, 0.93, 0.86, 1.0)
-const DIM := Color(0.71, 0.76, 0.70, 1.0)
+const PAPER := Color("#FFF6E2")
+const DIM := Color("#9AA6B8")
 ## The two accents: coins and danger.
-const GOLD := Color(1.0, 0.82, 0.36, 1.0)
-const BLOOD := Color(0.90, 0.34, 0.28, 1.0)
-const LEAF := Color(0.50, 0.76, 0.40, 1.0)
-const EDGE := Color(0.0, 0.0, 0.0, 0.42)
+const GOLD := Color("#FFC94A")
+const BLOOD := Color("#D8433A")
+const LEAF := Color("#57B14A")
+const EDGE := Color(0.788, 0.486, 0.063, 0.55)
 
 const SIZE_TITLE := 42
 const SIZE_HEAD := 24
@@ -36,8 +36,21 @@ const SIZE_SMALL := 15
 const TOUCH := 56.0
 const GAP := 10
 
+## The direction, in four colours: the two button faces, what sits on each, and the accent a
+## switch or a number uses. A screen asks for `primary` and gets the direction's action colour,
+## so no screen has to know what that colour is.
+const PRIMARY := Color("#F5A623")
+const SECONDARY := Color(0.133, 0.173, 0.239, 0.92)
+const ON_PRIMARY := Color("#10151F")
+const ON_SECONDARY := Color("#FFF6E2")
+const ACCENT := Color("#FFC94A")
+## Every panel's hairline and corner, so the whole UI changes thickness together.
+const BORDER := 2
+const R_KIT := 16
+const R_BTN_KIT := 12
+
 ## Card rarity, indexed by CardDef.Rarity: common, rare, epic.
-const RARITY_COLORS := [Color(0.78, 0.80, 0.82), Color(0.36, 0.62, 0.95), Color(0.72, 0.42, 0.92)]
+const RARITY_COLORS := [Color("#8C9AAD"), Color("#4A86E8"), Color("#9B5DE5")]
 
 const ICON_COIN := "res://assets/icons/ui/icon_coin.png"
 const ICON_WAVE := "res://assets/icons/ui/icon_wave.png"
@@ -65,11 +78,11 @@ static func rarity_color(rarity: int) -> Color:
 
 # --- boxes ------------------------------------------------------------------------------
 
-static func panel_style(fill: Color = INK, edge: Color = EDGE, radius: int = 16) -> StyleBoxFlat:
+static func panel_style(fill: Color = INK, edge: Color = EDGE, radius: int = R_KIT) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.border_color = edge
-	box.set_border_width_all(2)
+	box.set_border_width_all(BORDER)
 	box.set_corner_radius_all(radius)
 	box.content_margin_left = 16.0
 	box.content_margin_right = 16.0
@@ -78,7 +91,7 @@ static func panel_style(fill: Color = INK, edge: Color = EDGE, radius: int = 16)
 	return box
 
 
-static func button_style(fill: Color, radius: int = 12) -> StyleBoxFlat:
+static func button_style(fill: Color, radius: int = R_BTN_KIT) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.set_corner_radius_all(radius)
@@ -136,15 +149,15 @@ static func button(text_key: String, primary: bool = true, size: int = SIZE_BODY
 	# an icon must never grow the button: the placeholder art is 256 px a side, and a button
 	# that sizes to its icon is a button the size of the screen
 	node.expand_icon = true
-	var base := LEAF if primary else INK_SOFT
+	var base := PRIMARY if primary else SECONDARY
 	node.add_theme_stylebox_override("normal", button_style(base))
 	node.add_theme_stylebox_override("hover", button_style(base.lightened(0.08)))
 	node.add_theme_stylebox_override("pressed", button_style(base.darkened(0.18)))
 	node.add_theme_stylebox_override("disabled", button_style(Color(base.r, base.g, base.b, 0.35)))
 	node.add_theme_stylebox_override("focus", button_style(base))
-	node.add_theme_color_override("font_color", INK if primary else PAPER)
-	node.add_theme_color_override("font_hover_color", INK if primary else PAPER)
-	node.add_theme_color_override("font_pressed_color", INK if primary else PAPER)
+	node.add_theme_color_override("font_color", ON_PRIMARY if primary else ON_SECONDARY)
+	node.add_theme_color_override("font_hover_color", ON_PRIMARY if primary else ON_SECONDARY)
+	node.add_theme_color_override("font_pressed_color", ON_PRIMARY if primary else ON_SECONDARY)
 	node.add_theme_color_override("font_disabled_color", Color(0.6, 0.6, 0.6, 0.8))
 	return node
 

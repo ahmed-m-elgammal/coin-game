@@ -9,14 +9,14 @@ extends Button
 
 enum Icon { GIFT, CALENDAR, TROPHY, SHOP, CARDS, UPGRADE, HEROES }
 
-const WOOD := Color(0.43, 0.27, 0.15)
-const WOOD_LIGHT := Color(0.58, 0.38, 0.21)
-const WOOD_DARK := Color(0.22, 0.12, 0.06)
-const CREAM := Color(1.0, 0.95, 0.82)
-const GOLD := Color(1.0, 0.78, 0.22)
-const RED := Color(0.86, 0.22, 0.2)
-const BLUE := Color(0.30, 0.50, 0.85)
-const GREEN := Color(0.45, 0.78, 0.35)
+const WOOD := Color("#18202E")
+const WOOD_LIGHT := Color("#222C3D")
+const WOOD_DARK := Color("#0A0E16")
+const CREAM := Color("#FFF6E2")
+const GOLD := Color("#FFC94A")
+const RED := Color("#D8433A")
+const BLUE := Color("#4A86E8")
+const GREEN := Color("#57B14A")
 const TILE := 58.0
 const CAPTION := 12
 
@@ -76,10 +76,10 @@ func _draw() -> void:
 		_lock(face.end - Vector2(14.0, 14.0))
 		var tag := Rect2(x0 + side * 0.5 - 24.0, 3.0, 48.0, 15.0)
 		draw_style_box(_box(Color(0.1, 0.07, 0.05, 0.92), 8), tag)
-		var f := ThemeDB.fallback_font
+		var f := load(UiTokens.FONT_DISPLAY) as Font
 		var ts := f.get_string_size(_soon, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
 		draw_string(f, Vector2(tag.get_center().x - ts.x * 0.5, tag.position.y + 11.5), _soon, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, CREAM)
-	var font := ThemeDB.fallback_font
+	var font := load(UiTokens.FONT_DISPLAY) as Font
 	var cs := font.get_string_size(_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, CAPTION)
 	var cp := Vector2(size.x * 0.5 - cs.x * 0.5, size.y - 5.0)
 	var col := CREAM if not locked else Color(CREAM, 0.6)

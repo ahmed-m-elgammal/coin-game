@@ -4,11 +4,11 @@ extends Control
 ## the next run, and that hero's level. It reads the hero from the data the run will use, so
 ## it is a fact about the game, not a profile: there is no player level to show yet.
 
-const PLATE := Color(0.10, 0.08, 0.06, 0.82)
-const GOLD := Color(1.0, 0.78, 0.22)
-const BLUE := Color(0.22, 0.38, 0.75)
-const CREAM := Color(1.0, 0.95, 0.82)
-const DIM := Color(0.8, 0.76, 0.66)
+const PLATE := Color(0.063, 0.082, 0.122, 0.85)
+const GOLD := Color("#FFC94A")
+const BLUE := Color("#4A86E8")
+const CREAM := Color("#FFF6E2")
+const DIM := Color("#D9CCB4")
 
 var _name := ""
 var _level := ""
@@ -62,7 +62,7 @@ func _draw() -> void:
 	# a crown on the shield
 	var k := s * 0.5
 	draw_colored_polygon(PackedVector2Array([c + Vector2(-k, k * 0.6), c + Vector2(-k, -k * 0.4), c + Vector2(-k * 0.45, k * 0.1), c + Vector2(0.0, -k * 0.7), c + Vector2(k * 0.45, k * 0.1), c + Vector2(k, -k * 0.4), c + Vector2(k, k * 0.6)]), GOLD)
-	var font := ThemeDB.fallback_font
+	var font := load(UiTokens.FONT_DISPLAY) as Font
 	var tx := h + 6.0
 	draw_string_outline(font, Vector2(tx, h * 0.46), _name, HORIZONTAL_ALIGNMENT_LEFT, size.x - tx - 8.0, 20, 5, Color(0, 0, 0, 0.7))
 	draw_string(font, Vector2(tx, h * 0.46), _name, HORIZONTAL_ALIGNMENT_LEFT, size.x - tx - 8.0, 20, CREAM)

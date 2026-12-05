@@ -8,11 +8,11 @@ extends Button
 
 enum Mark { NONE, PLAY, GEAR, BACK }
 
-const GOLD := Color(1.0, 0.78, 0.2)
-const GOLD_LIP := Color(0.72, 0.38, 0.05)
-const GOLD_EDGE := Color(0.36, 0.16, 0.04)
-const WOOD := Color(0.42, 0.26, 0.14)
-const WOOD_LIP := Color(0.22, 0.12, 0.06)
+const GOLD := Color("#F5A623")
+const GOLD_LIP := Color("#C97C10")
+const GOLD_EDGE := Color("#8A4E06")
+const WOOD := Color("#222C3D")
+const WOOD_LIP := Color("#10151F")
 const LIP := 7
 const PULSE_RATE := 3.0
 

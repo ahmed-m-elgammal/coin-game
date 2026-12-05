@@ -66,7 +66,7 @@ func is_shown() -> bool:
 
 func _build() -> void:
 	var backdrop := ColorRect.new()
-	backdrop.color = Color(0.04, 0.07, 0.05, 0.82)
+	backdrop.color = Color(0.039, 0.055, 0.086, 0.82)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.full_rect(self, backdrop, false)
 
@@ -203,9 +203,9 @@ func refresh() -> void:
 		_language.text = Loc.key(key)
 	if services != null and services.settings != null:
 		if _shake != null:
-			UiKit.set_switch(_shake, services.settings.shake, UiKit.LEAF)
+			UiKit.set_switch(_shake, services.settings.shake, UiKit.ACCENT)
 		if _flashing != null:
-			UiKit.set_switch(_flashing, services.settings.flashing, UiKit.LEAF)
+			UiKit.set_switch(_flashing, services.settings.flashing, UiKit.ACCENT)
 	if sfx == null:
 		return
 	if _sound != null:
@@ -213,9 +213,9 @@ func refresh() -> void:
 	if _music != null:
 		UiKit.set_switch(_music, sfx.music_on, UiKit.GOLD)
 	if _haptics != null:
-		UiKit.set_switch(_haptics, sfx.haptics_on, UiKit.LEAF)
+		UiKit.set_switch(_haptics, sfx.haptics_on, UiKit.ACCENT)
 	if _battery != null:
-		UiKit.set_switch(_battery, sfx.battery_saver, UiKit.LEAF)
+		UiKit.set_switch(_battery, sfx.battery_saver, UiKit.ACCENT)
 
 
 # --- intents ----------------------------------------------------------------------------

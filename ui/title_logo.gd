@@ -6,14 +6,14 @@ extends Control
 ##
 ## The numbers here are drawing: sizes, offsets, colours and the speed of the glint.
 
-const GOLD_TOP := Color(1.0, 0.91, 0.45)
-const GOLD_MID := Color(1.0, 0.74, 0.18)
-const GOLD_DEEP := Color(0.78, 0.42, 0.06)
-const EDGE := Color(0.27, 0.12, 0.05)
-const RIBBON := Color(0.78, 0.17, 0.16)
-const RIBBON_DARK := Color(0.50, 0.08, 0.10)
-const RIBBON_LIGHT := Color(0.93, 0.34, 0.27)
-const CREAM := Color(1.0, 0.95, 0.82)
+const GOLD_TOP := Color("#FFE08A")
+const GOLD_MID := Color("#FFC94A")
+const GOLD_DEEP := Color("#C97C10")
+const EDGE := Color("#0A0E16")
+const RIBBON := Color("#D8433A")
+const RIBBON_DARK := Color("#9E2620")
+const RIBBON_LIGHT := Color("#F0705F")
+const CREAM := Color("#FFF6E2")
 
 const NAME_SIZE := 78
 const TAG_SIZE := 15
@@ -56,7 +56,7 @@ func _draw() -> void:
 
 
 func _draw_art() -> void:
-	var font := ThemeDB.fallback_font
+	var font := load(UiTokens.FONT_DISPLAY) as Font
 	var w := ART_W
 	var bob := sin(_t * 1.6) * 3.0
 	# the name is scaled to the width it is given, so a narrow phone never clips it
@@ -148,7 +148,7 @@ func _ribbon(center: Vector2, width: float) -> void:
 	draw_rect(Rect2(body.position + Vector2(0.0, 4.0), body.size), RIBBON_DARK)
 	draw_rect(body, RIBBON)
 	draw_rect(Rect2(body.position, Vector2(body.size.x, 4.0)), RIBBON_LIGHT)
-	var font := ThemeDB.fallback_font
+	var font := load(UiTokens.FONT_DISPLAY) as Font
 	var ts := font.get_string_size(_tag_text, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE)
 	var tp := Vector2(center.x - ts.x * 0.5, y + TAG_SIZE * 0.36)
 	draw_string_outline(font, tp, _tag_text, HORIZONTAL_ALIGNMENT_LEFT, -1, TAG_SIZE, 5, RIBBON_DARK)
