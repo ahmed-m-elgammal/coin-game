@@ -12,5 +12,5 @@ static func tab_make(key: String, group: ButtonGroup) -> GTab:
 
 func _init() -> void:
 	super()
-	theme_type_variation = &"Tab"
-	toggled.connect(func(on: bool): theme_type_variation = &"TabOn" if on else &"Tab")
+	theme_type_variation = &"BtnTab"
+	toggled.connect(func(on: bool): theme_type_variation = &"BtnTabOn" if on else &"BtnTab")

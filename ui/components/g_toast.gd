@@ -15,15 +15,15 @@ static func show_on(parent: Control, text_key: String, params: Dictionary = {}) 
 	t.add_child(l)
 	parent.add_child(t)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t.theme_type_variation = &"PanelSoft"
+	t.theme_type_variation = &"PanelToast"
 	t.set_anchors_preset(Control.PRESET_CENTER_TOP, true)
 	t.position.y = 12.0
 	t.modulate.a = 0.0
 	var slide := 14.0 * Accessibility.shake_scale()
 	var tw := t.create_tween()
-	tw.tween_property(t, "modulate:a", 1.0, Tokens.T_PRESS * 2.0)
-	tw.parallel().tween_property(t, "position:y", 12.0 + slide, Tokens.T_PRESS * 2.0).from(12.0)
-	tw.tween_interval(Tokens.T_TOAST)
+	tw.tween_property(t, "modulate:a", 1.0, 0.14)
+	tw.parallel().tween_property(t, "position:y", 12.0 + slide, 0.14).from(12.0)
+	tw.tween_interval(2.4)
 	tw.tween_property(t, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(t.queue_free)
 	return t

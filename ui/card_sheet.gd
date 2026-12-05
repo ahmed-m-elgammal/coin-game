@@ -212,7 +212,7 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 		top.add_child(UiKit.key_label("card.sheet.stacks", UiKit.SIZE_SMALL - 1, UiKit.GOLD, stack_params))
 	box.add_child(top)
 	var card_name := UiKit.key_label(card.name_key, UiKit.SIZE_BODY, UiKit.PAPER)
-	card_name.theme_type_variation = &"Title"
+	card_name.theme_type_variation = &"LabelHead"
 	card_name.add_theme_font_size_override("font_size", UiKit.SIZE_BODY - (3 if _portrait() else 0))
 	# three tiles across a 540 wide canvas leave about 120 px of text: a name that does not
 	# wrap runs under the tile next to it
@@ -282,7 +282,7 @@ func _build() -> void:
 	_reroll = GButton.new()
 	_reroll.kind = GButton.Kind.SECONDARY
 	_reroll.name = "Reroll"
-	_reroll.custom_minimum_size = Vector2(112.0, 44.0)
+	_reroll.custom_minimum_size = Vector2(136.0, 44.0)
 	_reroll.add_theme_font_size_override("font_size", UiKit.SIZE_BODY)
 	_reroll.pressed.connect(_on_reroll)
 	header.add_child(_reroll)

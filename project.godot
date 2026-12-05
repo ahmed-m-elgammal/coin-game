@@ -41,6 +41,10 @@ window/stretch/aspect="expand"
 ; Landscape on a phone: sensor landscape, so either side may hold the notch.
 window/handheld/orientation=6
 
+[gui]
+
+theme/custom="res://ui/coinkeep_theme.tres"
+
 [internationalization]
 
 ; The one translation table (agents.md 5). Godot imports data/i18n/strings.csv into one

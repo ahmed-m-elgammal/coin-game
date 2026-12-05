@@ -5,6 +5,9 @@ extends Control
 
 signal closed
 
+## Pop in/out time, seconds.
+const SCREEN_SECONDS := 0.22
+
 var body: VBoxContainer = null
 var _panel: PanelContainer = null
 
@@ -14,7 +17,7 @@ static func make(title_key: String = "") -> GModal:
 	if title_key != "":
 		UiKit.used_keys.append(title_key)
 		var t := Label.new()
-		t.theme_type_variation = &"Title"
+		t.theme_type_variation = &"LabelHead"
 		t.text = Loc.key(title_key)
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		m.body.add_child(t)
@@ -35,10 +38,10 @@ func _init() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	_panel = PanelContainer.new()
-	_panel.theme_type_variation = &"Modal"
+	_panel.theme_type_variation = &"PanelDialog"
 	center.add_child(_panel)
 	body = VBoxContainer.new()
-	body.add_theme_constant_override("separation", Tokens.GAP)
+	body.add_theme_constant_override("separation", 12)
 	body.custom_minimum_size = Vector2(280.0, 0.0)
 	_panel.add_child(body)
 
@@ -50,14 +53,14 @@ func _ready() -> void:
 	modulate.a = 0.0
 	_panel.scale = Vector2(0.9, 0.9)
 	var tw := create_tween().set_parallel(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(self, "modulate:a", 1.0, Tokens.T_SCREEN)
-	tw.tween_property(_panel, "scale", Vector2.ONE, Tokens.T_SCREEN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "modulate:a", 1.0, SCREEN_SECONDS)
+	tw.tween_property(_panel, "scale", Vector2.ONE, SCREEN_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func close() -> void:
 	UiState.modal_open = false
 	var tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	tw.tween_property(self, "modulate:a", 0.0, Tokens.T_SCREEN * 0.6)
+	tw.tween_property(self, "modulate:a", 0.0, SCREEN_SECONDS * 0.6)
 	tw.tween_callback(func():
 		closed.emit()
 		queue_free())

@@ -153,7 +153,7 @@ func _build_bar() -> void:
 	UiKit.used_keys.append("hud.pause")
 	for i in 2:
 		var bar := ColorRect.new()
-		bar.color = Tokens.TEXT
+		bar.color = UiTokens.CREAM
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bar.set_anchors_preset(Control.PRESET_CENTER)
 		bar.offset_left = -8.0 + i * 9.0
@@ -175,7 +175,8 @@ func _fit_bar() -> void:
 		_music.visible = not narrow
 		_sound.visible = not narrow
 	if _hp_bar != null:
-		_hp_bar.custom_minimum_size.x = 36.0 if narrow else 64.0
+		_hp_bar.visible = not narrow
+		_hp_bar.custom_minimum_size.x = 64.0
 
 
 func _build_pause() -> void:

@@ -2,7 +2,7 @@ class_name GIconButton
 extends GButton
 ## Square button with an icon (a texture), same press feel as GButton.
 
-static func icon_make(tex: Texture2D, px: float = Tokens.TOUCH) -> GIconButton:
+static func icon_make(tex: Texture2D, px: float = UiTokens.TOUCH) -> GIconButton:
 	var b := GIconButton.new()
 	b.kind = GButton.Kind.SECONDARY
 	b.icon = tex
