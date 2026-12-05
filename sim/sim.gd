@@ -118,6 +118,7 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 		pad.repeat_cost_mult = entry.repeat_cost_mult
 		st.pads.append(pad)
 
+	st.tools_explicit = not tools.is_empty()
 	Tools.fill_charges(st, data, tools)
 	st.scratch_goal = SimState.PointState.new()
 	Waves.update_unlocks(st)

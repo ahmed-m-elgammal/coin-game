@@ -1,0 +1,20 @@
+{
+  "card": "",
+  "deck": [],
+  "tools": [
+    "truce"
+  ],
+  "levels": [
+    1
+  ],
+  "threat": 0,
+  "seeds": [
+    1
+  ],
+  "share": {
+    "field": "tool",
+    "min": 0.035,
+    "max": 0.07
+  },
+  "assert": "a run with no deck and only the Truce buys it and it lands its effect (holds the gate shut and stops every swing at the castle), and what it spends on the tool stays between 3.5% and 7% of the run's income (ARCHITECTURE 5.9, V13)"
+}

@@ -133,8 +133,10 @@ func _creation_func(signature: String) -> bool:
 	# complete_pad, _add_helpers and add_upgrade_pad construct on a player event (a pad fills,
 	# a helper appears, an upgrade pad is offered), never on the tick. sync_from_mods and its
 	# _top_up construct on the same kind of event: a card pick that brings a wolf or a peon
-	# (T8.1), which happens between waves and never inside step().
-	for prefix in ["func create", "static func create", "func acquire_", "func place_props", "static func place_props", "static func prop_solids", "func snapshot", "static func make", "static func complete_pad", "static func _add_helpers", "static func add_upgrade_pad", "static func sync_from_mods", "static func _top_up"]:
+	# (T8.1), which happens between waves and never inside step(). conscript is the same kind:
+	# a tool the player presses raises peons, and `Tools.buy` is only called from a press or
+	# from the bench's player between steps, never from inside step() (T10.2).
+	for prefix in ["func create", "static func create", "func acquire_", "func place_props", "static func place_props", "static func prop_solids", "func snapshot", "static func make", "static func complete_pad", "static func _add_helpers", "static func add_upgrade_pad", "static func sync_from_mods", "static func _top_up", "static func conscript"]:
 		if signature.begins_with(prefix):
 			return true
 	return false

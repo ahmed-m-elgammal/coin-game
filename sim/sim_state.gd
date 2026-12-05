@@ -105,6 +105,15 @@ var tool_charges: Dictionary = {}
 var tool_timers: Dictionary = {}
 ## The tools this run may buy, copied at create like the enemy defs, so a step reads a record.
 var tool_defs: Dictionary = {}
+## True when the run was handed a short list of tools instead of all of them. A bench case that
+## isolates one tool sets it, and the autopilot then buys that tool before pads, because the case
+## is measuring the tool; a run given everything (the game, a card case) buys tools last.
+var tools_explicit: bool = false
+## Seconds left on a truce: while it runs no wave spawns and no enemy swings at the castle.
+var truce_t: float = 0.0
+## The barricades standing right now, each `{solid, left}`: the solid is also in `solids`, so
+## every body avoids it through the one collision path, and `Tools.tick` takes it back out.
+var tool_solids: Array = []
 ## Kills this run has credited to the player's side, for the Necromancer's skeletons.
 var hero_kills: int = 0
 var transfer_acc: float = 0.0
@@ -497,6 +506,9 @@ class HelperState extends RefCounted:
 	## Health for a helper that fights rather than carries (the Necromancer's skeletons, T9.2).
 	var hp: float = 0.0
 	var max_hp: float = 0.0
+	## True for a peon a tool raised (Conscription, T10.2) rather than a hut: it counts against
+	## `Balance.conscript_max`, which `Helpers.conscript` is the one place to enforce.
+	var conscripted: bool = false
 
 
 ## A scenery item the simulation placed. The renderer draws it with that model, rotation

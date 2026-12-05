@@ -58,6 +58,10 @@ static func steer(st: SimState, out: PackedFloat64Array) -> void:
 ## The economy half: coins off the ground and the tables, then the cheapest plot it can pay for.
 ## Runs after the seven systems, like the prototype's autoplay.
 static func economy(st: SimState) -> void:
+	# a case that isolated one tool is measuring that tool, so its player reaches for it before
+	# it spends on pads; every other run buys tools at the end of the tick (see _buy_tools)
+	if st.tools_explicit:
+		_buy_tools(st)
 	var p: SimState.PlayerState = st.player
 	for c in st.drops:
 		if c.z <= 0.0 and not c.taken:
@@ -87,9 +91,13 @@ static func economy(st: SimState) -> void:
 		st.stats.add_spent(String(best_pad.kind), best_left)
 		best_pad.paid = best_pad.cost
 		PlayerSim.complete_pad(st, best_pad)
-	# The bench's player buys tools too: the spend share the bible caps at 8% has to be provable,
-	# and a run that never buys one proves nothing (T10.1). It buys whatever it can afford, in
-	# data order, once per tick, until the charges are gone.
+	_buy_tools(st)
+
+
+## The bench's player buys tools too: the spend share the bible caps at 8% has to be provable, and
+## a run that never buys one proves nothing (T10.1). It buys whatever it can afford, in data
+## order, once per tick, until the charges are gone.
+static func _buy_tools(st: SimState) -> void:
 	for id in st.tool_defs:
 		var tool: ToolDef = st.tool_defs[id] as ToolDef
 		if Tools.can_buy(st, tool):

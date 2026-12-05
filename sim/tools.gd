@@ -77,7 +77,11 @@ static func income_of(st: SimState) -> float:
 static func can_apply(def: ToolDef) -> bool:
 	if def == null or def.effect == null:
 		return false
-	return def.effect.kind == ToolEffect.Kind.HEAL or def.effect.kind == ToolEffect.Kind.FREEZE
+	match def.effect.kind:
+		ToolEffect.Kind.HEAL, ToolEffect.Kind.FREEZE, ToolEffect.Kind.BLAST, \
+		ToolEffect.Kind.BARRICADE, ToolEffect.Kind.CONSCRIPT, ToolEffect.Kind.TRUCE:
+			return true
+	return false
 
 
 ## Whether one charge can be bought right now: charges left, coins to cover the price, and the
@@ -120,10 +124,44 @@ static func apply(st: SimState, def: ToolDef) -> void:
 			for enemy in st.enemies:
 				if SimCollision.dist(enemy.x, enemy.y, st.player.x, st.player.y) <= magnitude:
 					enemy.freeze_t = maxf(enemy.freeze_t, duration)
-		_:
-			return
+		ToolEffect.Kind.BLAST:
+			# the keg bursts where the player stands: every enemy inside the blast radius takes
+			# the effect's own damage through the one damage path, so armour and kills count
+			var blast: float = st.bal.tool_blast_radius
+			for enemy in st.enemies.duplicate():
+				if SimCollision.dist(enemy.x, enemy.y, st.player.x, st.player.y) <= blast:
+					Enemies.damage_enemy(st, enemy, magnitude, null, "tool")
+		ToolEffect.Kind.BARRICADE:
+			# a ring of solid the enemies have to walk around, for as long as the effect says;
+			# it goes into `solids`, so every body avoids it through the one collision path
+			var wall: SimState.SolidState = SimState.SolidState.new()
+			wall.x = st.player.x
+			wall.y = st.player.y
+			wall.r = magnitude
+			st.solids.append(wall)
+			st.tool_solids.append({"solid": wall, "left": duration})
+		ToolEffect.Kind.CONSCRIPT:
+			Helpers.conscript(st, int(round(magnitude)))
+		ToolEffect.Kind.TRUCE:
+			st.truce_t = maxf(st.truce_t, duration)
 	if duration > 0.0:
 		st.tool_timers[def.id] = duration
+
+
+## Takes each barricade's clock down and lifts the ones whose time is up out of `solids`, so a
+## wall is the only thing that ever leaves the field on its own.
+static func _tick_solids(st: SimState, dt: float) -> void:
+	if st.tool_solids.is_empty():
+		return
+	var keep: Array = []
+	for b in st.tool_solids:
+		var left: float = float(b["left"]) - dt
+		if left > 0.0:
+			b["left"] = left
+			keep.append(b)
+			continue
+		st.solids.erase(b["solid"])
+	st.tool_solids = keep
 
 
 ## The tool button row, as data: one entry per tool the run may buy, in data order, carrying the
@@ -149,6 +187,8 @@ static func row(st: SimState) -> Array:
 
 ## Ticks each tool's own timer down, on the step's clock and nowhere else.
 static func tick(st: SimState, dt: float) -> void:
+	st.truce_t = maxf(0.0, st.truce_t - dt)
+	_tick_solids(st, dt)
 	if st.tool_timers.is_empty():
 		return
 	for id in st.tool_timers.keys():

@@ -303,6 +303,11 @@ extends Resource
 ## (ARCHITECTURE 5.9, checked by V13 and asserted by the bench).
 @export var tool_price_share_min: float = 0.035
 @export var tool_price_share_max: float = 0.07
+## How far a Powder Keg's blast reaches, in tiles. The tool's own data carries the damage; a
+## blast has no field for a radius, so the radius is one number for every keg (T10.2).
+@export var tool_blast_radius: float = 3.2
+## The most peons a run's Conscription charges can raise, added together.
+@export var conscript_max: int = 6
 ## Device feel: the two haptic lengths, in milliseconds (T6.5). Light for a tap, heavy for
 ## the castle taking damage or a boss going down.
 @export var haptic_ms_tap: int = 30

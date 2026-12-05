@@ -292,7 +292,10 @@ static func update_enemies(st: SimState, dt: float) -> void:
 		var d: float = SimCollision.hypot(dx, dy)
 		var box: float = maxf(absf(dx), absf(dy))
 		if box < bal.castle_half + e.r + bal.enemy_castle_pad:
-			e.attacking = true
+			# a truce: they reach the wall and stand at it, and nothing is swung
+			e.attacking = st.truce_t <= 0.0
+			if not e.attacking:
+				continue
 			# whoever attacks the castle burns under the oil card, a fraction of a warrior's
 			# health per second
 			var oil: float = st.mods.get_field(&"wall_burn")

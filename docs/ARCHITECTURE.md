@@ -511,8 +511,20 @@ not per tower, so the seven level ladder is one rule. Banner and Frost override 
 `id`, `name_key`, `desc_key`, `rarity`, `unlock_tier`, `charges` (1 to 3), `price_base`,
 `price_per_wave`, `effect: ToolEffect{kind, magnitude_l1, magnitude_l7, duration_l1,
 duration_l7}`. Kinds: `heal`, `freeze`, `rally`, `barricade`, `blast`, `volley`, `conscript`,
-`truce`. The price rule is data plus a bench assertion: all charges together must land
-between 3.5% and 7% of a run's income, and the run's total tool spend cannot exceed 8%.
+`truce`. `icon_path` is the row's icon from a committed asset; empty is allowed and means the row
+shows the name alone. The price rule is data plus a bench assertion: all charges together must
+land between 3.5% and 7% of a run's income (V13 checks the estimate at load, the bench case checks
+a real run), and the run's total tool spend cannot exceed 8%.
+
+What `magnitude` and `duration` mean is the kind's own business, and each kind reads them in one
+place, `Tools.apply`: a heal's magnitude is a share of the castle; a freeze's magnitude is its
+radius in tiles and its duration the seconds it holds; a blast's magnitude is its damage and its
+radius `Balance.tool_blast_radius`, because a blast is the one kind that needs both; a barricade's
+magnitude is its radius and its duration the seconds it stands; a conscription's magnitude is the
+peons it raises, capped by `Balance.conscript_max` in `Helpers.conscript`; a truce's duration is
+the seconds the gate holds shut and nobody swings (`Waves.update_waves`, `Enemies.update_enemies`).
+`rally` and `volley` have no consumer yet, and `Tools.can_apply` refuses them rather than selling a
+charge that lands nothing.
 
 `sim/tools.gd` is the framework around that data (T10.1). `Sim.create` calls `fill_charges`, so a
 run starts with each tool's own `charges` in `SimState.tool_charges` and the next run fills them
@@ -651,6 +663,7 @@ a diff. `Data.ids()` is sorted at load because dictionary order is not part of t
 | 2 (no bump) | `HeroDef` gains `active_button`; `HeroPerk.Kind` gains `OPENING_STRIKE` and `CLEAVE`; `PlayerState` gains `hero_id`, `sword_range`, `bow_range`, `sword_cd`, `bow_cd`, `cleave_radius`, `magnet_radius`, `active_cd`, `boost`; `Balance` gains `hero_cleave_share` (T9.1) | none: the flag defaults on, the two perk kinds have no hero using them until a hero file says so, the player fields are filled at create, and the share has a default |
 | 2 (no bump) | `EffectFields` gains `arrow_rain_every` (the interval Arrow Rain volleys come at, floor 2) and `whirlwind_reach` (extra cleave tiles, capped at 2.0); `Caps` gains `blood_pact_cap` 2.1 (T8.3) | none: a field with no card on it is neutral, and the cap only lowers a value a card could not reach before |
 | 2 (no bump) | `Balance` gains `enemy_helper_pad`, the gap at which an enemy stops and swings at a helper that fights, and a helper with health on its record becomes a target the enemy side can hit (T9.3) | none: the pad has a default, the targeting is read off a field the helper record already carries, and neither is saved into a profile |
+| 2 (no bump) | `ToolDef` gains `icon_path`, the row's icon from a committed asset, empty when there is none; `Balance` gains `tool_blast_radius` and `conscript_max`; `SimState` gains `tool_charges`, `tool_timers`, `tool_defs`, `truce_t`, `tool_solids`, `tools_explicit`; `HelperState` gains `conscripted` (T10.1, T10.2) | none: every new field has a default that keeps an existing file valid, none of them is saved into a profile, and a tool with no icon draws its name |
 | 2 (no bump) | `AudioDef` gains `ui_press`, the cue every button plays, and `button_cues`, a node name to cue table for the button that is not a tap (the chest); `Sfx` hooks `SceneTree.node_added` and walks the tree at boot, so a press sounds wherever a screen builds the button | none: a screen with no `AudioDef` press falls back to `ui_tap`, and a button the table does not name plays the tap |
 | 2 (no bump) | `AudioDef` gains `priority` per cue, `pitch_variation` and `gain_variation_db` with per-cue `pitch` and `db`, `outcome_cues` (`win`, `loss` to a stinger) and `music_fade_seconds`; `music_cues` loses the three rows that replayed the menu track, so the lobby bed returns after a stinger instead of starting twice | none: every new field has a default, a cue with no `pitch` or `db` plays exact, and a cue that is not marked priority competes for the pool as before |
 | 2 (no bump) | `HeroPerk` gains `sfx`, the cue a hero's level 7 active plays; `PlayerSim.activate` emits it where it spends the cooldown | none: an empty cue is silent, and V21 requires one only where `HeroDef.active_button` is on |

@@ -48,6 +48,10 @@ func _run() -> int:
 	_timer()
 	_row()
 	_kinds()
+	_blast()
+	_barricade()
+	_conscript()
+	_truce()
 
 	for p in problems:
 		print("test_tools: FAIL: %s" % p)
@@ -61,6 +65,10 @@ func _sim(hero_level: int = 1) -> SimState:
 	var st: SimState = Sim.create(7, 0, [], bal, &"normal", &"threat", reg, {}, &"", hero_level)
 	st.enemies.clear()
 	st.player.coins = 0.0
+	# the tests hand their own tools over, so the run starts with none of data's
+	st.tool_charges.clear()
+	st.tool_timers.clear()
+	st.tool_defs.clear()
 	return st
 
 
@@ -135,10 +143,13 @@ func _charges() -> void:
 	Tools.fill_charges(one, two, [&"b"])
 	_expect(Tools.charges_of(one, b) > 0, "a run given one tool did not take it")
 	_expect(Tools.charges_of(one, a) == 0, "a run given one tool took another")
-	# the real data is empty today: a run fills nothing, and nothing crashes on the way
-	var empty: SimState = _sim()
-	Tools.fill_charges(empty, reg)
-	_expect(empty.tool_charges.is_empty(), "a run found tools in data/tools that are not committed")
+	# the real data: a run fills the five tools T10.2 landed, each with its own charges
+	var real: SimState = _sim()
+	Tools.fill_charges(real, reg)
+	_expect(real.tool_charges.size() == reg.tools.size(), "a run did not fill every tool in data")
+	for id in reg.tools:
+		var def: ToolDef = reg.tools[id] as ToolDef
+		_expect(Tools.charges_of(real, def) == def.charges, "a tool did not start with its own charges")
 
 
 func _price() -> void:
@@ -286,17 +297,139 @@ func _row() -> void:
 
 
 func _kinds() -> void:
-	# the six kinds no tool names yet cannot be bought: the coins would buy nothing
+	# the two kinds no tool names yet cannot be bought: the coins would buy nothing
 	var st: SimState = _sim()
-	var blast: ToolDef = _tool(&"blast", ToolEffect.Kind.BLAST, 2)
-	_give(st, blast)
+	var rally: ToolDef = _tool(&"rally", ToolEffect.Kind.RALLY, 2)
+	_give(st, rally)
 	_earn(st, 1000.0)
-	_expect(not Tools.can_apply(blast), "a kind with no effect behind it is treated as landable")
-	_expect(not Tools.can_buy(st, blast), "a kind with no effect behind it could be bought")
-	_expect(not Tools.buy(st, blast), "a kind with no effect behind it was sold")
+	_expect(not Tools.can_apply(rally), "a kind with no effect behind it is treated as landable")
+	_expect(not Tools.can_buy(st, rally), "a kind with no effect behind it could be bought")
+	_expect(not Tools.buy(st, rally), "a kind with no effect behind it was sold")
 	_near(Tools.spent_on_tools(st), 0.0, "a kind with no effect behind it took the coins")
-	_expect(Tools.can_apply(_tool(&"heal", ToolEffect.Kind.HEAL)), "the heal is not landable")
-	_expect(Tools.can_apply(_tool(&"freeze", ToolEffect.Kind.FREEZE)), "the freeze is not landable")
+	for k in [ToolEffect.Kind.HEAL, ToolEffect.Kind.FREEZE, ToolEffect.Kind.BLAST,
+			ToolEffect.Kind.BARRICADE, ToolEffect.Kind.CONSCRIPT, ToolEffect.Kind.TRUCE]:
+		_expect(Tools.can_apply(_tool(&"t", k)), "a kind the five tools name is not landable")
+
+
+## Powder Keg: the blast takes the effect's damage from what stands inside Balance's radius and
+## leaves what stands outside it alone, through the one damage path, so a kill counts.
+func _blast() -> void:
+	var st: SimState = _sim()
+	var keg: ToolDef = _tool(&"keg", ToolEffect.Kind.BLAST, 2, 10.0, 5.0)
+	keg.effect.magnitude_l1 = 40.0
+	keg.effect.magnitude_l7 = 90.0
+	_give(st, keg)
+	_earn(st, 1000.0)
+	var near_e: SimState.EnemyState = _enemy(st, st.bal.tool_blast_radius - 0.2)
+	var far_e: SimState.EnemyState = _enemy(st, st.bal.tool_blast_radius + 0.2)
+	_expect(Tools.buy(st, keg), "the keg could not be bought")
+	_near(near_e.hp, 60.0, "the blast did not take its damage from the enemy inside it")
+	_near(far_e.hp, 100.0, "the blast reached an enemy outside its radius")
+	# level 7 is the level 7 damage, and enough of it kills through the normal path
+	var st7: SimState = _sim(7)
+	_give(st7, keg)
+	_earn(st7, 1000.0)
+	var tough: SimState.EnemyState = _enemy(st7, 1.0)
+	tough.hp = 80.0
+	tough.max_hp = 80.0
+	_expect(Tools.buy(st7, keg), "the level 7 keg could not be bought")
+	_expect(tough.dead, "the level 7 blast did not kill an enemy it out-damaged")
+	_expect(st7.stats.kills.get("tool", 0) > 0, "the blast's kill was not counted")
+
+
+## Barricade: a solid goes onto the field, every body avoids it through the one collision path,
+## and it lifts itself when its time is up.
+func _barricade() -> void:
+	var st: SimState = _sim()
+	var wall: ToolDef = _tool(&"wall", ToolEffect.Kind.BARRICADE, 1, 10.0, 5.0)
+	wall.effect.magnitude_l1 = 1.5
+	wall.effect.duration_l1 = 4.0
+	_give(st, wall)
+	_earn(st, 1000.0)
+	var solids_before: int = st.solids.size()
+	_expect(Tools.buy(st, wall), "the barricade could not be bought")
+	_expect(st.solids.size() == solids_before + 1, "the barricade is not on the field")
+	_expect(st.tool_solids.size() == 1, "the barricade has no clock")
+	_near(float(st.solids[solids_before].r), 1.5, "the barricade is not the effect's radius")
+	# an enemy standing in it is pushed out, the way it is pushed out of scenery
+	var e: SimState.EnemyState = _enemy(st, 0.1)
+	var before: float = SimCollision.dist(e.x, e.y, st.player.x, st.player.y)
+	SimCollision.avoid_solids(st.solids, e, e.r * st.bal.enemy_avoid_scale)
+	_expect(SimCollision.dist(e.x, e.y, st.player.x, st.player.y) > before, "the barricade did not push an enemy out")
+	# it stands for its duration and then lifts itself, and the field is clear again
+	for i in range(260):
+		Tools.tick(st, DT)
+	_expect(st.tool_solids.is_empty(), "the barricade never lifted")
+	_expect(st.solids.size() == solids_before, "the lifted barricade is still on the field")
+
+
+## Conscription: peons raised on the spot, flagged as conscripted, and never past the cap.
+func _conscript() -> void:
+	var st: SimState = _sim()
+	var press: ToolDef = _tool(&"press", ToolEffect.Kind.CONSCRIPT, 3, 10.0, 5.0)
+	press.effect.magnitude_l1 = 3.0
+	press.effect.magnitude_l7 = 4.0
+	_give(st, press)
+	_earn(st, 1000.0)
+	_expect(Tools.buy(st, press), "the conscription could not be bought")
+	var raised: int = 0
+	for h in st.helpers:
+		if h.conscripted:
+			raised += 1
+	_expect(raised == 3, "the conscription did not raise its three peons")
+	# a second charge raises more, but the cap is the cap
+	_expect(Tools.buy(st, press), "the second conscription could not be bought")
+	_expect(Tools.buy(st, press), "the third conscription could not be bought")
+	raised = 0
+	for h in st.helpers:
+		if h.conscripted:
+			raised += 1
+	_expect(raised == st.bal.conscript_max, "the conscription went past conscript_max")
+	for h in st.helpers:
+		if h.conscripted:
+			_expect(h.kind == &"peon", "a conscripted helper is not a peon")
+			break
+
+
+## Truce: the gate holds shut and nobody swings at the castle while it runs.
+func _truce() -> void:
+	var st: SimState = _sim()
+	var truce: ToolDef = _tool(&"truce", ToolEffect.Kind.TRUCE, 1, 10.0, 5.0)
+	truce.effect.duration_l1 = 3.0
+	truce.effect.duration_l7 = 4.5
+	_give(st, truce)
+	_earn(st, 1000.0)
+	_expect(Tools.buy(st, truce), "the truce could not be bought")
+	_near(st.truce_t, 3.0, "the truce clock did not start at its duration")
+	# an enemy standing at the wall with a truce on: the castle takes nothing
+	var e: SimState.EnemyState = _enemy(st, 0.2)
+	e.x = st.bal.base_x
+	e.y = st.bal.base_y + st.bal.castle_half + e.r + 0.05
+	e.dmg = 10.0
+	e.atk_rate = 0.5
+	st.base_hp = st.base_max
+	var hp: float = st.base_hp
+	for i in range(90):
+		Enemies.update_enemies(st, DT)
+	_near(st.base_hp, hp, "an enemy swung at the castle during a truce")
+	# and with the truce gone it swings again
+	st.truce_t = 0.0
+	for i in range(90):
+		Enemies.update_enemies(st, DT)
+	_expect(st.base_hp < hp, "the enemy never swung once the truce was over")
+	# the gate: a wave with spawns left does not spawn while the truce runs
+	var w: SimState = _sim()
+	_give(w, truce)
+	_earn(w, 1000.0)
+	_expect(Tools.buy(w, truce), "the second truce could not be bought")
+	w.wave = 1
+	w.spawn_left = 5
+	w.spawn_timer = 0.0
+	w.wave_timer = w.bal.wave_interval
+	var live: int = w.enemies.size()
+	for i in range(120):
+		Waves.update_waves(w, DT)
+	_expect(w.enemies.size() == live, "a wave spawned during a truce")
 
 
 func _expect(ok: bool, what: String) -> void:

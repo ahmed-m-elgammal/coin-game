@@ -400,16 +400,28 @@ use the same 7 models with the level 3 to 7 variants disabled in their `TowerDef
 | # | Tool id | Rarity | Unlock | Charges | Price | Icon file |
 |---|---|---|---|---|---|---|
 | 1 | `masonry` | common | start | 3 | 60 + 8w | `assets/icons/tools/tool_masonry.png` |
-| 2 | `frost_flask` | common | 1 | 2 | 70 + 9w | `assets/icons/tools/tool_frost_flask.png` |
+| 2 | `frostFlask` | common | 1 | 2 | 50 + 8w | `assets/icons/tools/tool_frost_flask.png` |
 | 3 | `rally` | rare | 3 | 2 | 180 | `assets/icons/tools/tool_rally.png` |
-| 4 | `barricade` | rare | 5 | 2 | 160 | `assets/icons/tools/tool_barricade.png` |
-| 5 | `powder_keg` | common | 6 | 2 | 130 | `assets/icons/tools/tool_powder_keg.png` |
+| 4 | `barricade` | rare | 5 | 2 | 50 + 8w | `assets/icons/tools/tool_barricade.png` |
+| 5 | `powderKeg` | common | 6 | 2 | 55 + 9w | `assets/icons/tools/tool_powder_keg.png` |
 | 6 | `volley` | rare | 7 | 2 | 100 + 6w | `assets/icons/tools/tool_volley.png` |
-| 7 | `conscription` | epic | 9 | 1 | 400 | `assets/icons/tools/tool_conscription.png` |
-| 8 | `truce` | epic | 10 | 1 | 480 | `assets/icons/tools/tool_truce.png` |
+| 7 | `conscription` | epic | 9 | 2 | 50 + 8w | `assets/icons/tools/tool_conscription.png` |
+| 8 | `truce` | epic | 10 | 2 | 50 + 8w | `assets/icons/tools/tool_truce.png` |
 
 Tool icons are 256x256 and read at 96x96 in the button row, so the silhouette has to survive a
 70% downscale.
+
+The five tools T10.2 landed carry the prices the bench measured, not the ones this table first
+carried: the earlier `70 + 9w` for the Frost Flask was never affordable to the bench's player, and
+a price a run never pays is not a price. Each of the five is in `tests/bench/cases/<tool>.json`
+with the measured share in `docs/TASKS.md` T10.2. Charges are 2 across the five so a charge is
+small enough to be bought mid run and the total still lands in the 3.5% to 7% band.
+
+**Icons.** The five tools point at the icon files already committed in `assets/icons/tools`, so
+the row has its picture from the day the tool lands and nothing waits on art. Every one of those
+files, like every card icon beside them, is a placeholder tile with its own name printed on it:
+the committed set is a layout stand-in, not art. The paths are right and the size is right; what
+is still owed is real tool art drawn over the same filenames.
 
 ## 10. Props, helpers and projectiles
 

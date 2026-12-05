@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ToolDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/tool_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/tool_effect.gd" id="2"]
+[sub_resource type="Resource" id="ToolEffect_1"]
+script = ExtResource("2")
+kind = 1
+magnitude_l1 = 2.0
+magnitude_l7 = 3.2
+duration_l1 = 2.0
+duration_l7 = 3.2
+
+[resource]
+script = ExtResource("1")
+id = &"frostFlask"
+schema_version = 1
+name_key = "tool.frost_flask.name"
+desc_key = "tool.frost_flask.desc"
+rarity = 2
+unlock_tier = -1
+charges = 2
+price_base = 50
+price_per_wave = 8
+effect = SubResource("ToolEffect_1")
+icon_path = "res://assets/icons/tools/tool_frost_flask.png"

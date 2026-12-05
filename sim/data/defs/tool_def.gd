@@ -14,3 +14,6 @@ extends ContentDef
 @export var price_base: int = 0
 @export var price_per_wave: int = 0
 @export var effect: ToolEffect = null
+## The row's icon, from a committed asset (ASSETS 9). Empty is allowed and means the row shows
+## the tool's name alone; it is never a placeholder invented at draw time.
+@export var icon_path: String = ""

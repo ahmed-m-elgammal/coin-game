@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ToolDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/tool_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/tool_effect.gd" id="2"]
+[sub_resource type="Resource" id="ToolEffect_1"]
+script = ExtResource("2")
+kind = 3
+magnitude_l1 = 1.6
+magnitude_l7 = 2.56
+duration_l1 = 6.0
+duration_l7 = 9.6
+
+[resource]
+script = ExtResource("1")
+id = &"barricade"
+schema_version = 1
+name_key = "tool.barricade.name"
+desc_key = "tool.barricade.desc"
+rarity = 2
+unlock_tier = -1
+charges = 2
+price_base = 50
+price_per_wave = 8
+effect = SubResource("ToolEffect_1")
+icon_path = "res://assets/icons/tools/tool_barricade.png"

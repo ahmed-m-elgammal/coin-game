@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ToolDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/tool_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/tool_effect.gd" id="2"]
+[sub_resource type="Resource" id="ToolEffect_1"]
+script = ExtResource("2")
+kind = 6
+magnitude_l1 = 3.0
+magnitude_l7 = 4.8
+duration_l1 = 0.0
+duration_l7 = 0.0
+
+[resource]
+script = ExtResource("1")
+id = &"conscription"
+schema_version = 1
+name_key = "tool.conscription.name"
+desc_key = "tool.conscription.desc"
+rarity = 2
+unlock_tier = -1
+charges = 2
+price_base = 50
+price_per_wave = 8
+effect = SubResource("ToolEffect_1")
+icon_path = "res://assets/icons/tools/tool_conscription.png"

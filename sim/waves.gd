@@ -143,7 +143,8 @@ static func update_waves(st: SimState, dt: float) -> void:
 			SimState.add_text(st, st.player.x, st.player.y, &"float.wave", {"n": st.wave}, &"gold")
 		if st.threat.elite_waves.has(st.wave):
 			spawn_elite(st)
-	if st.spawn_left > 0:
+	# a truce holds the gate shut: the wave is not cancelled, it waits
+	if st.spawn_left > 0 and st.truce_t <= 0.0:
 		st.spawn_timer -= dt
 		if st.spawn_timer <= 0.0:
 			spawn_enemy(st)

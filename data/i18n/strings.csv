@@ -228,3 +228,13 @@ loadout.deck.duplicate,A card can be in a deck only once,Una carta solo puede es
 loadout.deck.unknown,That card does not exist,Esa carta no existe
 loadout.hero.locked,Locked: clear threat {n} to open this hero,Bloqueado: supera la amenaza {n} para abrir a este héroe
 loadout.hero.unknown,That hero does not exist,Ese héroe no existe
+tool.frost_flask.name,Frost Flask,
+tool.frost_flask.desc,A flask that bursts into frost and holds everything near it still,
+tool.barricade.name,Barricade,
+tool.barricade.desc,A ring of stakes and boards the horde has to walk around,
+tool.powder_keg.name,Powder Keg,
+tool.powder_keg.desc,A keg that bursts where you stand and hurts everything close,
+tool.conscription.name,Conscription,
+tool.conscription.desc,Presses villagers into service on the spot for the rest of the run,
+tool.truce.name,Truce,
+tool.truce.desc,For a few breaths nothing spawns and nothing swings at the castle,
