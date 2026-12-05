@@ -293,9 +293,10 @@ func _check_i18n(rel: String, fields: Dictionary) -> void:
 		if values.size() != strings_langs.size():
 			_problem(rel, "V8", "%s \"%s\" has %d values for %d languages" % [key_field, key, values.size(), strings_langs.size()])
 			continue
-		for i in values.size():
-			if str(values[i]).is_empty():
-				_problem(rel, "V8", "%s \"%s\" has an empty %s column" % [key_field, key, strings_langs[i]])
+		# The source column must be filled; a later column may be empty (D5 ships English
+		# first and keeps the other columns in place). The column itself must still exist.
+		if str(values[0]).is_empty():
+			_problem(rel, "V8", "%s \"%s\" has an empty %s column" % [key_field, key, strings_langs[0]])
 
 
 ## S2: hand the deep rules to the validator once it exists. The contract is one static

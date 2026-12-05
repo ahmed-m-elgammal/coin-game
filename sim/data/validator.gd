@@ -480,7 +480,13 @@ static func _check_v8_strings(reg: DataRegistry, strings: Dictionary, problems: 
 				if values.size() != langs.size():
 					_problem(problems, String(e["path"]), "V8", "%s \"%s\" has %d values for %d languages" % [field, k, values.size(), langs.size()])
 					continue
+				# The first column is the source language and must be filled. A later column may
+				# be empty: D5 ships English first and keeps the other columns in place, so a
+				# missing translation is the state the decision names, not a data error. The
+				# column still has to exist, which the size check above enforces.
 				for i in values.size():
+					if i > 0:
+						continue
 					if String(values[i]).is_empty():
 						_problem(problems, String(e["path"]), "V8", "%s \"%s\" has an empty %s column" % [field, k, langs[i]])
 

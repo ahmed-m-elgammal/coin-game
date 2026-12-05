@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="CardDef" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/card_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/card_effect.gd" id="2"]
+[sub_resource type="Resource" id="CardEffect_1"]
+script = ExtResource("2")
+field = &"all_dmg"
+mode = 0
+l1 = 0.35
+l7 = 0.56
+
+[sub_resource type="Resource" id="CardEffect_2"]
+script = ExtResource("2")
+field = &"castle_max_hp"
+mode = 1
+l1 = -20
+l7 = -32
+
+[resource]
+script = ExtResource("1")
+id = &"bloodPact"
+schema_version = 1
+family = 7
+rarity = 2
+max_stacks = 1
+unlock_tier = 9
+name_key = "card.blood_pact.name"
+desc_key = "card.blood_pact.desc"
+icon_path = "res://assets/icons/cards/card_blood_pact.png"
+level_scaling = 0
+bench_case = "tests/bench/cases/blood_pact.json"
+effects = Array[ExtResource("2")]([SubResource("CardEffect_1"), SubResource("CardEffect_2")])

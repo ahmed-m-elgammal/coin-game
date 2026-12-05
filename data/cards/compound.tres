@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="CardDef" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/card_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/card_effect.gd" id="2"]
+[sub_resource type="Resource" id="CardEffect_1"]
+script = ExtResource("2")
+field = &"interest_cap"
+mode = 1
+l1 = 100
+l7 = 240
+
+[sub_resource type="Resource" id="CardEffect_2"]
+script = ExtResource("2")
+field = &"interest"
+mode = 1
+l1 = 0.5
+l7 = 0.8
+
+[resource]
+script = ExtResource("1")
+id = &"compound"
+schema_version = 1
+family = 4
+rarity = 2
+max_stacks = 1
+unlock_tier = 8
+name_key = "card.compound.name"
+desc_key = "card.compound.desc"
+icon_path = "res://assets/icons/cards/card_compound.png"
+level_scaling = 1
+bench_case = "tests/bench/cases/compound.json"
+effects = Array[ExtResource("2")]([SubResource("CardEffect_1"), SubResource("CardEffect_2")])

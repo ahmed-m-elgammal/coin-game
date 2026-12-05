@@ -1,0 +1,17 @@
+{
+  "card": "huntersMark",
+  "deck": [
+    "huntersMark"
+  ],
+  "levels": [
+    1,
+    7
+  ],
+  "threat": 5,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "assert": "the run plays, huntersMark reaches the wave log at level 1 and 7, and median waves cleared stays within 2 of the reference deck"
+}

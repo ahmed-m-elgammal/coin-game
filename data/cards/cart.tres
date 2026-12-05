@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/card_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/card_effect.gd" id="2"]
+[sub_resource type="Resource" id="CardEffect_1"]
+script = ExtResource("2")
+field = &"table_share"
+mode = 1
+l1 = 0.3
+l7 = 0.48
+
+[resource]
+script = ExtResource("1")
+id = &"cart"
+schema_version = 1
+family = 4
+rarity = 1
+max_stacks = 2
+unlock_tier = 4
+name_key = "card.cart.name"
+desc_key = "card.cart.desc"
+icon_path = "res://assets/icons/cards/card_cart.png"
+level_scaling = 0
+bench_case = "tests/bench/cases/cart.json"
+effects = Array[ExtResource("2")]([SubResource("CardEffect_1")])

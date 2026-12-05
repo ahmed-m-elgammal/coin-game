@@ -1,0 +1,17 @@
+{
+  "card": "lastStand",
+  "deck": [
+    "lastStand"
+  ],
+  "levels": [
+    1,
+    7
+  ],
+  "threat": 10,
+  "seeds": [
+    1,
+    2,
+    3
+  ],
+  "assert": "the run plays, lastStand reaches the wave log at level 1 and 7, and median waves cleared stays within 2 of the reference deck"
+}

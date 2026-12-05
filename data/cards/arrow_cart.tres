@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/card_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/card_effect.gd" id="2"]
+[sub_resource type="Resource" id="CardEffect_1"]
+script = ExtResource("2")
+field = &"archer_rate_per_tower"
+mode = 1
+l1 = 0.04
+l7 = 0.064
+
+[resource]
+script = ExtResource("1")
+id = &"arrowCart"
+schema_version = 1
+family = 0
+rarity = 0
+max_stacks = 2
+unlock_tier = 3
+name_key = "card.arrow_cart.name"
+desc_key = "card.arrow_cart.desc"
+icon_path = "res://assets/icons/cards/card_arrow_cart.png"
+level_scaling = 0
+bench_case = "tests/bench/cases/arrow_cart.json"
+effects = Array[ExtResource("2")]([SubResource("CardEffect_1")])

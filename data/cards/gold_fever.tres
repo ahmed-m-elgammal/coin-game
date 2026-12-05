@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="CardDef" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/card_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/card_effect.gd" id="2"]
+[sub_resource type="Resource" id="CardEffect_1"]
+script = ExtResource("2")
+field = &"loot"
+mode = 0
+l1 = 0.25
+l7 = 0.4
+
+[sub_resource type="Resource" id="CardEffect_2"]
+script = ExtResource("2")
+field = &"enemy_count"
+mode = 0
+l1 = 0.25
+l7 = 0.4
+
+[resource]
+script = ExtResource("1")
+id = &"goldFever"
+schema_version = 1
+family = 7
+rarity = 2
+max_stacks = 1
+unlock_tier = 9
+name_key = "card.gold_fever.name"
+desc_key = "card.gold_fever.desc"
+icon_path = "res://assets/icons/cards/card_gold_fever.png"
+level_scaling = 0
+bench_case = "tests/bench/cases/gold_fever.json"
+effects = Array[ExtResource("2")]([SubResource("CardEffect_1"), SubResource("CardEffect_2")])

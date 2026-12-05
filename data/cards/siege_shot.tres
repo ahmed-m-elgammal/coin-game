@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/card_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/card_effect.gd" id="2"]
+[sub_resource type="Resource" id="CardEffect_1"]
+script = ExtResource("2")
+field = &"cannon_boss"
+mode = 4
+l1 = 2
+l7 = 2.6
+
+[resource]
+script = ExtResource("1")
+id = &"siegeShot"
+schema_version = 1
+family = 1
+rarity = 1
+max_stacks = 2
+unlock_tier = 8
+name_key = "card.siege_shot.name"
+desc_key = "card.siege_shot.desc"
+icon_path = "res://assets/icons/cards/card_siege_shot.png"
+level_scaling = 1
+bench_case = "tests/bench/cases/siege_shot.json"
+effects = Array[ExtResource("2")]([SubResource("CardEffect_1")])

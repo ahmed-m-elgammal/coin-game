@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/card_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/card_effect.gd" id="2"]
+[sub_resource type="Resource" id="CardEffect_1"]
+script = ExtResource("2")
+field = &"focus_dmg"
+mode = 0
+l1 = 0.2
+l7 = 0.32
+
+[resource]
+script = ExtResource("1")
+id = &"focusFire"
+schema_version = 1
+family = 0
+rarity = 1
+max_stacks = 2
+unlock_tier = 4
+name_key = "card.focus_fire.name"
+desc_key = "card.focus_fire.desc"
+icon_path = "res://assets/icons/cards/card_focus_fire.png"
+level_scaling = 0
+bench_case = "tests/bench/cases/focus_fire.json"
+effects = Array[ExtResource("2")]([SubResource("CardEffect_1")])

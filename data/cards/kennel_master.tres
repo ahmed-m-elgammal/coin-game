@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/card_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/card_effect.gd" id="2"]
+[sub_resource type="Resource" id="CardEffect_1"]
+script = ExtResource("2")
+field = &"wolf_count"
+mode = 1
+l1 = 1
+l7 = 1
+
+[resource]
+script = ExtResource("1")
+id = &"kennelMaster"
+schema_version = 1
+family = 5
+rarity = 0
+max_stacks = 2
+unlock_tier = 8
+name_key = "card.kennel_master.name"
+desc_key = "card.kennel_master.desc"
+icon_path = "res://assets/icons/cards/card_kennel_master.png"
+level_scaling = 1
+bench_case = "tests/bench/cases/kennel_master.json"
+effects = Array[ExtResource("2")]([SubResource("CardEffect_1")])

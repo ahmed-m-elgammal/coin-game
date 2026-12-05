@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://sim/data/defs/card_def.gd" id="1"]
 [ext_resource type="Script" path="res://sim/data/defs/card_effect.gd" id="2"]
-
 [sub_resource type="Resource" id="CardEffect_1"]
 script = ExtResource("2")
 field = &"sword_dmg"
@@ -22,4 +21,5 @@ name_key = "card.tempered_blade.name"
 desc_key = "card.tempered_blade.desc"
 icon_path = "res://assets/icons/cards/card_tempered_blade.png"
 level_scaling = 0
+bench_case = "tests/bench/cases/tempered_blade.json"
 effects = Array[ExtResource("2")]([SubResource("CardEffect_1")])

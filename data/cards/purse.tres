@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/card_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/card_effect.gd" id="2"]
+[sub_resource type="Resource" id="CardEffect_1"]
+script = ExtResource("2")
+field = &"wave_gold"
+mode = 1
+l1 = 12
+l7 = 19.2
+
+[resource]
+script = ExtResource("1")
+id = &"purse"
+schema_version = 1
+family = 4
+rarity = 0
+max_stacks = 2
+unlock_tier = 2
+name_key = "card.purse.name"
+desc_key = "card.purse.desc"
+icon_path = "res://assets/icons/cards/card_purse.png"
+level_scaling = 0
+bench_case = "tests/bench/cases/purse.json"
+effects = Array[ExtResource("2")]([SubResource("CardEffect_1")])

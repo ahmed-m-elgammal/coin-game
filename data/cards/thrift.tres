@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CardDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/card_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/card_effect.gd" id="2"]
+[sub_resource type="Resource" id="CardEffect_1"]
+script = ExtResource("2")
+field = &"tool_cost"
+mode = 0
+l1 = -0.2
+l7 = -0.32
+
+[resource]
+script = ExtResource("1")
+id = &"thrift"
+schema_version = 1
+family = 4
+rarity = 0
+max_stacks = 2
+unlock_tier = 2
+name_key = "card.thrift.name"
+desc_key = "card.thrift.desc"
+icon_path = "res://assets/icons/cards/card_thrift.png"
+level_scaling = 0
+bench_case = "tests/bench/cases/thrift.json"
+effects = Array[ExtResource("2")]([SubResource("CardEffect_1")])
