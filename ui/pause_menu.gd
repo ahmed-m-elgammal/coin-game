@@ -34,8 +34,14 @@ func _show_main() -> void:
 	_clear()
 	_modal = GModal.make("pause.title")
 	_modal.body.add_child(_button("pause.resume", GButton.Kind.PRIMARY, resume, "Resume"))
-	_modal.body.add_child(_toggle("settings.music", "MusicToggle", "music"))
-	_modal.body.add_child(_toggle("settings.sound", "SoundToggle", "sound"))
+	var row := HBoxContainer.new()
+	row.name = "SoundRow"
+	row.add_theme_constant_override("separation", 8)
+	for t in [_toggle("settings.music", "MusicToggle", "music"), _toggle("settings.sound", "SoundToggle", "sound")]:
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.add_theme_font_size_override("font_size", 14)
+		row.add_child(t)
+	_modal.body.add_child(row)
 	_modal.body.add_child(_button("pause.settings", GButton.Kind.SECONDARY, _on_settings, "SettingsButton"))
 	_modal.body.add_child(_button("pause.quit", GButton.Kind.DANGER, _show_confirm, "Quit"))
 	_add(_modal)
@@ -93,7 +99,7 @@ func _back_from_settings(screen: Node) -> void:
 	_show_main()
 
 
-## A sound row in the pause menu: "Music: On". Pressing it flips the setting and rewrites the row.
+## A sound row in the pause menu: "Music On". Pressing it flips the setting and rewrites the row.
 func _toggle(key: String, node_name: String, what: String) -> GButton:
 	var b := _button(key, GButton.Kind.SECONDARY, func(): pass, node_name)
 	UiKit.used_keys.append(key)
@@ -104,7 +110,7 @@ func _toggle(key: String, node_name: String, what: String) -> GButton:
 		if sfx == null:
 			return
 		var on: bool = sfx.music_on if what == "music" else not sfx.muted
-		b.text = "%s: %s" % [Loc.key(key), Loc.key("settings.on" if on else "settings.off")]
+		b.text = "%s %s" % [Loc.key(key), Loc.key("settings.on" if on else "settings.off")]
 	for c in b.pressed.get_connections():
 		b.pressed.disconnect(c["callable"])
 	b.pressed.connect(func():
