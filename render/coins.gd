@@ -12,6 +12,14 @@ extends Node3D
 ## How many coins a table's stack may show, and how many the player carries on their back.
 const TABLE_STACK_MAX := 12
 const BACK_STACK_MAX := 10
+## The arc a coin flies when value changes hands: a kill's loot to the table, a collection to
+## the player, a payment to a plot. The simulation publishes the hand-off as a `coin_fly`
+## event; this is the drawing of it. 0.38 s is short enough that a busy wave never shows a
+## queue, long enough that the eye can follow one coin. The cap drops the drawing, never the
+## coins: the simulation counted them before the event existed.
+const FLY_SECONDS := 0.38
+const FLY_ARC := 0.9
+const MAX_FLYERS := 24
 
 var _mm: MultiMesh = null
 var _mmi: MultiMeshInstance3D = null
@@ -20,6 +28,9 @@ var _visible_cap := 400
 var _gold: StandardMaterial3D = null
 ## How many instances were written last frame, for the debug draw and the test.
 var drawn := 0
+## Coins in flight: {"from": Vector3, "to": Vector3, "age": float}.
+var _flyers: Array = []
+var _last_t := 0.0
 
 
 func setup(perf: Perf) -> void:
@@ -45,11 +56,26 @@ func setup(perf: Perf) -> void:
 	add_child(_mmi)
 
 
+## A coin hand-off: it arcs from `from` to `to` and is gone, all inside the one MultiMesh.
+## Over the cap the drawing is dropped, not the coin: the simulation already counted it.
+func fly(from: Vector3, to: Vector3) -> void:
+	if _flyers.size() >= MAX_FLYERS:
+		return
+	_flyers.append({"from": from, "to": to, "age": 0.0})
+
+
+## Coins in flight right now, for the test.
+func flying_count() -> int:
+	return _flyers.size()
+
+
 ## Writes every coin's matrix for this frame. Ground coins first, then the tables, then the
-## player's back, and the visible count is the number written.
+## player's back, then whatever is in flight, and the visible count is the number written.
 func sync(drops: Array, buildings: Array, player, t: float) -> void:
 	if _mm == null:
 		return
+	var delta: float = clampf(t - _last_t, 0.0, 0.1)
+	_last_t = t
 	var n := 0
 	# the ground: a hovering, spinning coin
 	for c in drops:
@@ -84,5 +110,28 @@ func sync(drops: Array, buildings: Array, player, t: float) -> void:
 			)
 			_mm.set_instance_transform(n, Transform3D(Basis.from_euler(Vector3(0.0, t * 2.0, 0.0)), pos))
 			n += 1
+	# the flights: ease out of the source, arc over the gap, and a small grow on the way out
+	# so the launch reads as a pop
+	var write := 0
+	for read in range(_flyers.size()):
+		var f: Dictionary = _flyers[read]
+		f["age"] = float(f["age"]) + delta
+		var k: float = clampf(float(f["age"]) / FLY_SECONDS, 0.0, 1.0)
+		if k >= 1.0:
+			continue
+		_flyers[write] = f
+		write += 1
+		if n >= _cap or n >= _visible_cap:
+			continue
+		var from: Vector3 = f["from"]
+		var to: Vector3 = f["to"]
+		var ease: float = 1.0 - (1.0 - k) * (1.0 - k) * (1.0 - k)
+		var fpos: Vector3 = from.lerp(to, ease)
+		fpos.y = lerpf(from.y, to.y, k) + FLY_ARC * 4.0 * k * (1.0 - k)
+		var grow: float = lerpf(0.4, 1.0, clampf(k * 4.0, 0.0, 1.0))
+		var spin: float = t * 6.0 + float(read)
+		_mm.set_instance_transform(n, Transform3D(Basis.from_euler(Vector3(0.0, spin, 0.0)) * Basis.from_scale(Vector3.ONE * grow), fpos))
+		n += 1
+	_flyers.resize(write)
 	_mm.visible_instance_count = n
 	drawn = n

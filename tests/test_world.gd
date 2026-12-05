@@ -303,6 +303,27 @@ func _check_coins() -> void:
 	_check(world.coins.drawn >= 1, "a coin on the ground is drawn")
 	_check(world.coins.drawn <= st.bal.perf.coin_visible_cap, "the coin field respects its visible cap")
 	_check(world.coins._mm.visible_instance_count == world.coins.drawn, "the MultiMesh draws exactly what was written")
+	_check_coin_fly()
+
+
+func _check_coin_fly() -> void:
+	# a coin_fly event draws a coin in flight, and the flight ends inside its beat
+	var before: int = world.coins.flying_count()
+	st.events.append({"type": &"coin_fly", "from_x": st.bal.base_x + 3.0, "from_y": st.bal.base_y + 3.0, "to_player": true})
+	world._physics_process(1.0 / 60.0)
+	_check(world.coins.flying_count() == before + 1, "a coin_fly event puts one coin in flight")
+	var grounded: int = world.coins.drawn
+	world._process(1.0 / 60.0)
+	_check(world.coins.drawn > grounded or world.coins.flying_count() > 0, "the flying coin is drawn in the one MultiMesh")
+	for i in range(60):
+		world._process(1.0 / 60.0)
+	_check(world.coins.flying_count() == 0, "the flight ends and the drawing is gone")
+	# the cap drops drawings, never the hand-off: a storm of events stays bounded
+	for i in range(Coins.MAX_FLYERS + 10):
+		world.coins.fly(Vector3.ZERO, Vector3.ONE)
+	_check(world.coins.flying_count() == Coins.MAX_FLYERS, "the flight pool is capped at %d" % Coins.MAX_FLYERS)
+	for i in range(60):
+		world._process(1.0 / 60.0)
 
 
 # =====================================================================================

@@ -22,6 +22,9 @@ extends SceneTree
 ##   --flash 0|1     at burst start, set every enemy's `hit` to the balance flash time, so
 ##                   the hit feedback lands on frame one of the clip instead of whenever a
 ##                   wave happens to strike (default 0)
+##   --kill N        at burst start, kill the N on-screen enemies nearest the castle through
+##                   the simulation's own damage path, so the death and the loot arc land on
+##                   frame one (default 0)
 ##
 ## Exit: 0 every frame captured, 2 a frame could not be written.
 
@@ -37,6 +40,7 @@ var _seed := 2026
 var _debug := false
 var _hud := true
 var _flash := false
+var _kill := 0
 var _world: Node = null
 var _tick := 0
 var _taken := 0
@@ -73,6 +77,8 @@ func _initialize() -> void:
 				_hud = value != "0"
 			"--flash":
 				_flash = value != "0"
+			"--kill":
+				_kill = int(value)
 		i += 1
 	var st: SimState = Bench.play_to_wave(_seed, _wave)
 	if _seconds > 0.0:
@@ -101,15 +107,37 @@ func _process(_delta: float) -> bool:
 	_tick += 1
 	# warm frames let the rig settle on the player before the burst starts
 	if _tick <= 8:
-		if _tick == 8 and _flash:
+		if _tick == 8:
 			var st: SimState = _world.state
-			for e in st.enemies:
-				e.hit = st.bal.enemy_hit_flash
+			if _flash:
+				for e in st.enemies:
+					e.hit = st.bal.enemy_hit_flash
+			if _kill > 0:
+				_kill_nearest(st, _kill)
 		return false
 	if (_tick - 8) % _every != 0:
 		return false
 	_capture()
 	return false
+
+
+## Kill the N live enemies nearest the player with the call the towers make, so the death
+## corpse, the flash and the coin_fly arc are the game's own, only timed for the capture.
+func _kill_nearest(st: SimState, count: int) -> void:
+	var by_distance: Array = st.enemies.duplicate()
+	by_distance.sort_custom(func(a, b: Variant) -> bool:
+		var da: float = (a.x - st.player.x) ** 2 + (a.y - st.player.y) ** 2
+		var db: float = (b.x - st.player.x) ** 2 + (b.y - st.player.y) ** 2
+		return da < db)
+	var tower: Variant = st.buildings[0] if not st.buildings.is_empty() else null
+	var killed := 0
+	for e in by_distance:
+		if killed >= count:
+			break
+		if e.dead:
+			continue
+		Enemies.damage_enemy(st, e, e.hp + 1.0, tower, "archer")
+		killed += 1
 
 
 func _capture() -> void:

@@ -203,7 +203,32 @@ func _drain_events() -> void:
 						LabelLayer.damage_text(float(event["params"].get("n", 0.0))),
 						Color(1.0, 0.45, 0.40),
 					)
+			&"coin_fly":
+				var from := Vector3(float(event["from_x"]), 0.5, float(event["from_y"]))
+				coins.fly(from, _coin_target(event, from))
 	state.events.clear()
+
+
+## Where a flying coin lands: the player for a collection, the table for a kill's loot, the
+## plot for a payment. The event carries the destination's id, never a position, so the coin
+## lands where the thing is drawn even when the simulation moved it between the event and the
+## frame.
+func _coin_target(event: Dictionary, fallback: Vector3) -> Vector3:
+	if bool(event.get("to_player", false)) and state.player != null:
+		return Vector3(state.player.x, 0.5, state.player.y)
+	if event.has("to_tower"):
+		for b in state.buildings:
+			if b.id == event["to_tower"]:
+				return Vector3(b.tx, 0.6, b.ty)
+	if event.has("to_pad"):
+		for pad in state.pads:
+			if pad.id == event["to_pad"]:
+				return Vector3(pad.x, 0.4, pad.y)
+	if event.has("to_helper"):
+		for h in state.helpers:
+			if h.id == event["to_helper"]:
+				return Vector3(h.x, 0.5, h.y)
+	return fallback
 
 
 # =====================================================================================
