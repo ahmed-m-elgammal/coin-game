@@ -39,26 +39,32 @@ const BARK := Color(0.330, 0.240, 0.160)
 const FUR := Color(0.470, 0.360, 0.250)
 const SKIN := Color(0.800, 0.640, 0.470)
 
-## The build plot marker, in the prototype's own numbers (`src/render/models.ts`,
-## `makePad`). A plot is one white frame for every kind; what a plot does is in its label,
-## not in a colour, so there is no per-kind palette here any more. Tiles.
+## The build plot marker. A plot is one shape for every kind; what a plot does is in its
+## label, not in a colour, so there is no per-kind palette here.
 ## Half the marker's width: the prototype's square is 1.4 tiles across.
 const PAD_HALF := 0.7
-## One dash of the frame: length, height, thickness. Five per side, `PAD_DASH_STEP` apart.
-const PAD_DASH := Vector3(0.22, 0.04, 0.06)
-const PAD_DASH_STEP := 0.3
-const PAD_DASHES := 5
-## How opaque the square under the frame is, and the gold that fills it as the player pays.
-const PAD_BASE_ALPHA := 0.18
-const PAD_FILL_ALPHA := 0.6
-## The prototype's white frame and its gold `#ffd34d`, which the frame turns when the player
-## can pay the plot.
-const PAD_FRAME_COLOR := Color(1.0, 1.0, 1.0, 1.0)
+## The rim: the plot's edge, inset from the corner. It replaces the prototype's dashed white
+## frame, which read as tape stuck on the tan clearing; a rim reads as a socket cut into the
+## ground, and one merged mesh is cheaper than twenty dash boxes.
+const PAD_RIM := 0.085
+const PAD_RIM_INSET := 0.015
+const PAD_RIM_ALPHA := 0.85
+## The gold `#ffd34d` of the rim and the fill, and the paler gold of the fill's leading edge:
+## the front of the bar is what tells the player the plot is still being paid.
 const PAD_GOLD := Color(1.0, 0.827451, 0.301961, 1.0)
-## The marker's three layers sit this far off the ground, so they paint over the clearing
-## instead of fighting it for the same depth.
-const PAD_BASE_Y := 0.02
-const PAD_FILL_Y := 0.025
+const PAD_GOLD_LIP := Color(1.0, 0.949020, 0.686275, 1.0)
+## How deep the leading edge is, as a fraction of the fill's length.
+const PAD_LIP_DEPTH := 0.16
+## How opaque the shadow socket is, and the gold that fills the plot as the player pays. The
+## clearing is tan, so the shadow is the panels' navy rather than black.
+const PAD_SOCKET_COLOUR := Color(0.043137, 0.062745, 0.113725)
+const PAD_SOCKET_ALPHA := 0.22
+const PAD_FILL_ALPHA := 0.55
+## The marker's layers sit this far off the ground, so they paint over the clearing instead
+## of fighting it for the same depth.
+const PAD_SOCKET_Y := 0.02
+const PAD_FILL_Y := 0.028
+const PAD_RIM_Y := 0.036
 ## A plot that belongs to one tower (an upgrade plot) is drawn at this fraction of a plot.
 const PAD_SMALL_SCALE := 0.72
 
@@ -418,10 +424,10 @@ static func _remap_nature(inst: Node3D) -> void:
 ## plots from primitives too, so this is the game's own art rather than a stand-in for a
 ## missing one.
 ##
-## The three layers are unshaded and write no depth, which is what makes them read as paint
-## on the ground at every zoom instead of as three discs standing on it. The meshes and the
-## materials are built once and shared by every plot: a ring of 26 plots costs three draw
-## calls each and allocates nothing after the first.
+## The layers are unshaded and write no depth, which is what makes them read as paint on the
+## ground at every zoom instead of as discs standing on it. The meshes and the materials are
+## built once and shared by every plot: a plot is three draw calls, four while its fill is
+## showing, and allocates nothing after the first.
 ##
 ## `Fill` is the child the world scales from nothing to full; `Frame` is the child the world
 ## recolours when the player can afford the plot.
@@ -430,38 +436,65 @@ static func pad(half: float = PAD_HALF) -> Node3D:
 	root.name = "Pad"
 	var base := MeshInstance3D.new()
 	base.name = "Base"
-	base.mesh = _pad_quad(half, false)
-	base.material_override = _flat(Color(1.0, 1.0, 1.0, PAD_BASE_ALPHA))
+	base.mesh = _pad_quad(half)
+	base.material_override = _flat(Color(PAD_SOCKET_COLOUR, PAD_SOCKET_ALPHA))
 	base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	base.position = Vector3(0.0, PAD_BASE_Y, 0.0)
+	base.position = Vector3(0.0, PAD_SOCKET_Y, 0.0)
 	root.add_child(base)
 	var fill := MeshInstance3D.new()
 	fill.name = "Fill"
-	fill.mesh = _pad_quad(half, true)
-	fill.material_override = _flat(Color(PAD_GOLD.r, PAD_GOLD.g, PAD_GOLD.b, PAD_FILL_ALPHA))
+	fill.mesh = _pad_fill_mesh(half)
 	fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# the quad starts at the near edge, so scaling its z fills the plot from that edge
+	# the mesh starts at the near edge and runs to the far one, so scaling its z fills the
+	# plot from that edge the way the prototype's does
 	fill.position = Vector3(0.0, PAD_FILL_Y, half)
 	fill.visible = false
 	root.add_child(fill)
 	var frame := MeshInstance3D.new()
 	frame.name = "Frame"
-	frame.mesh = pad_frame_mesh(half)
+	frame.mesh = pad_rim_mesh(half)
 	frame.material_override = pad_frame_material(false)
 	frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	frame.position = Vector3(0.0, PAD_RIM_Y, 0.0)
 	root.add_child(frame)
 	return root
 
 
-## The square a plot stands on. `from_edge` builds it from the near edge instead of around
-## the centre, which is what lets the fill grow from one side the way the prototype's does.
-static func _pad_quad(half: float, from_edge: bool) -> ArrayMesh:
-	var key := "pad_quad:%.3f:%s" % [half, str(from_edge)]
+## The gold a plot fills with: one bar that starts at the near edge and runs to the far one,
+## and a paler strip at the far end, which is the leading edge of the payment. Both surfaces
+## carry their own material, so the strip stays the front of the bar however far it has grown.
+static func _pad_fill_mesh(half: float) -> ArrayMesh:
+	var key := "pad_fill:%.3f" % half
 	var hit: ArrayMesh = _meshes.get(key)
 	if hit != null:
 		return hit
-	var near: float = half if from_edge else -half
-	var far: float = -half if from_edge else half
+	var mesh := ArrayMesh.new()
+	var near: float = 0.0
+	var far: float = -half * 2.0
+	var lip: float = far * (1.0 - PAD_LIP_DEPTH)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _pad_quad_arrays(half, near, far))
+	mesh.surface_set_material(0, _flat(Color(PAD_GOLD.r, PAD_GOLD.g, PAD_GOLD.b, PAD_FILL_ALPHA)))
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _pad_quad_arrays(half, lip, far))
+	mesh.surface_set_material(1, _flat(Color(PAD_GOLD_LIP, 0.92)))
+	_meshes[key] = mesh
+	return mesh
+
+
+## The square a plot stands on, centred on the plot.
+static func _pad_quad(half: float) -> ArrayMesh:
+	var key := "pad_quad:%.3f" % half
+	var hit: ArrayMesh = _meshes.get(key)
+	if hit != null:
+		return hit
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _pad_quad_arrays(half, -half, half))
+	_meshes[key] = mesh
+	return mesh
+
+
+## One flat quad between two depths, with the normal up: the shared shape behind the socket
+## and the fill.
+static func _pad_quad_arrays(half: float, near: float, far: float) -> Array:
 	var verts := PackedVector3Array([
 		Vector3(-half, 0.0, near), Vector3(half, 0.0, near),
 		Vector3(half, 0.0, far), Vector3(-half, 0.0, far),
@@ -474,56 +507,46 @@ static func _pad_quad(half: float, from_edge: bool) -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 1, 0, 3, 2])
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_meshes[key] = mesh
-	return mesh
+	return arrays
 
 
-## The dashed frame around a plot: the prototype's twenty small boxes (five a side) merged
-## into one mesh, so a ring of plots is one draw call each instead of twenty.
-static func pad_frame_mesh(half: float) -> ArrayMesh:
-	var key := "pad_frame:%.3f" % half
+## The rim around a plot: four thin quads, one a side, merged into one mesh, so a ring of
+## plots is one draw call each. It sits inset from the corner and inside the socket, which is
+## what makes the plot read as a hole in the ground rather than a sticker on it.
+static func pad_rim_mesh(half: float) -> ArrayMesh:
+	var key := "pad_rim:%.3f" % half
 	var hit: ArrayMesh = _meshes.get(key)
 	if hit != null:
 		return hit
 	var root := Node3D.new()
-	root.name = "PadFrame"
-	# the prototype's dash is measured against its own 0.7 half, so a bigger plot keeps the
-	# same proportions instead of growing a longer dash
+	root.name = "PadRim"
+	# measured against the prototype's own 0.7 half, so a bigger plot keeps the proportions
 	var k: float = half / PAD_HALF
-	var y: float = PAD_DASH.y * 0.5
+	var thick: float = PAD_RIM * k
+	var outer: float = half - PAD_RIM_INSET * k
+	var inner: float = outer - thick
+	var mid: float = (outer + inner) * 0.5
 	for side in range(4):
-		for i in range(PAD_DASHES):
-			var along: float = (float(i) - (float(PAD_DASHES) - 1.0) * 0.5) * PAD_DASH_STEP * k
-			var box := BoxMesh.new()
-			box.size = PAD_DASH * k
-			var pos := Vector3(along, y, -half)
-			var rot := 0.0
-			match side:
-				1:
-					pos = Vector3(along, y, half)
-				2:
-					pos = Vector3(-half, y, along)
-					rot = PI * 0.5
-				3:
-					pos = Vector3(half, y, along)
-					rot = PI * 0.5
-			_part(root, box, PAD_FRAME_COLOR, pos, rot)
+		var box := BoxMesh.new()
+		box.size = Vector3(outer * 2.0, 0.002, thick) if side < 2 else Vector3(thick, 0.002, inner * 2.0)
+		var pos := Vector3(0.0, 0.0, mid if side == 0 else -mid)
+		if side >= 2:
+			pos = Vector3(mid if side == 2 else -mid, 0.0, 0.0)
+		_part(root, box, PAD_GOLD, pos)
 	var mesh := MergeStatic.bake_uncached(root)
 	root.free()
 	_meshes[key] = mesh
 	return mesh
 
 
-## The frame's material: white, or gold while the player can pay the plot. Shared, so the
-## affordable plots pulse together, which is what the prototype's own single sine does.
+## The rim's material: gold at rest, full gold while the player can pay the plot. Shared, so
+## the affordable plots pulse together, which is what the prototype's own single sine does.
 static func pad_frame_material(affordable: bool) -> StandardMaterial3D:
 	var key := "pad_frame:%s" % str(affordable)
 	var hit: StandardMaterial3D = _materials.get(key)
 	if hit != null:
 		return hit
-	var mat := _flat(PAD_GOLD if affordable else PAD_FRAME_COLOR)
+	var mat := _flat(Color(PAD_GOLD_LIP, 1.0) if affordable else Color(PAD_GOLD, PAD_RIM_ALPHA))
 	_materials[key] = mat
 	return mat
 
@@ -592,8 +615,8 @@ static func coin_mesh() -> Mesh:
 	var coin := CylinderMesh.new()
 	coin.top_radius = 0.10
 	coin.bottom_radius = 0.10
-	coin.height = 0.025
-	coin.radial_segments = 10
+	coin.height = 0.03
+	coin.radial_segments = 14
 	coin.rings = 1
 	_meshes["coin"] = coin
 	return coin

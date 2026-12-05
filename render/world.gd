@@ -457,8 +457,9 @@ func _sync_pads(delta: float = 0.0) -> void:
 		var frame: MeshInstance3D = entry["frame"]
 		if frame != null:
 			frame.material_override = StandIns.pad_frame_material(affordable)
-			# a plot the player can pay lifts off the ground and pulses; the rest float
-			frame.position.y = pulse * 0.06 if affordable else sin(_t * 3.0) * 0.02
+			# the rim is planted: a plot the player can pay brightens and breathes, it does not
+			# lift off the ground, because a rim that floats reads as a sticker instead of a
+			# socket. The height it sits at is the pad's own, in StandIns.pad.
 		var fill: MeshInstance3D = entry["fill"]
 		if fill != null:
 			var frac: float = 0.0
