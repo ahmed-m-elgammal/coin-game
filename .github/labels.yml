@@ -1,0 +1,90 @@
+# Issue labels for coin-game.
+#
+# This file is the source of truth for the label set. `docs/TASKS.md` is organised by epic
+# (E0 to E17), so every task issue carries one `epic/` label, one `type/` label, and a
+# `gate/` label when the task is waiting on art or on a decision in `docs/DECISIONS.md`.
+#
+# Applied with the GitHub API, not by hand: renaming a label here and re-applying it is the
+# way to change one. Colours are 6 hex digits without the hash.
+
+# Epics. One per section of docs/TASKS.md, in order.
+- name: epic/e0
+  color: "1d76db"
+  description: "E0 Repository and guardrails"
+- name: epic/e1
+  color: "1d76db"
+  description: "E1 Spike: camera, import pipeline, touch input"
+- name: epic/e2
+  color: "1d76db"
+  description: "E2 Simulation port and bench"
+- name: epic/e3
+  color: "1d76db"
+  description: "E3 Data layer: resources, loader, boot validation"
+- name: epic/e4
+  color: "1d76db"
+  description: "E4 Run assembly: waves, offers, run economy"
+- name: epic/e5
+  color: "1d76db"
+  description: "E5 World and render"
+- name: epic/e6
+  color: "1d76db"
+  description: "E6 UI and mobile input"
+- name: epic/e7
+  color: "1d76db"
+  description: "E7 Audio and settings"
+- name: epic/e8
+  color: "1d76db"
+  description: "E8 Card engine and the 60-card set"
+- name: epic/e9
+  color: "1d76db"
+  description: "E9 Heroes"
+- name: epic/e10
+  color: "1d76db"
+  description: "E10 Tools"
+- name: epic/e11
+  color: "1d76db"
+  description: "E11 Enemies and bosses"
+- name: epic/e12
+  color: "1d76db"
+  description: "E12 Towers"
+- name: epic/e13
+  color: "1d76db"
+  description: "E13 Meta and progression"
+- name: epic/e14
+  color: "1d76db"
+  description: "E14 Modes"
+- name: epic/e15
+  color: "1d76db"
+  description: "E15 Bench and balance"
+- name: epic/e16
+  color: "1d76db"
+  description: "E16 Platform and shipping"
+- name: epic/e17
+  color: "1d76db"
+  description: "E17 Hardening and release"
+
+# Types. These match the Conventional Commits scopes in agents.md section 9, so the label
+# on the issue and the prefix on the commit say the same thing.
+- name: type/feat
+  color: "0e8a16"
+  description: "New capability in code or scene"
+- name: type/data
+  color: "5319e7"
+  description: "Content as data: a card, hero, enemy, tower, tool, wave, run"
+- name: type/fix
+  color: "d73a4a"
+  description: "Defect, or a balance correction with bench numbers"
+- name: type/docs
+  color: "0075ca"
+  description: "Documentation, plans, rules, architecture"
+- name: type/chore
+  color: "ededed"
+  description: "Build, CI, tooling, dependencies, repository upkeep"
+
+# Gates. What the task is waiting on, from the Gate column in docs/TASKS.md.
+- name: gate/art
+  color: "fbca04"
+  description: "Waiting on a model, icon or sound from docs/ASSETS.md"
+- name: gate/decision
+  color: "d4c5f9"
+  description: "Waiting on a decision id in docs/DECISIONS.md"
