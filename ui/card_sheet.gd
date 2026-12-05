@@ -29,6 +29,11 @@ const HEIGHT_RATIO_LANDSCAPE := 0.65
 ## two lines of text and the stack count all fit above the bottom edge.
 const CARD_HEIGHT_PORTRAIT := 120.0
 const CARD_HEIGHT_LANDSCAPE := 140.0
+## A short phone upright: the card floor drops so four cards land whole, and every inset and
+## gap tightens. The text sizes do not move.
+const CARD_HEIGHT_SHORT := 92.0
+## The sheet may grow to here from the top of the screen when the hand needs the room.
+const TOP_GAP := 8.0
 
 ## The ids on show, in the order the sheet lists them. Left card first, which is the one an
 ## ignored sheet takes.
@@ -44,6 +49,7 @@ var _scroll: ScrollContainer = null
 var _title: Label = null
 var _auto_label: Label = null
 var _bar: ProgressBar = null
+var _barrow: HBoxContainer = null
 var _reroll: Button = null
 var _column: VBoxContainer = null
 var _header: HBoxContainer = null
@@ -55,6 +61,8 @@ var _open: bool = false
 var _tween: Tween = null
 var _reveal_t: float = 0.0
 var _reveal_done: bool = true
+## Bumped by every fit request, so a stale wait cannot resize a newer hand.
+var _fit_gen: int = 0
 
 
 func _ready() -> void:
@@ -174,6 +182,7 @@ func _rebuild() -> void:
 			continue
 		_row.add_child(_card_tile(card, i, state))
 	_refresh_reroll(state)
+	_fit_soon()
 
 
 
@@ -191,17 +200,21 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	tile.add_theme_stylebox_override("focus", UiKit.panel_style(UiKit.INK_SOFT, color, 14))
 	tile.pressed.connect(_on_card.bind(index))
 
-	var box := UiKit.vbox(3 if size.x < 760.0 and not _portrait() else 6)
+	var tight := _short()
+	# four cards across a phone on its side leave about 130 px each: the icon and the gaps give
+	# way so the rarity word and the stack count both fit on the top row
+	var crush := cards.size() >= 4 and not _portrait() and size.x < 760.0
+	var box := UiKit.vbox(3 if tight else (3 if size.x < 760.0 and not _portrait() else 6))
 	var tex: Texture2D = null
 	if card.icon_path != "" and ResourceLoader.exists(card.icon_path):
 		tex = load(card.icon_path) as Texture2D
 	var frame := UiKit.hbox(4 if size.x < 760.0 and not _portrait() else 8)
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	frame.offset_left = 8.0
-	frame.offset_top = 6.0
-	frame.offset_right = -8.0
+	frame.offset_left = 6.0 if (tight or crush) else 8.0
+	frame.offset_top = 2.0 if tight else 6.0
+	frame.offset_right = -6.0 if (tight or crush) else -8.0
 	# a short phone on its side: three description lines keep a real bottom inset
-	frame.offset_bottom = -12.0 if size.x < 760.0 and not _portrait() else -6.0
+	frame.offset_bottom = -2.0 if tight else (-12.0 if size.x < 760.0 and not _portrait() else -6.0)
 	tile.add_child(frame)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var icon: TextureRect = null
@@ -222,7 +235,11 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 			icon.custom_minimum_size = Vector2(48.0, 48.0)
 		# a short phone on its side: the icon rides the top row so the text gets the full width
 		if size.x < 760.0 and not _portrait():
-			icon.custom_minimum_size = Vector2(22.0, 22.0)
+			icon.custom_minimum_size = Vector2(18.0 if crush else 22.0, 18.0 if crush else 22.0)
+			icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		elif tight:
+			# a short phone upright: same reason, and the icon is smaller so the row stays low
+			icon.custom_minimum_size = Vector2(32.0, 32.0)
 			icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		else:
 			frame.add_child(icon)
@@ -230,7 +247,7 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 
 	var rarity_key := "card.rarity.%s" % Cards.RARITY_KEYS[clampi(int(card.rarity), 0, Cards.RARITY_KEYS.size() - 1)]
 	# rarity left, stack count right, on one row: the description gets the height they saved
-	var top := UiKit.hbox(6)
+	var top := UiKit.hbox(4 if crush else 6)
 	if icon != null and icon.get_parent() == null:
 		top.add_child(icon)
 	top.add_child(UiKit.key_label(rarity_key, UiKit.SIZE_SMALL - 2, color))
@@ -261,6 +278,10 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	# the whole description shows; the card grows and the sheet scrolls
 	desc.custom_minimum_size.y = 0.0
 	box.add_child(desc)
+	# the height a wrapped line takes depends on the width the card finally has: a tile that
+	# was measured before its text had its column can be short by a line, so measure again
+	# whenever the text box changes size
+	desc.resized.connect(_fit_tile.bind(tile))
 	# the frame is not a child of a container, so the tile does not grow by itself: it takes the
 	# height the wrapped text needs (plus the frame insets) whenever that changes
 	tile.set_meta("frame", frame)
@@ -269,6 +290,8 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 
 
 func _tile_base() -> float:
+	if _short():
+		return CARD_HEIGHT_SHORT
 	return CARD_HEIGHT_PORTRAIT if _portrait() or size.x >= 760.0 else CARD_HEIGHT_LANDSCAPE
 
 
@@ -277,7 +300,59 @@ func _fit_tile(tile: Control) -> void:
 	if frame == null:
 		return
 	var need := frame.get_combined_minimum_size().y + 6.0 + absf(frame.offset_bottom)
-	tile.custom_minimum_size.y = maxf(_tile_base(), need)
+	var want := maxf(_tile_base(), need)
+	if absf(tile.custom_minimum_size.y - want) < 0.5:
+		return
+	tile.custom_minimum_size.y = want
+	# a taller card can want a taller sheet, and never the other way round
+	if want > need - 1.0:
+		_fit_soon()
+
+
+## The sheet takes the height the hand needs, up to the top of the screen: four cards on a
+## 640 tall phone land whole instead of behind a scroll the ten second countdown never waits
+## for. It never shrinks below the base ratio, so a short hand keeps the board in view.
+func _fit_height() -> void:
+	if _panel == null or not _open:
+		return
+	# the sheet's own height: it already sits inside the safe area, and the canvas may be scaled
+	var room := size.y
+	if room <= 1.0:
+		return
+	var box := _panel.get_theme_stylebox("panel") as StyleBoxFlat
+	var need := box.get_minimum_size().y + absf(_panel.offset_bottom)
+	var shown := 0
+	for c in _column.get_children():
+		var ctl := c as Control
+		if ctl == null or not ctl.visible:
+			continue
+		shown += 1
+		# the list asks for what the hand itself needs, not what the scroll offers
+		if ctl == _scroll.get_parent():
+			need += _row.get_combined_minimum_size().y
+		else:
+			need += ctl.get_combined_minimum_size().y
+	need += float(maxi(0, shown - 1)) * float(_column.get_theme_constant("separation"))
+	var base_top: float = room * (1.0 - _base_ratio())
+	var top: float = clampf(room + _panel.offset_bottom - need, TOP_GAP, base_top)
+	_panel.anchor_top = top / room
+## Wait for the layout to settle before measuring: a tile has no width on the frame it is
+## added, and a label that wraps at zero width reports a height nothing can fit.
+func _fit_soon() -> void:
+	_fit_gen += 1
+	var gen := _fit_gen
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if gen != _fit_gen or not _open:
+		return
+	_fit_height()
+
+
+## The share of the screen the sheet takes when the hand is small enough for it.
+func _base_ratio() -> float:
+	if _portrait():
+		return HEIGHT_RATIO_PORTRAIT
+	return 0.655 if size.x < 760.0 else HEIGHT_RATIO_LANDSCAPE
 
 
 func _fit_name(label: Label) -> void:
@@ -352,8 +427,13 @@ func _build() -> void:
 	_reroll.pressed.connect(_on_reroll)
 	header.add_child(_reroll)
 
+	# a short phone puts the countdown beside the bar instead of on a row of its own
+	_barrow = UiKit.hbox(8)
+	column.add_child(_barrow)
 	_bar = UiKit.bar(UiKit.GOLD, 8)
-	column.add_child(_bar)
+	_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_barrow.add_child(_bar)
 
 	# a plain BoxContainer: a row of three on a wide screen, a column of three upright
 	_row = BoxContainer.new()
@@ -414,6 +494,11 @@ func _portrait() -> bool:
 	return size.y > size.x
 
 
+## A phone upright with no height to spare: 360x640 and the like.
+func _short() -> bool:
+	return _portrait() and size.y < 760.0
+
+
 ## Height share and card size follow the shape of the screen.
 func _layout() -> void:
 	if _panel == null:
@@ -421,19 +506,20 @@ func _layout() -> void:
 	var portrait := _portrait()
 	# the countdown shares the title row on a wide screen and gets a row of its own upright,
 	# so the header never needs more width than the screen has
-	var want_parent: Node = _column if portrait else _header
+	var want_parent: Node = _barrow if _short() else (_column if portrait else _header)
 	if _auto_label.get_parent() != want_parent:
 		_auto_label.reparent(want_parent)
-		if portrait:
+		if want_parent == _column:
 			_column.move_child(_auto_label, 1)
-		else:
+		elif want_parent == _header:
 			_header.move_child(_auto_label, 2)
 	var narrow_land: bool = not portrait and size.x < 760.0
-	_panel.anchor_top = 1.0 - (HEIGHT_RATIO_PORTRAIT if portrait else (0.655 if narrow_land else HEIGHT_RATIO_LANDSCAPE))
-	_column.add_theme_constant_override("separation", 3 if narrow_land else 8)
+	_row.add_theme_constant_override("separation", 6 if _short() else 10)
+	_panel.anchor_top = 1.0 - _base_ratio()
+	_column.add_theme_constant_override("separation", 4 if (_short() or narrow_land) else 8)
 	_panel.custom_minimum_size = Vector2.ZERO
 	var tight := not portrait
-	var margin := 8.0 if tight else 16.0
+	var margin := 6.0 if _short() else (8.0 if tight else 16.0)
 	var box := _panel.get_theme_stylebox("panel") as StyleBoxFlat
 	box.content_margin_top = margin
 	box.content_margin_bottom = margin
@@ -442,9 +528,10 @@ func _layout() -> void:
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if portrait else ScrollContainer.SCROLL_MODE_DISABLED
 	_update_hint.call_deferred()
 	for tile in _row.get_children():
-		(tile as Control).custom_minimum_size.y = CARD_HEIGHT_LANDSCAPE if tight else CARD_HEIGHT_PORTRAIT
+		(tile as Control).custom_minimum_size.y = _tile_base()
 		_fit_tile.call_deferred(tile)
 		(tile as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
+	_fit_soon()
 
 
 func _slide_in() -> void:

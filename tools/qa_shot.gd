@@ -56,6 +56,8 @@ func _worst_sheets() -> void:
 	}
 	if walls != null:
 		hands["sheet-worst-walls"] = [walls.id, by_desc[0].id, by_name[0].id]
+	# a threat can offer four: the four longest descriptions, the hardest hand a phone can get
+	hands["sheet-hand4"] = [by_desc[0].id, by_desc[1].id, by_desc[2].id, by_desc[3].id]
 	for key in hands:
 		print("qa_shot: %s = %s" % [key, str(hands[key])])
 		sheet.open(hands[key])
