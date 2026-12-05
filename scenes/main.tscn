@@ -77,20 +77,24 @@ directional_shadow_max_distance = 40.0
 [node name="World" type="Node3D" parent="."]
 
 [node name="Ground" type="MeshInstance3D" parent="World"]
+cast_shadow = 0
 mesh = SubResource("PlaneMesh_ground")
 material_override = SubResource("Material_forest_floor")
 
 [node name="Meadow" type="MeshInstance3D" parent="World"]
+cast_shadow = 0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.002, 0)
 mesh = SubResource("CylinderMesh_meadow")
 material_override = SubResource("Material_meadow")
 
 [node name="Dirt" type="MeshInstance3D" parent="World"]
+cast_shadow = 0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.006, 0)
 mesh = SubResource("CylinderMesh_dirt")
 material_override = SubResource("Material_dirt")
 
 [node name="Clearing" type="MeshInstance3D" parent="World"]
+cast_shadow = 0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
 mesh = SubResource("CylinderMesh_clearing")
 material_override = SubResource("Material_clearing")

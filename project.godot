@@ -17,6 +17,7 @@ config/version="0.1.0"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/main_scene="res://scenes/main.tscn"
 config/icon="res://assets/branding/icon_1024.png"
+run/max_fps=60
 
 [autoload]
 
@@ -31,6 +32,13 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 
 [rendering]
+
+; The mobile budget from docs/ARCHITECTURE.md section 12 and port plan 3.4: one shadow split,
+; a 1024 atlas instead of the engine default 4096 (16 MB of shadow map per light), and a
+; capped frame rate, because an uncapped loop on a phone burns battery for frames nobody sees.
+; Balance.perf will own max_fps and shadow_atlas_size once E3 lands; these are the boot
+; defaults that hold until then, and they are the same values.
+lights_and_shadows/directional_shadow/size=1024
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.web="gl_compatibility"
