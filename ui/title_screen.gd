@@ -138,6 +138,8 @@ func _build() -> void:
 	add_child(_difficulty)
 
 	resized.connect(_layout)
+	# Play's own minimum can change after the first pass (font, state): lay out again then
+	_play.minimum_size_changed.connect(_layout.call_deferred)
 	_layout()
 
 
@@ -173,7 +175,9 @@ func _layout() -> void:
 		# the button never draws narrower or shorter than its own minimum, so size to that or it pokes out
 		var play_min := _play.get_combined_minimum_size()
 		play_size = Vector2(maxf(play_size.x, play_min.x), maxf(play_size.y, play_min.y))
-		_set_box(_play, Vector2(w - play_size.x, h - play_size.y), play_size)
+		# Play breathes by up to 2.5% about its centre: keep that growth inside the safe edge too
+		var breathe := Vector2(ceilf(play_size.x * 0.0125) + 1.0, ceilf(play_size.y * 0.0125) + 1.0)
+		_set_box(_play, Vector2(w - play_size.x - breathe.x, h - play_size.y - breathe.y), play_size)
 	else:
 		_set_box(_tabs, Vector2(0.0, h - tabs_h), Vector2(w, tabs_h))
 		_set_box(_play, Vector2(gap, h - tabs_h - gap - play_size.y), play_size)
