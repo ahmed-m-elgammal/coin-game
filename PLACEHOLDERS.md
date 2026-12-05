@@ -21,10 +21,14 @@ Deliberately absent until the art pipeline fills them:
 
 | Type | Paths in the manifest | Why |
 |---|---|---|
-| `.glb` models | 56 | A placeholder mesh has to carry the real pivot, scale and animation rig to be worth anything; a wrong one breaks the scene it lands in. The manifest's section 15 totals expand these to roughly 125 once every tower level and prop variant is a file. Loaders must tolerate the missing model until the art drop. |
+| `.glb` models | 55 | A placeholder mesh has to carry the real pivot, scale and animation rig to be worth anything; a wrong one breaks the scene it lands in. The manifest's section 15 totals expand these to roughly 125 once every tower level and prop variant is a file. Loaders must tolerate the missing model until the art drop. |
 | `.res` baked tower meshes | 56 in the manifest's totals | Build output of the tower bake step, not a source asset. |
 | `.ttf` fonts | 2 | Placeholder type would ship a licensing question and a look nobody chose. The UI falls back to the engine default until the licensed faces land. |
 | `.txt` data files | 2 | Content, not art. Written with the real data. |
+
+`hero_rogue.glb` and the two `anim_rig_medium_*` libraries landed at E1 (T1.2), so they are no
+longer placeholders: the Rogue is the prototype's own KayKit model at the port plan's scale,
+and the libraries carry the clips it plays. The remaining 55 model paths are still absent.
 
 Store screenshots are exported from the built game, never authored, so they are absent by design.
 Every path above is still specified in `docs/ASSETS.md`; nothing was dropped from the plan.

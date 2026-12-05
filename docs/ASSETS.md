@@ -21,6 +21,7 @@ Data ids are `camelCase` and match the content bible. File names are the same id
 |---|---|---|
 | Card icon | `assets/icons/cards/card_<id>.png` | `card_sharp_arrows.png` |
 | Hero model | `assets/models/heroes/hero_<id>.glb` | `hero_bannerlord.glb` |
+| Animation library | `assets/models/heroes/anim_<pack>.glb` | `anim_rig_medium_movement.glb` |
 | Hero icon | `assets/icons/heroes/hero_<id>.png` | `hero_tinker.png` |
 | Enemy model | `assets/models/enemies/enemy_<id>.glb` | `enemy_shieldbearer.glb` |
 | Boss model | `assets/models/bosses/boss_<id>.glb` | `boss_grave_lord.glb` |
@@ -224,7 +225,7 @@ file; Godot's forward is -Z, so the facing helper in `render/units.gd` handles i
 
 | # | Hero id | Model | Icon | Portrait | Source | Licence |
 |---|---|---|---|---|---|---|
-| 1 | `rogue` | `assets/models/heroes/hero_rogue.glb` | `assets/icons/heroes/hero_rogue.png` | `assets/icons/heroes/hero_rogue_portrait.png` | KayKit Adventurers, Rogue | CC0 |
+| 1 | `rogue` | `assets/models/heroes/hero_rogue.glb` **committed (E1)** | `assets/icons/heroes/hero_rogue.png` | `assets/icons/heroes/hero_rogue_portrait.png` | KayKit Adventurers, Rogue | CC0 |
 | 2 | `tinker` | `assets/models/heroes/hero_tinker.glb` | `assets/icons/heroes/hero_tinker.png` | `assets/icons/heroes/hero_tinker_portrait.png` | KayKit Adventurers, Rogue body, kitbashed pack | CC0 |
 | 3 | `ranger` | `assets/models/heroes/hero_ranger.glb` | `assets/icons/heroes/hero_ranger.png` | `assets/icons/heroes/hero_ranger_portrait.png` | KayKit Adventurers, Ranger | CC0 |
 | 4 | `falconer` | `assets/models/heroes/hero_falconer.glb` | `assets/icons/heroes/hero_falconer.png` | `assets/icons/heroes/hero_falconer_portrait.png` | KayKit Adventurers + KayKit animals, falcon | CC0 |
@@ -232,6 +233,15 @@ file; Godot's forward is -Z, so the facing helper in `render/units.gd` handles i
 | 6 | `alchemist` | `assets/models/heroes/hero_alchemist.glb` | `assets/icons/heroes/hero_alchemist.png` | `assets/icons/heroes/hero_alchemist_portrait.png` | KayKit Adventurers, Mage, reskinned | CC0 |
 | 7 | `necromancer` | `assets/models/heroes/hero_necromancer.glb` | `assets/icons/heroes/hero_necromancer.png` | `assets/icons/heroes/hero_necromancer_portrait.png` | KayKit Skeletons, Mage variant | CC0 |
 | 8 | `bannerlord` | `assets/models/heroes/hero_bannerlord.glb` | `assets/icons/heroes/hero_bannerlord.png` | `assets/icons/heroes/hero_bannerlord_portrait.png` | KayKit Adventurers, Knight + banner prop | CC0 |
+
+Animation libraries are not content: they are the KayKit `Rig_Medium` clips, shared by every
+character built on that skeleton, and they ship as their own GLB because the rig is authored
+that way (port plan 2.5). One file per library, committed once, imported with animations on.
+
+| # | File | Clips used | Source | Licence |
+|---|---|---|---|---|
+| A1 | `assets/models/heroes/anim_rig_medium_movement.glb` **committed (E1)** | `Running_A` (move loop), `Walking_A/B/C`, `Jump_*`, `T-Pose` | KayKit Adventurers 2.0, `Rig_Medium_MovementBasic` | CC0 |
+| A2 | `assets/models/heroes/anim_rig_medium_general.glb` **committed (E1)** | `Idle_A` (rest loop), `Throw` (the waist-up slash), `Death_*`, `Hit_*`, `Use_Item` | KayKit Adventurers 2.0, `Rig_Medium_General` | CC0 |
 
 ## 6. Enemies (12 models, 12 icons)
 
