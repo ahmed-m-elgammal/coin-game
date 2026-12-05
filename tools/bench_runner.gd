@@ -30,6 +30,9 @@ const WHITELIST := [
 ]
 
 var _args: Dictionary = {}
+## A boss mechanic a case puts on the final boss of its own runs ("boss_mechanic"), so a mechanic
+## can be benched without a tier file that states it. The reference runs never carry it.
+var _boss_mechanic: Mechanic = null
 
 
 func _init() -> void:
@@ -142,6 +145,14 @@ func _run_case(path_or_id: String) -> int:
 		print("bench_runner: case %s: cannot run, no ThreatDef for tier %d" % [card, threat])
 		return 2
 
+	var mech_spec: Dictionary = case.get("boss_mechanic", {})
+	var case_mechanic: Mechanic = null
+	if not mech_spec.is_empty():
+		case_mechanic = _mechanic_from(mech_spec)
+		if case_mechanic == null:
+			push_error("bench_runner: case %s states a boss_mechanic the bench cannot build" % case_path)
+			return 2
+
 	var reference: Array = []
 	for s in seeds:
 		reference.append(_run(0, int(s), threat, reference_deck, steps, difficulty, run_id, {}, hero_id, hero_level))
@@ -162,8 +173,10 @@ func _run_case(path_or_id: String) -> int:
 				level_map[StringName(String(id))] = int(level)
 			level_hero = int(level)
 		var runs: Array = []
+		_boss_mechanic = case_mechanic
 		for s in seeds:
 			runs.append(_run(0, int(s), threat, deck, steps, difficulty, run_id, level_map, hero_id, level_hero, override_bal, tool_ids))
+		_boss_mechanic = null
 		var waves: int = _median_waves(runs)
 		var delta: int = waves - reference_waves
 		var ok: bool = absi(delta) <= within
@@ -249,8 +262,36 @@ func _write(payload: Dictionary, out_dir: String) -> String:
 	return path
 
 
+## A Mechanic out of a case's JSON: {"kind": "phases", "value": 0, "phases": [{"at": 0.6,
+## "speed_mult": 1.2, "mechanics": [{"kind": "raise", ...}]}]}. Null for a kind it does not know.
+func _mechanic_from(spec: Dictionary) -> Mechanic:
+	var m := Mechanic.new()
+	var kind: String = String(spec.get("kind", "")).to_upper()
+	if not Mechanic.Kind.has(kind):
+		return null
+	m.kind = Mechanic.Kind[kind]
+	for key in ["value", "value2", "interval", "duration", "radius"]:
+		m.set(key, float(spec.get(key, 0.0)))
+	for row in spec.get("phases", []):
+		var ph := Phase.new()
+		ph.at = float(row.get("at", 1.0))
+		ph.speed_mult = float(row.get("speed_mult", 1.0))
+		ph.damage_mult = float(row.get("damage_mult", 1.0))
+		for sub in row.get("mechanics", []):
+			var pm: Mechanic = _mechanic_from(sub)
+			if pm == null:
+				return null
+			ph.mechanics.append(pm)
+		m.phases.append(ph)
+	return m
+
+
 func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, difficulty: String = "normal", run_id: String = "threat", levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1, bal: Balance = null, tools: Array = []) -> Dictionary:
 	var st: SimState = Sim.create(seed_value, threat, deck, bal, StringName(difficulty), StringName(run_id), null, levels, hero_id, hero_level, tools)
+	if _boss_mechanic != null:
+		var heavy: BossDef = (st.boss_def.duplicate() as BossDef) if st.boss_def != null else BossDef.new()
+		heavy.mechanic = _boss_mechanic
+		st.boss_def = heavy
 	var dir: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
 	var t0: int = Time.get_ticks_usec()
 	var ticks: int = 0

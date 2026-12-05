@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_check_boss_mechanics()
 	_check_reveal_and_repair()
 	_check_aura_and_usurper()
+	_check_v23()
 	print("test_behaviours: %d checks, %d failures" % [checks, failures])
 	print("test_behaviours: RESULT: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)
@@ -598,3 +599,56 @@ func _check_aura_and_usurper() -> void:
 	s3.wave = 20
 	var queen: SimState.EnemyState = Waves.spawn_boss(s3, true)
 	_expect(near(queen.fly, 1.5), "the Queen flies at %s, expected 1.5" % queen.fly)
+
+
+## V23 refuses a boss mechanic its consumer cannot use, and passes the good ones.
+func _check_v23() -> void:
+	var good := Mechanic.new()
+	good.kind = Mechanic.Kind.SHIELD_WHILE
+	good.value = 0.5
+	var late := Phase.new()
+	late.at = 0.3
+	var early := Phase.new()
+	early.at = 0.6
+	var nested := Mechanic.new()
+	nested.kind = Mechanic.Kind.PHASES
+	var in_phase := Phase.new()
+	in_phase.at = 0.5
+	in_phase.mechanics.append(nested)
+	var cases: Array = [
+		["a good shield", good, 0],
+		["a shield above 1", _mech(Mechanic.Kind.SHIELD_WHILE, 1.5), 1],
+		["a raise with no interval", _mech(Mechanic.Kind.RAISE, 0.5), 1],
+		["an aura with no reach", _mech(Mechanic.Kind.AURA, 0.25), 1],
+		["a submerge longer than its period", _mech(Mechanic.Kind.SUBMERGE, 0.0, 3.0, 4.0), 1],
+		["phases that rise", _phased([late, early]), 1],
+		["phases inside a phase", _phased([in_phase]), 1],
+		["phases that descend", _phased([early, late]), 0],
+	]
+	for c in cases:
+		var reg := DataRegistry.scan("res://data")
+		for entry in reg.entries.get("bosses", []):
+			var boss := entry["def"] as BossDef
+			boss.mechanic = c[1]
+		var found: int = 0
+		for problem in DataValidator.validate(reg)["problems"]:
+			if String(problem).contains("V23"):
+				found += 1
+		_expect((found > 0) == (int(c[2]) > 0), "V23 on %s reported %d problems, expected %s" % [c[0], found, "some" if int(c[2]) > 0 else "none"])
+
+
+func _mech(kind: int, value: float = 0.0, interval: float = 0.0, duration: float = 0.0) -> Mechanic:
+	var m := Mechanic.new()
+	m.kind = kind
+	m.value = value
+	m.interval = interval
+	m.duration = duration
+	return m
+
+
+func _phased(list: Array) -> Mechanic:
+	var m := Mechanic.new()
+	m.kind = Mechanic.Kind.PHASES
+	for p in list:
+		m.phases.append(p)
+	return m

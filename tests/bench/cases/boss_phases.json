@@ -1,0 +1,18 @@
+{
+  "card": "",
+  "deck": [],
+  "reference_deck": [],
+  "levels": [1],
+  "threat": 0,
+  "seeds": [1, 2, 3, 4],
+  "boss_mechanic": {
+    "kind": "phases",
+    "phases": [
+      {"at": 1.0, "speed_mult": 1.0, "damage_mult": 1.0, "mechanics": [{"kind": "shield_while", "value": 0.5}]},
+      {"at": 0.6, "speed_mult": 1.1, "damage_mult": 1.2, "mechanics": [{"kind": "raise", "value": 0.5, "interval": 6.0, "radius": 3.0}]},
+      {"at": 0.3, "speed_mult": 1.2, "damage_mult": 1.3, "mechanics": [{"kind": "aura", "value": 0.25, "value2": 0.15, "radius": 3.0}]}
+    ]
+  },
+  "within": 2,
+  "assert": "a boss with the Usurper's three phases runs to the end on the same seeds without error; waves cleared stays within 2 of the plain boss"
+}
