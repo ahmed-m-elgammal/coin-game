@@ -1,0 +1,80 @@
+class_name SimAutopilot
+extends RefCounted
+## A scripted player for the bench, ported from the prototype's dev autopilot
+## (`cheats.ts autopilotDir` and `sim.ts autoplay`) so a bench run can be compared with the
+## prototype's own recorded medians. It reads the state and moves the player; it is never
+## called by the game, only by `tools/bench_runner.gd`.
+##
+## Prototype rules, kept as they are:
+## - walk to the enemy closest to the castle, and stop at 80% of sword range;
+## - with no enemy alive, walk back to where the player starts and stop there;
+## - collect every coin on the ground and every table instantly;
+## - buy the cheapest plot it can afford, up to five times a tick, and leave a repair alone
+##   until the castle is under 60% health.
+
+
+## Write the direction to walk this tick into `out` (out[0] = x, out[1] = y).
+static func steer(st: SimState, out: PackedFloat64Array) -> void:
+	var bal: Balance = st.bal
+	var p: SimState.PlayerState = st.player
+	var goal_x: float = 0.0
+	var goal_y: float = 0.0
+	var found: bool = false
+	var best: float = INF
+	for e in st.enemies:
+		# the enemy nearest the castle is the one that gets there first
+		var dd: float = e.x * e.x + e.y * e.y
+		if dd < best:
+			best = dd
+			goal_x = e.x
+			goal_y = e.y
+			found = true
+	var stop: float = 0.3
+	if found:
+		stop = bal.sword_range * 0.8
+	else:
+		goal_x = bal.player_start_x
+		goal_y = bal.player_start_y
+	var dx: float = goal_x - p.x
+	var dy: float = goal_y - p.y
+	var len: float = sqrt(dx * dx + dy * dy)
+	if len < stop or len < 1e-9:
+		out[0] = 0.0
+		out[1] = 0.0
+		return
+	out[0] = dx / len
+	out[1] = dy / len
+
+
+## The economy half: coins off the ground and the tables, then the cheapest plot it can pay for.
+## Runs after the seven systems, like the prototype's autoplay.
+static func economy(st: SimState) -> void:
+	var p: SimState.PlayerState = st.player
+	for c in st.drops:
+		if c.z <= 0.0 and not c.taken:
+			c.taken = true
+			p.coins += c.worth
+			st.stats.add_earned("ground", c.worth)
+	for b in st.buildings:
+		if b.table > 0.0:
+			p.coins += b.table
+			st.stats.add_earned("table", b.table)
+			b.table = 0.0
+	for n in range(5):
+		var best_pad: SimState.PadState = null
+		var best_left: float = INF
+		for pad in st.pads:
+			if not pad.active or pad.done or pad.cool > 0.0:
+				continue
+			if pad.kind == &"repair" and st.base_hp > st.base_max * 0.6:
+				continue
+			var left: float = pad.cost - pad.paid
+			if left <= p.coins and left < best_left:
+				best_left = left
+				best_pad = pad
+		if best_pad == null:
+			break
+		p.coins -= best_left
+		st.stats.add_spent(String(best_pad.kind), best_left)
+		best_pad.paid = best_pad.cost
+		PlayerSim.complete_pad(st, best_pad)

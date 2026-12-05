@@ -1,0 +1,107 @@
+{
+  "cards_on": false,
+  "runs_per_difficulty": 6,
+  "seeds": [
+    2026,
+    777,
+    1234,
+    424242,
+    99,
+    31415
+  ],
+  "difficulties": {
+    "normal": {
+      "waves": [
+        35,
+        35,
+        36,
+        35,
+        36,
+        36
+      ],
+      "median": 36,
+      "ticks": [
+        72530,
+        73232,
+        75406,
+        73695,
+        75721,
+        75694
+      ]
+    },
+    "hard": {
+      "waves": [
+        31,
+        33,
+        33,
+        30,
+        33,
+        32
+      ],
+      "median": 33,
+      "ticks": [
+        65587,
+        69275,
+        69642,
+        63393,
+        70897,
+        65792
+      ]
+    },
+    "nightmare": {
+      "waves": [
+        22,
+        20,
+        23,
+        19,
+        23,
+        23
+      ],
+      "median": 23,
+      "ticks": [
+        46401,
+        41870,
+        47871,
+        40364,
+        47723,
+        48680
+      ]
+    }
+  },
+  "note": "Recorded from the prototype with the dev autopilot, cards off, 6 seeds per difficulty. Regenerate with: node harness.cjs auto <out> 6 (see tools/reference/README.md).",
+  "port": {
+    "normal": {
+      "waves": [
+        35,
+        35,
+        35,
+        35,
+        34,
+        36
+      ],
+      "median": 35
+    },
+    "hard": {
+      "waves": [
+        31,
+        31,
+        31,
+        31,
+        33,
+        31
+      ],
+      "median": 31
+    },
+    "nightmare": {
+      "waves": [
+        24,
+        24,
+        23,
+        25,
+        23,
+        25
+      ],
+      "median": 24
+    }
+  }
+}

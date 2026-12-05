@@ -1,0 +1,310 @@
+class_name PlayerSim
+extends RefCounted
+## System 2 of 7: the player's walk, the automatic weapon, the coin magnet and the pads
+## (ARCHITECTURE 7.1). Ported from the prototype's updatePlayer and completePad.
+
+const TAU := 6.283185307179586
+
+
+static func update_player(st: SimState, dt: float, dir_x: float, dir_y: float) -> void:
+	var bal: Balance = st.bal
+	var p: SimState.PlayerState = st.player
+	var speed: float = p.speed * st.mods.get_field(&"move_speed")
+	p.x += dir_x * speed * dt
+	p.y += dir_y * speed * dt
+	var m: float = SimCollision.hypot(dir_x, dir_y)
+	p.moving = m > 0.1
+	if p.moving:
+		p.face_x = dir_x / m
+		p.face_y = dir_y / m
+
+	# the castle is a square and its corner turrets stick out, so it is a box, not a circle
+	SimCollision.push_out_of_castle(bal, p, bal.castle_half + bal.player_radius)
+	# and the buildings and the kennel and hut are circles: pushed out of each in turn, with
+	# no intermediate list to allocate
+	for b in st.buildings:
+		_push_out_circle(p, b.x, b.y, bal.building_radius + bal.player_body_radius)
+	for h in st.helpers:
+		var home_r: float = bal.kennel_home_radius if h.kind == &"dog" else bal.hut_home_radius
+		_push_out_circle(p, h.home_x, h.home_y, home_r + bal.player_body_radius)
+	# trees, rocks, stumps and logs: walking straight into one slides you to a side
+	if m > 0.1:
+		SimCollision.avoid_solids(st.solids, p, bal.player_radius, dir_x / m, dir_y / m, speed * m * dt)
+	else:
+		SimCollision.avoid_solids(st.solids, p, bal.player_radius)
+	# and the clearing has an edge
+	var fx: float = p.x - bal.base_x
+	var fy: float = p.y - bal.base_y
+	var fd: float = SimCollision.hypot(fx, fy)
+	if fd > bal.world_play_radius:
+		p.x = bal.base_x + fx / fd * bal.world_play_radius
+		p.y = bal.base_y + fy / fd * bal.world_play_radius
+
+	_attack(st, dt)
+	_magnet(st, dt)
+	_pads_and_tables(st, dt)
+
+
+## Pushes a body out of one circle. `body` is any record with x and y.
+static func _push_out_circle(body, cx: float, cy: float, min_d: float) -> void:
+	var dx: float = body.x - cx
+	var dy: float = body.y - cy
+	var d: float = SimCollision.hypot(dx, dy)
+	if d < min_d and d > 0.0:
+		body.x = cx + dx / d * min_d
+		body.y = cy + dy / d * min_d
+
+
+## The weapon picks itself: sword when someone is in melee reach, bow otherwise.
+static func _attack(st: SimState, dt: float) -> void:
+	var bal: Balance = st.bal
+	var p: SimState.PlayerState = st.player
+	p.cd -= dt
+	p.attack_t = maxf(0.0, p.attack_t - dt)
+	if p.cd > 0.0:
+		return
+	var best = null
+	var bd: float = INF
+	for e in st.enemies:
+		var d: float = SimCollision.dist(p.x, p.y, e.x, e.y) - e.r
+		if d < bd:
+			bd = d
+			best = e
+	if best == null:
+		return
+	if bd < bal.sword_range:
+		# sword: melee, instant and strong
+		var sword_dmg: float = p.sword_dmg * st.tower_mult
+		Enemies.damage_enemy(st, best, sword_dmg, null, "sword")
+		# the whirlwind card: the slash also hits everyone else within reach
+		if st.mods.get_field(&"whirlwind") > 0.0:
+			for e in st.enemies:
+				if e != best and SimCollision.dist(p.x, p.y, e.x, e.y) - e.r < bal.sword_range + bal.whirlwind_reach_pad:
+					Enemies.damage_enemy(st, e, sword_dmg, null, "sword")
+		p.weapon = &"sword"
+		p.cd = bal.sword_cd
+		p.attack_t = bal.player_sword_anim
+		SimState.add_sfx(st, &"sword")
+		p.target = [best.x, best.y]
+	elif bd < bal.bow_range:
+		# bow: an arrow, weaker but long
+		var shot: SimState.ShotState = st.acquire_shot()
+		shot.id = SimState.take_id(st)
+		shot.type = &"bow"
+		shot.source = "bow"
+		shot.x = p.x
+		shot.y = p.y
+		shot.z = bal.player_shot_z
+		shot.z0 = bal.player_shot_z
+		shot.dist0 = SimCollision.dist(p.x, p.y, best.x, best.y)
+		shot.target = best
+		shot.target_id = best.id
+		shot.tx = best.x
+		shot.ty = best.y
+		shot.tz = bal.shot_target_z + best.fly
+		shot.speed = bal.bow_speed
+		shot.dmg = p.bow_dmg * st.tower_mult
+		shot.splash = 0.0
+		shot.from = null
+		shot.arc = bal.player_shot_arc
+		st.shots.append(shot)
+		p.weapon = &"bow"
+		p.cd = bal.bow_cd
+		p.attack_t = bal.player_bow_anim
+		SimState.add_sfx(st, &"bow")
+		p.target = [best.x, best.y]
+
+
+## Ground coins: the magnet pulls them in and the player picks them up.
+static func _magnet(st: SimState, dt: float) -> void:
+	var bal: Balance = st.bal
+	var p: SimState.PlayerState = st.player
+	var write: int = 0
+	for read in range(st.drops.size()):
+		var c = st.drops[read]
+		if c.z > bal.drop_rest_z or c.age < bal.drop_rest_age:
+			if write != read:
+				st.drops[write] = c
+			write += 1
+			continue
+		var d: float = SimCollision.dist(p.x, p.y, c.x, c.y)
+		if d < bal.player_magnet_range * st.mods.get_field(&"magnet"):
+			var k: float = minf(1.0, dt * bal.magnet_pull_rate / maxf(d, bal.magnet_min_dist))
+			c.x += (p.x - c.x) * k
+			c.y += (p.y - c.y) * k
+		if d < bal.player_pickup_range:
+			p.coins += c.worth
+			st.stats.add_earned("ground", c.worth)
+			SimState.add_sfx(st, &"coin")
+			st.release_drop(c)
+			continue
+		if write != read:
+			st.drops[write] = c
+		write += 1
+	st.drops.resize(write)
+
+
+## Loot tables and build plots: the player standing on one pays into it over time.
+static func _pads_and_tables(st: SimState, dt: float) -> void:
+	var bal: Balance = st.bal
+	var p: SimState.PlayerState = st.player
+	var on_table = null
+	for b in st.buildings:
+		if b.table > 0.0 and SimCollision.dist(p.x, p.y, b.tx, b.ty) < bal.tower_table_pickup_radius:
+			on_table = b
+	var on_pad = null
+	var pad_d: float = INF
+	for pad in st.pads:
+		if not pad.active:
+			continue
+		var d: float = SimCollision.dist(p.x, p.y, pad.x, pad.y)
+		var reach: float = bal.pad_small_stand_radius if pad.small else bal.pad_stand_radius
+		if d < reach and d < pad_d:
+			pad_d = d
+			on_pad = pad
+	# you have to stand there for a moment before paying starts, so walking past costs nothing
+	if on_pad != null and on_pad.id == st.pad_dwell_id:
+		st.pad_dwell += dt
+	else:
+		st.pad_dwell_id = on_pad.id if on_pad != null else -1
+		st.pad_dwell = 0.0
+	if on_pad != null and st.pad_dwell < bal.player_pad_delay:
+		on_pad = null
+
+	if on_table != null:
+		st.transfer_acc += dt * maxf(bal.transfer_table_base, on_table.table * bal.transfer_table_mult)
+		var n: float = minf(floor(st.transfer_acc), on_table.table)
+		st.transfer_acc -= floor(st.transfer_acc)
+		if n > 0.0:
+			on_table.table -= n
+			p.coins += n
+			st.stats.add_earned("table", n)
+			st.events.append({"type": &"coin_fly", "from_x": on_table.tx, "from_y": on_table.ty, "to_player": true})
+			SimState.add_sfx(st, &"coin")
+	elif on_pad != null and p.coins > 0.0 and on_pad.cool <= 0.0:
+		var left: float = on_pad.cost - on_pad.paid
+		st.transfer_acc += dt * maxf(bal.transfer_pad_base, left * bal.transfer_pad_mult)
+		var n: float = minf(minf(floor(st.transfer_acc), p.coins), left)
+		st.transfer_acc -= floor(st.transfer_acc)
+		if n > 0.0:
+			p.coins -= n
+			on_pad.paid += n
+			st.stats.add_spent(String(on_pad.kind), n)
+			st.events.append({"type": &"coin_fly", "from_x": p.x, "from_y": p.y, "to_pad": on_pad.id})
+			SimState.add_sfx(st, &"pay")
+			if on_pad.paid >= on_pad.cost:
+				complete_pad(st, on_pad)
+	else:
+		st.transfer_acc = 0.0
+	for pad in st.pads:
+		pad.cool = maxf(0.0, pad.cool - dt)
+
+
+## A plot finished paying: it becomes a tower, an upgrade, a power level, a repair, a forge
+## or a helper. One branch per pad kind, and the kind is a data field (agents.md 1.2).
+static func complete_pad(st: SimState, pad: SimState.PadState) -> void:
+	var bal: Balance = st.bal
+	if pad.kind == &"build":
+		pad.active = false
+		pad.done = true
+		var start: int = BalanceMath.tower_start_level(bal, pad.cost)
+		var b := SimState.BuildingState.new()
+		b.id = SimState.take_id(st)
+		b.type = pad.tower_type
+		b.x = pad.x
+		b.y = pad.y
+		b.tx = pad.x + bal.tower_table_offset_x
+		b.ty = pad.y + bal.tower_table_offset_y
+		b.cd = bal.tower_initial_cd
+		b.level = start
+		b.start_level = start
+		b.base_cost = pad.cost
+		st.buildings.append(b)
+		st.built += 1
+		st.events.append({"type": &"built", "id": b.id})
+		if start > 1:
+			SimState.add_text(st, pad.x, pad.y, &"float.built_level", {"tower": pad.tower_type, "n": start}, &"good")
+		else:
+			SimState.add_text(st, pad.x, pad.y, &"float.built", {"tower": pad.tower_type}, &"good")
+		Towers.add_upgrade_pad(st, b)
+		Waves.update_unlocks(st)
+		return
+	if pad.kind == &"upgrade":
+		var b = null
+		for candidate in st.buildings:
+			if candidate.id == pad.building_id:
+				b = candidate
+				break
+		if b == null:
+			return
+		b.level += 1
+		b.stats_dirty = true
+		st.events.append({"type": &"tower_upgraded", "id": b.id})
+		SimState.add_text(st, b.x, b.y, &"float.tower_level", {"n": b.level}, &"good")
+		pad.paid = 0.0
+		pad.level += 1
+		pad.cool = bal.pad_cool_upgrade
+		if b.level >= bal.tower_upgrade_max_level:
+			pad.active = false
+			pad.done = true
+		else:
+			pad.cost = BalanceMath.tower_upgrade_cost(bal, b.base_cost, b.level - b.start_level)
+			st.events.append({"type": &"pad_upgraded", "id": pad.id})
+		return
+	pad.level += 1
+	if pad.kind == &"power":
+		st.player.sword_dmg *= bal.player_power_mult
+		st.player.bow_dmg *= bal.player_power_mult
+		SimState.add_text(st, pad.x, pad.y, &"float.power",
+			{"sword": st.player.sword_dmg * st.tower_mult, "bow": st.player.bow_dmg * st.tower_mult}, &"good")
+	elif pad.kind == &"repair":
+		st.base_max += bal.repair_hp_add
+		st.base_hp = st.base_max
+		st.castle_level = mini(bal.castle_level_max, 1 + pad.level)
+		SimState.add_text(st, pad.x, pad.y, &"float.repaired", {}, &"good")
+	elif pad.kind == &"kennel" or pad.kind == &"peon":
+		_add_helpers(st, pad)
+	elif pad.kind == &"forge":
+		st.tower_mult *= bal.forge_mult
+		for b in st.buildings:
+			b.stats_dirty = true
+		SimState.add_text(st, pad.x, pad.y, &"float.forge", {"n": st.tower_mult}, &"good")
+	pad.paid = 0.0
+	pad.cost = ceil(pad.cost * float(BalanceMath.pad_row(bal, pad.kind, pad.tower_type).get("repeat_cost_mult", bal.repeat_cost_mult)))
+	pad.cool = bal.pad_cool_repeat
+	st.events.append({"type": &"pad_upgraded", "id": pad.id})
+	if pad.level == 1:
+		st.built += 1
+		Waves.update_unlocks(st)
+
+
+## A kennel or a hut level: every level brings one more unit and improves all of them.
+static func _add_helpers(st: SimState, pad: SimState.PadState) -> void:
+	var bal: Balance = st.bal
+	var kind: StringName = pad.helper_kind
+	var level: int = pad.level
+	var home_x: float = pad.x + (bal.dog_home_offset_x if kind == &"dog" else bal.peon_home_offset_x)
+	var home_y: float = pad.y
+	var group: Array = []
+	for h in st.helpers:
+		if h.kind == kind:
+			group.append(h)
+	for h in group:
+		h.level = level
+	var want: int = BalanceMath.helper_count(bal, kind, level)
+	for i in range(group.size(), want):
+		var h := SimState.HelperState.new()
+		h.id = SimState.take_id(st)
+		h.kind = kind
+		h.x = home_x + (bal.helper_spawn_offset_x if i % 2 else -bal.helper_spawn_offset_x)
+		h.y = home_y + bal.helper_spawn_offset_y
+		h.level = level
+		h.home_x = home_x
+		h.home_y = home_y
+		h.slot = i
+		st.helpers.append(h)
+	st.helper_levels[String(kind)] = level
+	if level == 1:
+		SimState.add_text(st, pad.x, pad.y, &"float.helper_new", {"helper": kind}, &"good")
+	else:
+		SimState.add_text(st, pad.x, pad.y, &"float.helpers", {"helper": kind, "n": level, "count": want}, &"good")

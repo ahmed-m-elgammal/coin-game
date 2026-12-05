@@ -237,9 +237,18 @@ Nothing goes in the repo root except `project.godot`, `README.md`, `agents.md`,
 - **Data check.** `godot --headless --script tools/check_data.gd` validates every resource
   against the rules in `docs/ARCHITECTURE.md` section 6. It runs in CI on every push. A
   failure blocks merge.
-- **Bench.** `godot --headless --script tools/bench_runner.gd -- --runs 8 --threat 0 --seed 1`
-  plays whole runs with the autopilot and writes the same `WaveLog` JSON the prototype
-  wrote. Every balance change, every new card, hero, enemy, tower or tool, and every curve
+- **First run on a fresh checkout.** `godot --headless --path . --import` once, before any
+  `--script` test. Godot builds the global class cache during an import, and without it a
+  script that names a `class_name` type fails to parse.
+- **Parity and allocation tests.** `tests/test_sim_collision.gd`, `tests/test_sim_timeline.gd`
+  and `tests/test_sim_allocation.gd` compare the port against the prototype's recorded runs
+  and check that a step allocates nothing. They run before the bench, and a failure blocks
+  merge the same way the data check does.
+- **Bench.** `godot --headless --path . --script tools/bench_runner.gd -- --runs 6 --steps
+  200000 --difficulty normal --seeds "2026,777,1234,424242,99,31415" --threat 0`
+  plays whole runs with `sim/autopilot.gd`, the prototype's own dev autopilot ported, and
+  writes the counters on the whitelist in `tools/bench_runner.gd` to
+  `bench-out/<timestamp>.json`. Every balance change, every new card, hero, enemy, tower or tool, and every curve
   change ships with a bench comparison in the commit message: median waves cleared before,
   after, and the run count.
 - **Regression targets.** The acceptance numbers are the clear-rate table in the content

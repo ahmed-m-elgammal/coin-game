@@ -1,0 +1,401 @@
+class_name SimState
+extends RefCounted
+## The whole run as one plain object (ARCHITECTURE 7.1): typed arrays of records, a counter
+## for ids, one event array, one generator. No Node, no signal, no clock.
+##
+## Everything in here is written by sim/ and read by render/ and ui/. The records are plain
+## RefCounted objects, not Nodes, so the bench can build ten thousand of them headless.
+
+## Where the run's tuning comes from. One resource, loaded once, frozen after boot (E3 owns
+## the registry; until then sim.gd loads data/balance.tres directly).
+var bal: Balance = null
+var rng: SimRng = null
+var mods: CardMods = null
+var stats: SimStats = null
+
+# --- identity (ARCHITECTURE 7.1) ---
+var run_id: StringName = &""
+var threat_tier: int = 0
+var seed_value: int = 0
+var difficulty: StringName = &"normal"
+var over: bool = false
+var over_logged: bool = false
+var outcome: StringName = &""
+var cheated: bool = false
+
+# --- time ---
+var t: float = 0.0
+var wave: int = 0
+var wave_timer: float = 0.0
+var spawn_left: int = 0
+var spawn_timer: float = 0.0
+
+# --- the player and the castle ---
+var player: SimState.PlayerState = null
+var base_hp: float = 0.0
+var base_max: float = 0.0
+var castle_level: int = 1
+
+# --- entities ---
+var enemies: Array = []
+var drops: Array = []
+var shots: Array = []
+var buildings: Array = []
+var pads: Array = []
+var helpers: Array = []
+var props: Array = []
+var solids: Array = []
+
+# --- economy ---
+var tower_mult: float = 1.0
+var transfer_acc: float = 0.0
+var helper_levels: Dictionary = {}
+var built: int = 0
+var pad_dwell_id: int = -1
+var pad_dwell: float = 0.0
+
+# --- loadout (E8 fills these; E2 runs with neutral mods and no cards) ---
+var deck: Array = []
+var card_counts: Dictionary = {}
+var offer = null
+var cards_pending: int = 0
+var cards_on: bool = true
+
+# --- diagnostics ---
+var events: Array = []
+var next_id_counter: int = 1
+
+# --- no allocation per tick ---------------------------------------------------------
+# A run is 60 steps a second on a mid-range phone, so a steady state must not allocate.
+# Dead entity records go on a free list and are reset when they come back out, entity arrays
+# are compacted in place, and the three scratch dictionaries the helper pass needs are held
+# here and cleared instead of rebuilt.
+var enemy_free: Array = []
+var drop_free: Array = []
+var shot_free: Array = []
+var scratch_reserved: Dictionary = {}
+var scratch_load: Dictionary = {}
+var scratch_dogs: Dictionary = {}
+var sort_scratch: Array = []
+## One reusable point for the helper walk's goal (SimState.PointState).
+var scratch_goal: SimState.PointState = null
+
+
+## A blank enemy record, from the free list when there is one.
+func acquire_enemy() -> SimState.EnemyState:
+	if enemy_free.is_empty():
+		return SimState.EnemyState.new()
+	var e: SimState.EnemyState = enemy_free.pop_back()
+	e.reset()
+	return e
+
+
+func release_enemy(e: SimState.EnemyState) -> void:
+	e.dead = true
+	enemy_free.append(e)
+
+
+func acquire_drop() -> SimState.DropState:
+	if drop_free.is_empty():
+		return SimState.DropState.new()
+	var c: SimState.DropState = drop_free.pop_back()
+	c.reset()
+	return c
+
+
+func release_drop(c: SimState.DropState) -> void:
+	c.taken = true
+	drop_free.append(c)
+
+
+func acquire_shot() -> SimState.ShotState:
+	if shot_free.is_empty():
+		return SimState.ShotState.new()
+	var s: SimState.ShotState = shot_free.pop_back()
+	s.reset()
+	return s
+
+
+func release_shot(s: SimState.ShotState) -> void:
+	s.done = true
+	shot_free.append(s)
+
+
+## The player: where it is, what it holds, which weapon it last used.
+class PlayerState extends RefCounted:
+	var x: float = 0.0
+	var y: float = 0.0
+	var coins: float = 0.0
+	var sword_dmg: float = 0.0
+	var bow_dmg: float = 0.0
+	var speed: float = 0.0
+	var cd: float = 0.0
+	var moving: bool = false
+	var face_x: float = 0.0
+	var face_y: float = 1.0
+	var weapon: StringName = &"sword"
+	var attack_t: float = 0.0
+	var target = null
+
+
+## One enemy on the field.
+class EnemyState extends RefCounted:
+	var id: int = 0
+	var kind: StringName = &""
+	var x: float = 0.0
+	var y: float = 0.0
+	var fly: float = 0.0
+	var cast: float = 0.0
+	var healed: float = 0.0
+	var hp: float = 0.0
+	var max_hp: float = 0.0
+	var speed: float = 0.0
+	var value: float = 0.0
+	var dmg: float = 0.0
+	var atk_rate: float = 0.0
+	var atk: float = 0.0
+	var r: float = 0.0
+	var boss: bool = false
+	var dead: bool = false
+	var attacking: bool = false
+	var lunge: float = 0.0
+	var hit: float = 0.0
+	## Behaviour read from the enemy's data row at spawn, so the systems branch on a field,
+	## never on a kind id (agents.md 1.2).
+	var casts_heal: bool = false
+
+	## Back to blank, for a record coming out of the free list.
+	func reset() -> void:
+		id = 0
+		kind = &""
+		x = 0.0
+		y = 0.0
+		fly = 0.0
+		cast = 0.0
+		healed = 0.0
+		hp = 0.0
+		max_hp = 0.0
+		speed = 0.0
+		value = 0.0
+		dmg = 0.0
+		atk_rate = 0.0
+		atk = 0.0
+		r = 0.0
+		boss = false
+		dead = false
+		attacking = false
+		lunge = 0.0
+		hit = 0.0
+		casts_heal = false
+
+
+## A coin on the ground.
+class DropState extends RefCounted:
+	var id: int = 0
+	var x: float = 0.0
+	var y: float = 0.0
+	var z: float = 0.0
+	var vx: float = 0.0
+	var vy: float = 0.0
+	var vz: float = 0.0
+	var worth: float = 0.0
+	var age: float = 0.0
+	var taken: bool = false
+
+	func reset() -> void:
+		id = 0
+		x = 0.0
+		y = 0.0
+		z = 0.0
+		vx = 0.0
+		vy = 0.0
+		vz = 0.0
+		worth = 0.0
+		age = 0.0
+		taken = false
+
+
+## A projectile in flight: a tower's arrow or ball, or the player's arrow.
+class ShotState extends RefCounted:
+	var id: int = 0
+	var type: StringName = &""
+	var x: float = 0.0
+	var y: float = 0.0
+	var z: float = 0.0
+	var z0: float = 0.0
+	var dist0: float = 0.0
+	var target = null
+	var tx: float = 0.0
+	var ty: float = 0.0
+	var tz: float = 0.0
+	var speed: float = 0.0
+	var dmg: float = 0.0
+	var splash: float = 0.0
+	var from = null
+	var done: bool = false
+	## The card field a hit from this shot is multiplied by (empty for the player's bow).
+	var damage_mod: StringName = &""
+	var boss_mod: StringName = &""
+	## The kill source this hit is credited to: a tower's type, or bow for the player.
+	var source: String = "bow"
+	## Parabolic arc of the flight, higher for a cannonball.
+	var arc: float = 0.0
+	## The id the target had when the shot was fired, so a pooled enemy record cannot be
+	## mistaken for the enemy this shot was aimed at.
+	var target_id: int = -1
+
+	func reset() -> void:
+		id = 0
+		type = &""
+		x = 0.0
+		y = 0.0
+		z = 0.0
+		z0 = 0.0
+		dist0 = 0.0
+		target = null
+		tx = 0.0
+		ty = 0.0
+		tz = 0.0
+		speed = 0.0
+		dmg = 0.0
+		splash = 0.0
+		from = null
+		done = false
+		damage_mod = &""
+		boss_mod = &""
+		source = "bow"
+		arc = 0.0
+		target_id = -1
+
+
+## A built tower and the loot table next to it.
+class BuildingState extends RefCounted:
+	var id: int = 0
+	var type: StringName = &""
+	var x: float = 0.0
+	var y: float = 0.0
+	var tx: float = 0.0
+	var ty: float = 0.0
+	var cd: float = 0.0
+	var table: float = 0.0
+	var aim_x: float = 0.0
+	var aim_y: float = 1.0
+	var level: int = 0
+	var base_cost: float = 0.0
+	var start_level: int = 0
+	var volley: int = 0
+
+	# Effective stats, written by BalanceMath.tower_stats_into when the level, the deck or
+	# the forge multiplier change. Kept on the record so a step allocates nothing.
+	var s_dmg: float = 0.0
+	var s_range: float = 0.0
+	var s_interval: float = 0.0
+	var s_splash: float = 0.0
+	var s_speed: float = 0.0
+	var s_muzzle: float = 0.0
+	var s_arc: float = 0.0
+	var s_hits_flyers: bool = true
+	var s_damage_mod: StringName = &""
+	var s_boss_mod: StringName = &""
+	var s_arrow_rain: bool = false
+	var s_sfx: StringName = &""
+	var stats_dirty: bool = true
+
+
+## A build plot, a repeatable pad or a tower's upgrade plot.
+class PadState extends RefCounted:
+	var id: int = 0
+	## What finishing this plot does: build, upgrade, power, repair, forge, kennel or peon.
+	var kind: StringName = &""
+	## For a build plot, the tower it raises.
+	var tower_type: StringName = &""
+	## For a kennel or a hut, the helper it brings.
+	var helper_kind: StringName = &""
+	var x: float = 0.0
+	var y: float = 0.0
+	var cost: float = 0.0
+	var paid: float = 0.0
+	var unlock: int = 0
+	var repeat: bool = false
+	var active: bool = false
+	var done: bool = false
+	var level: int = 0
+	var cool: float = 0.0
+	var building_id: int = -1
+	var small: bool = false
+
+
+## A dog or a peon.
+class HelperState extends RefCounted:
+	var id: int = 0
+	var kind: StringName = &""
+	var x: float = 0.0
+	var y: float = 0.0
+	var level: int = 0
+	var carry: float = 0.0
+	var mode: StringName = &"idle"
+	var moving: bool = false
+	var face_x: float = 0.0
+	var face_y: float = 1.0
+	var home_x: float = 0.0
+	var home_y: float = 0.0
+	var acc: float = 0.0
+	var target_id: int = -1
+	var atk_cd: float = 0.0
+	var attack_t: float = 0.0
+	var slot: int = 0
+	var goal = null
+
+
+## A scenery item the simulation placed. The renderer draws it with that model, rotation
+## and scale; nobody can walk through its solids.
+class PropState extends RefCounted:
+	var model: StringName = &""
+	var x: float = 0.0
+	var y: float = 0.0
+	var rot: float = 0.0
+	var scale: float = 1.0
+
+
+## A bare point that can be pushed out of the castle: a walk's goal, which is not an entity.
+class PointState extends RefCounted:
+	var x: float = 0.0
+	var y: float = 0.0
+
+
+## A solid area: a circle of radius r, or a capsule along (hx, hy) thickened by r.
+class SolidState extends RefCounted:
+	var x: float = 0.0
+	var y: float = 0.0
+	var r: float = 0.0
+	var hx: float = 0.0
+	var hy: float = 0.0
+
+	func has_axis() -> bool:
+		return hx != 0.0 or hy != 0.0
+
+
+# --- event helpers -------------------------------------------------------------------
+# The simulation publishes data, never text: a float text carries its translation key and
+# its numbers, and the HUD formats it. Nothing here is a player-visible string (agents.md 5).
+
+## A number or a word that floats up from a point on the ground.
+static func add_text(st: SimState, x: float, y: float, key: StringName, params: Dictionary, style: StringName) -> void:
+	st.events.append({"type": &"text", "x": x, "y": y, "key": key, "params": params, "style": style})
+
+
+## A sound request. The audio layer owns the event-to-sound map (T7.2).
+static func add_sfx(st: SimState, name: StringName, x: float = NAN, y: float = NAN) -> void:
+	st.events.append({"type": &"sfx", "name": name, "x": x, "y": y})
+
+
+## The next entity id. One monotonic counter, never a pointer (ARCHITECTURE 7.2).
+static func take_id(st: SimState) -> int:
+	var id: int = st.next_id_counter
+	st.next_id_counter += 1
+	return id
+
+
+## A fresh record of the given class, registered so a test can count allocations if it wants.
+static func make(script_class: Variant) -> Variant:
+	return script_class.new()

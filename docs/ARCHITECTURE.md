@@ -103,7 +103,7 @@ sim/
     validator.gd                the rules in section 6
   sim_state.gd sim.gd balance_math.gd collision.gd waves.gd enemies.gd
   player_sim.gd towers.gd projectiles.gd drops.gd helpers.gd cards.gd
-  card_mods.gd pads.gd tools.gd stats.gd autopilot.gd rng.gd
+  card_mods.gd pads.gd tools.gd stats.gd wave_log.gd autopilot.gd rng.gd
 render/
   world.gd scenery.gd units.gd labels.gd coins.gd camera_rig.gd debug_draw.gd
   spike.gd                      # M0 only: the E1 harness, replaced by world.gd at E2
@@ -125,6 +125,7 @@ assets/
   fonts/
 tools/
   bench_runner.gd check_data.gd merge_static.gd
+  reference/                    # the prototype harness that recorded tests/fixtures/
 tests/
   test_determinism.gd test_card_mods.gd test_waves.gd test_camera_input.gd
   bench/cases/<content_id>.json
@@ -569,6 +570,17 @@ the balance depends on that order:
 5 projectiles     6 drops     7 helpers
 ```
 
+### 7.1.1 Nothing allocates on the tick
+
+The target is 60 fps on a mid-range phone, so a step must not create objects. `SimState`
+holds free lists for enemies, drops and shots (`acquire_*` / `release_*`), the three scratch
+dictionaries the helper pass needs, the sort scratch array, and one reusable point for a
+walk's goal. Arrays of entities are compacted in place with a read/write cursor, never with
+`filter` or a fresh array. `tests/test_sim_allocation.gd` measures the live object count over
+3000 steps and also scans the step path for `.new(` outside the creation functions
+(`Sim.create`, the `acquire_*` pool fills, `place_props`, `prop_solids`, the once-per-wave
+`stats.snapshot`), so an allocation added later fails a test instead of shipping.
+
 `SimState.events` is an `Array[Dictionary]` drained once per frame by the renderer, the
 audio layer and the HUD. No signals inside the simulation. `SimBus` exists only for the UI to
 subscribe to, and nothing the simulation reads comes from it.
@@ -606,13 +618,29 @@ separate from `enemy_stats`, so logging cannot advance the gameplay RNG.
 `tools/bench_runner.gd` runs headless:
 
 ```
-godot --headless --script tools/bench_runner.gd -- --runs 8 --threat 0 --seed 1 --deck starter
+godot --headless --path . --script tools/bench_runner.gd -- \
+    --runs 6 --steps 200000 --difficulty normal --seeds "2026,777,1234,424242,99,31415" --threat 0
 ```
 
-It creates a state, drives it with `Sim.step(state, 1.0 / 60.0, autopilot_dir(state))` until
-the run ends, and writes the same `WaveLog` JSON the prototype produced (per wave: earned by
-source, spent by pad type, kills by source, castle damage, spawned by kind, the end of wave
-snapshot, the tower list, mods summary). Output goes to `bench-out/<timestamp>.json`.
+It creates a state, drives it with `Sim.step(state, 1.0 / 60.0, dir)` and `SimAutopilot`
+until the run ends, and writes the counters on the whitelist in `bench_runner.gd` (per run:
+seed, difficulty, ticks, sim time, wave, outcome, castle hp, earned by source, spent by pad
+type, kills by source, base damage, spawned by kind, buildings, helpers, towers, the replay
+hash, and the timing). Output goes to `bench-out/<timestamp>.json`, one file per invocation.
+
+`sim/autopilot.gd` is the prototype's own dev autopilot, ported: walk to the enemy closest
+to the castle and stop at 80% of sword range, collect every coin and table instantly, buy the
+cheapest affordable plot up to five times a tick, leave a repair alone until the castle is
+under 60%. It is bench-only and never called by the game.
+
+Recorded comparison, cards off (E2 has no cards yet), 6 seeds per difficulty, prototype
+first and this port second (`tests/fixtures/autopilot_medians.json` holds the recording):
+
+| Difficulty | Prototype median wave | Port median wave |
+|---|---|---|
+| Normal | 36 | 35 |
+| Hard | 33 | 31 |
+| Nightmare | 23 | 24 |
 
 The bench is the only accepted evidence for a balance change, and it runs before the first
 playable build exists, because the curve has to be right before content is built on it.
