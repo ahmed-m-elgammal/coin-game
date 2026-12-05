@@ -226,6 +226,13 @@ One file, grouped by category. Nothing in here is read by the renderer.
 | `caps` | `Caps` (nested) | see 5.2 | |
 | `perf` | `Perf` (nested) | see 5.11 | mobile budget |
 
+**Run structure.** `waves_per_run`, `mini_boss_waves`, `boss_wave` and `offer_waves` are the
+defaults a `RunDef` inherits for every field it leaves empty (5.10). `boss_hp_mult` is the
+final boss's multiplier and `mini_boss_hp_mult` the mini boss's; the boss's own `hp_mult`
+multiplies the first (5.7). `boss_every` is the prototype's flat "a boss every fifth wave"
+rule, which a run's `mini_boss_waves` and `boss_wave` replace; it stays in the file because
+the balance is generated from the prototype's config, and nothing reads it any more.
+
 ### 5.2 `Caps` (nested in `Balance`)
 
 | Field | Value | Consumer |
@@ -404,10 +411,19 @@ Behaviour kinds: `heal_aura` (Mage, Hexer support), `raise_dead` (Necromancer),
 
 ### 5.7 `BossDef` (`data/bosses/<id>.tres`)
 
-`id`, `tier`, `name_key`, `scene_path`, `hp_mult` (8 for the final boss, 3 for mini bosses),
-`mechanic: Mechanic{kind, value, interval, duration, radius, phases: Array[Phase]}`.
+`id`, `tier`, `name_key`, `scene_path`, `hp_mult`, `mechanic: Mechanic{kind, value,
+interval, duration, radius, phases: Array[Phase]}`.
 Mechanic kinds: `aura`, `shield_while`, `armour`, `raise`, `dive`, `submerge`, `sapper_pairs`,
 `disable_towers`, `drain`, `phases`.
+
+`hp_mult` multiplies `Balance.boss_hp_mult` on the boss wave, so a standard boss states 1.0
+and a tier that fields a tougher one states its own factor (the Usurper's +50% health at tier
+10 is 1.5). A mini boss is the same boss at `Balance.mini_boss_hp_mult` with no mechanic, so
+the mini boss waves are not a second boss file; V10 is one boss per tier because of it.
+
+The mechanic is declared data that T11.3 consumes. One gap to know about before then: the
+tier 0 aura is two numbers, +25% speed and +15% damage, and `Mechanic` carries a single
+`value`. That is a schema change (a second value or a small array), not a workaround.
 
 ### 5.8 `TowerDef` (`data/towers/<id>.tres`)
 
@@ -450,6 +466,14 @@ Modifier kinds: `loot`, `hp`, `count`, `speed`, `castle`, `cost`, `mage`, `elite
 `starting_build: Array[StringName]`, `reward: RewardDef`, `modifier_source` (fixed tier,
 escalating floor, daily seed). This is what a "chapter" means in this project: a run
 definition. Adding one is a data file.
+
+A `RunDef` states what it changes and inherits the rest: a field left at its empty default
+(`waves <= 0`, an empty `mini_boss_waves`, `boss_wave <= 0`, an empty `offer_waves`) takes the
+matching `Balance` value, so a mode that only shortens the run is three lines of data.
+`pad_layout` is the one field V7 requires, and `reward` is the one it requires non-null: both
+are the run's own, not the balance's. `starting_build` is a list of tower ids that are already
+standing when wave 1 starts, one per free plot of that type, and `starting_coins` is what the
+run opens with; the tier 3 fast start (bible 1.7) is those two fields.
 
 `PadDef` (`data/pads/<id>.tres`): `id`, `pads: Array[PadEntry{index, position, kind,
 fixed_tower, cost, unlock_rule, unlock_value}]`. `kind` is `build`, `upgrade` or `power`.
@@ -500,7 +524,7 @@ can override them without a code change.
 | V13 | every tool's total charge price lands in 3.5% to 7% of the tier 0 run income, computed from `Balance` |
 | V14 | the unlock schedule covers every card, hero and tool exactly once, and no content unlocks after tier 10 |
 | V15 | `Balance` arrays that pair up (`gold_steps` and each `copies_*`) are the same length |
-| V16 | `offer_waves` are strictly increasing, less than `boss_wave`, and no two share a wave |
+| V16 | `offer_waves` are strictly increasing, less than `boss_wave`, and no two share a wave, in `Balance` and in every `RunDef` that states its own |
 | V17 | every `CardDef.requires` predicate is a known predicate in `cards.gd` |
 | V18 | no two content files declare the same `name_key` |
 | V19 | `m_t` is non-decreasing with tier |
@@ -559,12 +583,13 @@ message, not loaded partially.
 | Group | Fields |
 |---|---|
 | Identity | `run_id`, `threat_tier`, `seed`, `over`, `outcome`, `cheated` |
+| Run | `run_def`, `threat_def`, `boss_def`, `m_t`, `waves_total`, `mini_boss_waves`, `boss_wave`, `offer_waves`, `wave_logged` |
 | Time | `t`, `wave`, `wave_timer`, `spawn_left`, `spawn_timer` |
 | Player | `player` (position, coins, weapon, cooldowns, facing, target) |
 | Castle | `base_hp`, `base_max` |
 | Entities | `enemies`, `drops`, `shots`, `buildings`, `pads`, `helpers`, `props`, `solids` |
 | Economy | `tower_mult`, `transfer_acc`, `helper_levels` |
-| Loadout | `deck: Array[StringName]`, `card_counts: Dictionary`, `mods: CardMods`, `offer`, `cards_pending` |
+| Loadout | `deck: Array[StringName]`, `card_counts: Dictionary`, `card_picks: Dictionary`, `card_levels: Dictionary`, `card_defs: Dictionary`, `mods: CardMods`, `offer_active`, `offer_cards`, `offer_wave`, `offer_rerolls`, `offer_index` |
 | Diagnostics | `stats`, `events: Array[Dictionary]`, `rng` |
 
 `Sim.step(state, dt, dir)` runs the same seven systems in the same order every step, because
@@ -590,6 +615,16 @@ walk's goal. Arrays of entities are compacted in place with a read/write cursor,
 audio layer and the HUD. No signals inside the simulation. `SimBus` exists only for the UI to
 subscribe to, and nothing the simulation reads comes from it.
 
+### 7.1.2 The state is plain data
+
+Every field above is a number, a string, an array, a dictionary of those, or a record whose
+fields are those: there are no closures, no node paths and no engine handles in a `SimState`.
+That is what makes a wave-boundary save additive rather than a restructure (D4): a
+`to_dict()` / `from_dict()` pair over these fields is mechanical, and the two content
+references (`run_def`, `threat_def`, `boss_def`) are recovered from `run_id` and
+`threat_tier` rather than stored. What a save still needs is the pool contents and the
+`card_defs` table's identity check, both of which are a version number away, not a redesign.
+
 ### 7.2 Determinism rules
 
 - One `RandomNumberGenerator` on the state, seeded at run creation from the run's seed.
@@ -598,7 +633,9 @@ subscribe to, and nothing the simulation reads comes from it.
 - Entity ids are integers from a monotonic counter, never pointers or instance ids.
 - The event log is append only and never reordered.
 - A run is replayable from `(run_id, threat_tier, deck, seed, input timeline)`. The bench
-  asserts this by running the same seed twice and comparing an event hash.
+  asserts this by running the same seed twice and comparing a state hash (the events plus
+  every live enemy's kind, position and health each frame), and asserts that two different
+  seeds hash differently, so a hash that ignores the generator cannot pass as evidence.
 
 ### 7.3 Where randomness is allowed
 
@@ -609,9 +646,14 @@ Six sites, and only these:
 3. `spawn_enemy`: spawn angle.
 4. `enemy_stats`: the speed jitter `0.9 + rng * 0.25`.
 5. `kill_enemy`: coin scatter angle and speed.
-6. `draw_hand`: the weighted pick and the "avoid already taken" filter.
+6. `draw_hand` (`Cards.draw`): the weighted pick and the "avoid already taken" filter. The
+   guarantee is not a second roll: the hand is filled one card at a time and the first slot
+   takes from the untaken pool when one is left, so the order of the remaining slots does not
+   change the guarantee, only which cards follow it.
 
-A seventh site is a documentation change in this section plus a bench case.
+A seventh site is a documentation change in this section plus a bench case. A reroll draws
+again through site 6, so its price and the hand size are the only levers on how much a run's
+cards cost; the reroll itself adds no randomness of its own.
 
 One trap worth naming, because it silently breaks the bench: `stats.gd` records the wave's
 enemy hp and value, and the prototype did that by calling `enemy_stats()` again, which also
@@ -624,22 +666,27 @@ separate from `enemy_stats`, so logging cannot advance the gameplay RNG.
 
 ```
 godot --headless --path . --script tools/bench_runner.gd -- \
-    --runs 6 --steps 200000 --difficulty normal --seeds "2026,777,1234,424242,99,31415" --threat 0
+    --runs 6 --steps 200000 --difficulty normal --seeds "2026,777,1234,424242,99,31415" --threat 0 --run threat
 ```
 
 It creates a state, drives it with `Sim.step(state, 1.0 / 60.0, dir)` and `SimAutopilot`
 until the run ends, and writes the counters on the whitelist in `bench_runner.gd` (per run:
-seed, difficulty, ticks, sim time, wave, outcome, castle hp, earned by source, spent by pad
-type, kills by source, base damage, spawned by kind, buildings, helpers, towers, the replay
-hash, and the timing). Output goes to `bench-out/<timestamp>.json`, one file per invocation.
+seed, difficulty, ticks, sim time, wave, waves logged, outcome, castle hp, earned by source,
+spent by pad type and by reroll, kills by source, base damage, spawned by kind, bosses,
+whether the final boss died, offers, rerolls, cards taken, buildings, helpers, towers, the
+replay hash, and the timing). Output goes to `bench-out/<timestamp>.json`, one file per
+invocation. `--run` picks the `RunDef`, so the bench plays any mode in `data/runs`.
 
 `sim/autopilot.gd` is the prototype's own dev autopilot, ported: walk to the enemy closest
 to the castle and stop at 80% of sword range, collect every coin and table instantly, buy the
 cheapest affordable plot up to five times a tick, leave a repair alone until the castle is
-under 60%. It is bench-only and never called by the game.
+under 60%. On a card offer it takes the left card through `Cards.pick`, the same call the
+card sheet makes, and never rerolls. It is bench-only and never called by the game.
 
-Recorded comparison, cards off (E2 has no cards yet), 6 seeds per difficulty, prototype
-first and this port second (`tests/fixtures/autopilot_medians.json` holds the recording):
+**E2's recording, kept as history.** Before E4 a run had no last wave, so the bench played
+until the castle fell and the medians could be compared with the prototype's endless runs.
+That is the recording `tests/fixtures/autopilot_medians.json` holds: 6 seeds per difficulty,
+prototype first and this port second, cards off.
 
 | Difficulty | Prototype median wave | Port median wave |
 |---|---|---|
@@ -647,8 +694,44 @@ first and this port second (`tests/fixtures/autopilot_medians.json` holds the re
 | Hard | 33 | 31 |
 | Nightmare | 23 | 24 |
 
+A 20-wave run cannot reproduce those numbers, and inventing an endless mode to keep them
+would be a second run structure. What E4 records instead is the tier 0 clear rate the bible
+asks for (6.4: 95% autopilot). Six seeds, `--run threat --threat 0 --steps 60000`, 6 wins of
+6, 20 waves logged in each, 4 bosses killed in each (three mini bosses and the final one),
+6 offers opened and 0 cards taken because `data/cards/` is empty until E8. A full run costs
+about 40,000 steps, 381 to 420 us per step on a single slow vCPU, and pays 7,021 to 7,958
+coins, against the bible's estimate of 7,183.
+
 The bench is the only accepted evidence for a balance change, and it runs before the first
 playable build exists, because the curve has to be right before content is built on it.
+
+### 7.5 The run: waves, bosses and offers
+
+A run is assembled at `Sim.create` from three resources (5.10): the `RunDef` names the mode
+and its wave structure, the tier's `ThreatDef` its health multiplier, and that tier's
+`BossDef` the thing standing on the last wave. The structure is copied onto the state, so a
+step reads an int and never a resource.
+
+- **Waves.** `waves_total` is the last wave; the clock never invents a wave past it. A wave
+  fully cleared gets `wave_break_time` of quiet and a small heal, as it always did.
+- **Bosses.** `mini_boss_waves` spawn the tier boss at `mini_boss_hp_mult` (x3) with no
+  mechanic; `boss_wave` spawns it at `boss_hp_mult` times the boss's own `hp_mult`, and that
+  kill is the win condition. A boss spawn draws the spawn angle and no speed jitter, which
+  is the prototype's order for a boss.
+- **End states.** `outcome` is `win` when the final boss dies and `loss` when the castle
+  falls; either way the wave it ended on gets its `WaveLog` row. A run that is over does not
+  step.
+- **Offers.** After each wave in `offer_waves`, `Cards.open` draws a hand of
+  `Balance.hand_size` out of the deck: one card the run has not picked yet, no card twice, no
+  card at its stack limit, weighted by `rarity_weight` and by `level4_draw_weight` once a card
+  reaches `hero_passive_level`. The hand pauses the run (`Sim.step` returns early) until
+  `Cards.pick`, and `Cards.reroll` charges `reroll_base + wave` times `reroll_mult` per
+  reroll already taken on that hand, out of the run's coins. The wave log row for the wave an
+  offer followed records the offer and the pick, which is why `wave_logged` exists: the run
+  resumes at the same wave boundary and must not log that wave twice.
+
+The bench and the game come through the same functions: `SimAutopilot.resolve_offer` and
+`Game.pick_card` both call `Cards.pick`.
 
 ---
 
@@ -813,7 +896,7 @@ step time alongside the wave log.
 | Test | What it proves | Runs |
 |---|---|---|
 | `tools/check_data.gd` | every rule in section 6.2 | CI, every push |
-| `tests/test_determinism.gd` | same seed, same event hash, twice | CI |
+| `tests/test_determinism.gd` | same seed, same state hash, twice; two seeds, two hashes | CI |
 | `tests/test_card_mods.gd` | caps hold, level scaling applies, no card exceeds its cap | CI |
 | `tests/test_waves.gd` | curve values at waves 1, 10, 20 match the bible's tables | CI |
 | `tests/bench/cases/*.json` | each content item does something measurable | bench, before merge |

@@ -245,17 +245,27 @@ Nothing goes in the repo root except `project.godot`, `README.md`, `agents.md`,
   and check that a step allocates nothing. They run before the bench, and a failure blocks
   merge the same way the data check does.
 - **Bench.** `godot --headless --path . --script tools/bench_runner.gd -- --runs 6 --steps
-  200000 --difficulty normal --seeds "2026,777,1234,424242,99,31415" --threat 0`
+  200000 --difficulty normal --seeds "2026,777,1234,424242,99,31415" --threat 0 --run threat`
   plays whole runs with `sim/autopilot.gd`, the prototype's own dev autopilot ported, and
   writes the counters on the whitelist in `tools/bench_runner.gd` to
-  `bench-out/<timestamp>.json`. Every balance change, every new card, hero, enemy, tower or tool, and every curve
-  change ships with a bench comparison in the commit message: median waves cleared before,
-  after, and the run count.
+  `bench-out/<timestamp>.json`. `--run` names the `RunDef`, so a run has a last wave and the
+  bench reports a clear rate; a mode that is meant to be endless is a `RunDef` with a wave
+  count the autopilot cannot reach, not a second run structure. Every balance change, every
+  new card, hero, enemy, tower or tool, and every curve change ships with a bench comparison
+  in the commit message: clear rate and waves cleared before, after, and the run count.
+- **Run tests.** `tests/test_runs.gd` covers the run as a whole: a real 20-wave tier 0 run to
+  a win, the boss health ladder, both end states, the six offers on their waves, the draw
+  rules (a card the run has not taken, no card twice, no card past its stack limit), the
+  reroll price, one offer path for the bench and the UI, the tier gate on enemy kinds, and a
+  small data set written at `user://` that overrides the published run so a four-wave run can
+  be tested without waiting for a real one. It runs in CI with the other simulation tests.
 - **Regression targets.** The acceptance numbers are the clear-rate table in the content
   bible 6.4 and the per-tier targets. A change that moves a tier's clear rate by more than
   5 points needs a note explaining why.
 - **Replay test.** `tests/test_determinism.gd` runs the same seed twice and asserts an
-  identical event hash. It runs in CI.
+  identical state hash (the events and the world each frame), and two different seeds a
+  different one, so a hash that ignores the generator fails the test instead of passing it. It
+  runs in CI.
 - **Unit tests** use Godot's built-in runner (GUT is not a dependency; a plain
   `SceneTree` test script is enough for the simulation). Each test file covers one module.
 
