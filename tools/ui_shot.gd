@@ -3,8 +3,8 @@ extends SceneTree
 ## judged on. The run is a real run: the title screen's own Play button starts it, the bench
 ## autopilot plays it, and the sheet is captured because the simulation opened an offer.
 ##
-##   xvfb-run -a -s "-screen 0 375x812x24" godot --rendering-driver opengl3 \
-##       --resolution 375x812 --script tools/ui_shot.gd -- --prefix /tmp/e6/phone
+##   xvfb-run -a -s "-screen 0 812x375x24" godot --rendering-driver opengl3 \
+##       --resolution 812x375 --script tools/ui_shot.gd -- --prefix /tmp/e6/phone
 ##
 ## Flags after `--`:
 ##   --prefix PATH   where the PNGs go; each screen is written as PATH-<screen>.png
@@ -14,9 +14,11 @@ extends SceneTree
 ##   --wave N        play to this wave before the HUD shot (default 3)
 ##   --hero ID       put this hero on the run (default the start hero), and
 ##   --level N       set its level, so the HUD shot shows the level 7 active button
-##   --notch T,B     stand in for a display safe area with T pixels at the top and B at the
-##                   bottom (375x812 is an iPhone X: 44 and 34), so the shots show the game
-##                   where the notch and the gesture bar are, not on a desk
+##   --notch L,R,B   (omit it and the notch follows the window: landscape 44,44,21, portrait
+##                   44 on top and 34 below) stand in for a display safe area on a phone held sideways: L pixels
+##                   on the left, R on the right and B at the bottom (812x375 is an iPhone X
+##                   in landscape: 44, 44 and 21), so the shots show the game where the
+##                   notch and the gesture bar are, not on a desk
 ##
 ## Exit: 0 every screen captured, 2 a screen could not be captured.
 
@@ -28,8 +30,11 @@ var _seed := 2026
 var _wave := 3
 var _hero := &""
 var _level := 1
-var _notch_top := 0
+var _notch_left := 0
+var _notch_right := 0
 var _notch_bottom := 0
+var _notch_top := 0
+var _notch_given := false
 var _world: Node = null
 var _stick: Node = null
 var _failed := false
@@ -59,9 +64,11 @@ func _initialize() -> void:
 			"--level":
 				_level = int(value)
 			"--notch":
-				var parts := value.split(",", false, 1)
-				_notch_top = int(parts[0])
-				_notch_bottom = int(parts[1]) if parts.size() > 1 else 0
+				_notch_given = true
+				var parts := value.split(",", false)
+				_notch_left = int(parts[0])
+				_notch_right = int(parts[1]) if parts.size() > 1 else 0
+				_notch_bottom = int(parts[2]) if parts.size() > 2 else 0
 		i += 1
 	var packed := load(WORLD) as PackedScene
 	_world = packed.instantiate()
@@ -71,7 +78,7 @@ func _initialize() -> void:
 	get_root().add_child(_world)
 	_stick = _screen("TouchStick")
 	# a watchdog: an error inside the coroutine would otherwise leave the loop running forever
-	var watchdog := create_timer(90.0)
+	var watchdog := create_timer(240.0)
 	watchdog.timeout.connect(_on_watchdog)
 	_run()
 
@@ -81,9 +88,19 @@ func _initialize() -> void:
 func _run() -> void:
 	await _frames(2)
 	# the root window only has a size once the loop has started
-	if _notch_top > 0 or _notch_bottom > 0:
-		var size := get_root().size
-		var safe := Rect2i(0, _notch_top, size.x, size.y - _notch_top - _notch_bottom)
+	var size := get_root().size
+	if not _notch_given:
+		# a phone's notch and gesture bar, stood in for from the window's shape: on its side
+		# (wider than tall) the notch is on the left and right, upright it is on top
+		if size.x > size.y:
+			_notch_left = 44
+			_notch_right = 44
+			_notch_bottom = 21
+		else:
+			_notch_top = 44
+			_notch_bottom = 34
+	if _notch_left > 0 or _notch_right > 0 or _notch_bottom > 0 or _notch_top > 0:
+		var safe := Rect2i(_notch_left, _notch_top, size.x - _notch_left - _notch_right, size.y - _notch_top - _notch_bottom)
 		_world.get_node("HUD/SafeArea").use_insets(safe, size)
 	await _frames(6)
 	await _shot("title")
