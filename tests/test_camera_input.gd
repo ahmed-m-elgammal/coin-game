@@ -3,15 +3,20 @@ extends SceneTree
 ##
 ##   godot --headless --script tests/test_camera_input.gd
 ##
-## 1. Framing. CameraRig.size_for_viewport() is the prototype's resize(): half_h =
+## 1. Framing. Rig.size_for_viewport() is the prototype's resize(): half_h =
 ##    max(6.5, 5.2 * h / w), size = 2 * half_h. The two reference viewports are asserted
 ##    against the numbers worked out from the prototype's own formula, so a change to either
 ##    has to be a deliberate one.
-## 2. Input. CameraRig.screen_to_world_dir() must give the same world direction as the
+## 2. Input. Rig.screen_to_world_dir() must give the same world direction as the
 ##    prototype's screenToWorld() at its 45 degree yaw, and must rotate with the camera at any
 ##    other yaw. That is the whole of T1.3's "at any camera yaw".
 ##
 ## Exit: 0 pass, 1 failure.
+
+## Preloaded rather than referenced by class_name: a fresh clone has no global class cache
+## until the first import, and a test that only parses after an editor scan is a test that
+## fails in CI for the wrong reason.
+const Rig = preload("res://render/camera_rig.gd")
 
 const EPS := 1e-5
 ## The prototype's camera offset (view.ts CAM_OFFSET) and its 45 degree yaw.
@@ -41,13 +46,13 @@ func _process(_delta: float) -> bool:
 
 func _check_framing() -> void:
 	# 375x812: half_h = 5.2 * 812 / 375 = 11.2587, so size = 22.5173
-	_expect(CameraRig.size_for_viewport(Vector2(375, 812)), 22.519466, "portrait ortho size")
+	_expect(Rig.size_for_viewport(Vector2(375, 812)), 22.519466, "portrait ortho size")
 	# 1280x720: half_h = max(6.5, 2.925) = 6.5, so size = 13.0
-	_expect(CameraRig.size_for_viewport(Vector2(1280, 720)), 13.0, "landscape ortho size")
+	_expect(Rig.size_for_viewport(Vector2(1280, 720)), 13.0, "landscape ortho size")
 	# 1:1 is the crossover: 5.2 * 1 = 5.2, so the 6.5 floor wins
-	_expect(CameraRig.size_for_viewport(Vector2(720, 720)), 13.0, "square viewport uses the floor")
+	_expect(Rig.size_for_viewport(Vector2(720, 720)), 13.0, "square viewport uses the floor")
 	# a degenerate viewport must not produce a zero size
-	_expect(CameraRig.size_for_viewport(Vector2.ZERO), 13.0, "degenerate viewport falls back")
+	_expect(Rig.size_for_viewport(Vector2.ZERO), 13.0, "degenerate viewport falls back")
 
 
 ## The prototype's screenToWorld() (src/main.ts), kept verbatim in shape so the comparison is
@@ -72,7 +77,7 @@ func _check_prototype_equivalence(camera: Camera3D) -> void:
 	]
 	for s: Vector2 in samples:
 		var want := _prototype_screen_to_world(s)
-		var got := CameraRig.screen_to_world_dir(camera, s)
+		var got := Rig.screen_to_world_dir(camera, s)
 		_expect(got.x, want.x, "prototype x for %s" % s)
 		_expect(got.z, want.y, "prototype z for %s" % s)
 		_expect(got.y, 0.0, "stays on the ground plane for %s" % s)
@@ -80,13 +85,13 @@ func _check_prototype_equivalence(camera: Camera3D) -> void:
 
 func _check_yaw_invariance(camera: Camera3D) -> void:
 	var s := Vector2(0.0, -1.0)
-	var base := CameraRig.screen_to_world_dir(camera, s)
+	var base := Rig.screen_to_world_dir(camera, s)
 	for degrees: float in [15.0, 30.0, 90.0, 135.0, 200.0, 300.0]:
 		var rig := Node3D.new()
 		rig.rotation.y = deg_to_rad(degrees)
 		get_root().add_child(rig)
 		camera.reparent(rig, false)
-		var got := CameraRig.screen_to_world_dir(camera, s)
+		var got := Rig.screen_to_world_dir(camera, s)
 		var want := base.rotated(Vector3.UP, deg_to_rad(degrees))
 		_expect(got.x, want.x, "yaw %d keeps screen-up mapped, x" % int(degrees))
 		_expect(got.z, want.z, "yaw %d keeps screen-up mapped, z" % int(degrees))
@@ -97,13 +102,13 @@ func _check_yaw_invariance(camera: Camera3D) -> void:
 
 func _check_magnitude(camera: Camera3D) -> void:
 	# a partial drag must stay partial: the prototype renormalises to the input magnitude
-	var got := CameraRig.screen_to_world_dir(camera, Vector2(0.0, -0.4))
+	var got := Rig.screen_to_world_dir(camera, Vector2(0.0, -0.4))
 	_expect(got.length(), 0.4, "half drag gives half a unit")
 	# and a full diagonal drag clamps to 1 instead of reaching sqrt(2)
-	got = CameraRig.screen_to_world_dir(camera, Vector2(1.0, 1.0))
+	got = Rig.screen_to_world_dir(camera, Vector2(1.0, 1.0))
 	_expect(got.length(), 1.0, "diagonal drag clamps to 1")
 	# zero in, zero out, so a released stick cannot walk the unit
-	got = CameraRig.screen_to_world_dir(camera, Vector2.ZERO)
+	got = Rig.screen_to_world_dir(camera, Vector2.ZERO)
 	_expect(got.length(), 0.0, "zero input gives zero")
 
 
