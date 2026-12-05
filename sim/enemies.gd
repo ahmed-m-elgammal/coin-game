@@ -9,12 +9,21 @@ const TAU := 6.283185307179586
 
 ## Kills one enemy: the tower that did it gets the coins on its table, anything else drops
 ## them on the ground in a small scatter (random site 5 in ARCHITECTURE 7.3).
+##
+## The boss on the run's last wave is the win condition (ARCHITECTURE 5.10): killing it ends
+## the run where it stands, with the wave it died on as the last row of the wave log.
 static func kill_enemy(st: SimState, e: SimState.EnemyState, by_tower, source: String) -> void:
 	e.dead = true
-	if e.boss and st.cards_on:
-		st.cards_pending += 1
 	st.stats.add_kill(source)
+	if e.boss:
+		st.stats.bosses += 1
 	st.events.append({"type": &"enemy_died", "x": e.x, "y": e.y, "boss": e.boss, "kind": e.kind})
+	if e.final and not st.over:
+		st.stats.final_boss = true
+		st.over = true
+		st.outcome = &"win"
+		WaveLog.log(st)
+		SimState.add_sfx(st, &"run_win")
 	if by_tower != null:
 		by_tower.table += e.value
 		st.events.append({"type": &"coin_fly", "from_x": e.x, "from_y": e.y, "to_tower": by_tower.id})
@@ -111,7 +120,7 @@ static func update_enemies(st: SimState, dt: float) -> void:
 			# health per second
 			var oil: float = st.mods.get_field(&"wall_burn")
 			if oil > 0.0:
-				e.hp -= oil * BalanceMath.wave_hp(bal, maxi(1, st.wave), st.difficulty) * dt
+				e.hp -= oil * BalanceMath.wave_hp(bal, maxi(1, st.wave), st.difficulty, st.m_t) * dt
 				if e.hp <= 0.0:
 					kill_enemy(st, e, null, "castle")
 					continue

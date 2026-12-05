@@ -1,9 +1,102 @@
 ## Game: the run lifecycle, and the owner of the current SimState.
 ##
 ## The UI sends intents here (Game.start_run(run_id, threat_tier, seed), Game.pick_card
-## (index)) and reads nothing else. The simulation lives in sim/ and never sees this
-## node, which is what lets the bench play a whole run with no scene tree.
+## (index), Game.reroll_offer()) and reads nothing else. The simulation lives in sim/ and
+## never sees this node, which is what lets the bench play a whole run with no scene tree.
 ##
-## Stub. Run start, end states and card offers are E4 (T4.1, T4.2); the between-run loop
-## is E13. Until then there is no run and no SimState.
+## The card sheet, when E6 builds it, is this file's `offer_opened` plus `pick_card` and
+## `reroll_offer`. Those two call straight into sim/cards.gd, which is the same pair the
+## bench calls, so a hand offered in a played run and a hand offered in a bench run are the
+## same hand (T4.2).
+##
+## E4 built the run lifecycle: start, step, the card sheet's two intents, and the end
+## signal. The between-run loop (gold, copies, the chest) is E13 and is not here.
 extends Node
+
+## A run was assembled and is ready to step.
+signal run_started(state: SimState)
+## A card hand is on screen: `cards` are the ids, in the order the sheet shows them.
+signal offer_opened(cards: Array)
+## The run ended: `outcome` is `win` or `loss` (SimState.outcome).
+signal run_ended(outcome: StringName)
+
+## The run in progress, or null between runs.
+var state: SimState = null
+
+var _offer_shown: bool = false
+
+
+## Assemble a run from its content. Returns false, with the reason pushed as an error, when
+## the data set cannot play it (ARCHITECTURE 6.1: no run starts before the registry is whole).
+func start_run(run_id: StringName = &"threat", threat_tier: int = 0, seed_value: int = 0, deck: Array = [], difficulty: StringName = &"normal", levels: Dictionary = {}) -> bool:
+	var reg: DataRegistry = Sim.catalog()
+	if reg == null or not reg.is_frozen():
+		push_error("game: the data set is not playable; a run cannot start (ARCHITECTURE 6.3)")
+		return false
+	if not reg.runs.has(run_id):
+		push_error("game: no run \"%s\" in data/runs" % run_id)
+		return false
+	if not reg.threats.has(threat_tier):
+		push_error("game: no ThreatDef for tier %d in data/threats" % threat_tier)
+		return false
+	# a run with no seed given is still one run with one seed: it is recorded on the state,
+	# so a bug report is still a seed plus a wave number (ARCHITECTURE 7.2)
+	if seed_value == 0:
+		seed_value = int(Time.get_unix_time_from_system()) ^ int(Time.get_ticks_usec())
+	state = Sim.create(seed_value, threat_tier, deck, null, difficulty, run_id, reg, levels)
+	_offer_shown = false
+	run_started.emit(state)
+	if state.offer_active:
+		_announce_offer()
+	return true
+
+
+## One fixed step of the run in progress. The world scene calls this from its physics tick;
+## the argument is the stick vector, in world axes.
+func step(dt: float, dir_x: float, dir_y: float) -> void:
+	if state == null:
+		return
+	var was_over: bool = state.over
+	Sim.step(state, dt, dir_x, dir_y)
+	if state.offer_active and not _offer_shown:
+		_announce_offer()
+	if state.over and not was_over:
+		run_ended.emit(state.outcome)
+
+
+## The player tapped a card. Returns false when the index is not in the open hand.
+func pick_card(index: int) -> bool:
+	if state == null or not Cards.pick(state, index):
+		return false
+	_offer_shown = false
+	return true
+
+
+## The player paid for a new hand. Returns false when the run cannot afford it, which is the
+## sheet's "not enough coins" case rather than an error.
+func reroll_offer() -> bool:
+	if state == null:
+		return false
+	return Cards.reroll(state)
+
+
+## What the next reroll of the open hand costs, for the sheet's button.
+func reroll_price() -> float:
+	if state == null:
+		return 0.0
+	return Cards.reroll_price(state)
+
+
+## Drop the run without finishing it (a scene change, or the title screen).
+func abandon_run() -> void:
+	state = null
+	_offer_shown = false
+
+
+func is_running() -> bool:
+	return state != null and not state.over
+
+
+func _announce_offer() -> void:
+	_offer_shown = true
+	offer_opened.emit(state.offer_cards.duplicate())

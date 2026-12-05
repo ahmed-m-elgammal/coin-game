@@ -50,15 +50,24 @@ static func step_dt(st: SimState) -> float:
 
 
 ## A fresh run at wave 0, with its props placed and its pads unlocked for nothing.
-static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal: Balance = null, difficulty: StringName = &"normal", run_id: StringName = &"tier_00", reg: DataRegistry = null, levels: Dictionary = {}) -> SimState:
+##
+## The run is assembled from three pieces of content (ARCHITECTURE 5.10): the `RunDef` names
+## the mode and its wave structure, the `ThreatDef` the tier and its health multiplier, and
+## that tier's `BossDef` the thing standing on the last wave. A field a `RunDef` leaves at
+## its empty default inherits the matching `Balance` value, so a mode only states what it
+## changes.
+static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal: Balance = null, difficulty: StringName = &"normal", run_id: StringName = &"threat", reg: DataRegistry = null, levels: Dictionary = {}) -> SimState:
 	var st := SimState.new()
-	st.bal = bal if bal != null else balance()
 	var data: DataRegistry = reg if reg != null else catalog()
-	st.enemy_defs = data.enemies
-	st.tower_defs = data.towers
-	st.pad_ring = _pad_ring(data)
+	st.bal = bal if bal != null else balance()
+	# the run owns its copy of the tables it reads, so the published registry stays read-only
+	# and a resumed or replayed run can be handed the same content it started with
+	st.enemy_defs = data.enemies.duplicate()
+	st.tower_defs = data.towers.duplicate()
+	st.card_defs = data.cards.duplicate()
+	st.run_def = data.runs.get(run_id) as RunDef
+	st.threat_def = data.threat_for_tier(threat_tier)
 	st.rng = SimRng.new(seed_value)
-	st.mods = CardMods.from_deck(deck, levels, data.cards, st.bal)
 	st.stats = SimStats.new()
 	st.stats.last = st.stats.snapshot()
 	st.run_id = run_id
@@ -66,8 +75,12 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 	st.seed_value = seed_value
 	st.difficulty = difficulty
 	st.deck = deck.duplicate()
-	st.card_counts = {}
+	st.card_counts = CardMods.counts_of(st.deck)
+	st.card_picks = {}
+	st.card_levels = levels.duplicate()
+	st.mods = CardMods.from_counts(st.card_counts, st.card_levels, data.cards, st.bal)
 	st.helper_levels = {"dog": 0, "peon": 0}
+	_apply_run(st, data)
 
 	var p := SimState.PlayerState.new()
 	p.x = st.bal.player_start_x
@@ -75,6 +88,7 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 	p.sword_dmg = st.bal.sword_dmg
 	p.bow_dmg = st.bal.bow_dmg
 	p.speed = st.bal.player_speed
+	p.coins = float(st.run_def.starting_coins) if st.run_def != null else 0.0
 	st.player = p
 	st.base_hp = st.bal.base_hp
 	st.base_max = st.bal.base_hp
@@ -98,8 +112,59 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 
 	st.scratch_goal = SimState.PointState.new()
 	Waves.update_unlocks(st)
+	_place_starting_build(st)
 	place_props(st)
 	return st
+
+
+## The run's structure, copied out of its content so a step never touches a resource.
+static func _apply_run(st: SimState, data: DataRegistry) -> void:
+	var bal: Balance = st.bal
+	var run: RunDef = st.run_def
+	st.pad_ring = _pad_ring(data, run.pad_layout if run != null else &"")
+	st.waves_total = bal.waves_per_run
+	st.mini_boss_waves = bal.mini_boss_waves.duplicate()
+	st.boss_wave = bal.boss_wave
+	st.offer_waves = bal.offer_waves.duplicate()
+	if run == null:
+		push_error("sim: no run \"%s\" in data/runs; the run falls back to the balance defaults" % st.run_id)
+	else:
+		if run.waves > 0:
+			st.waves_total = run.waves
+		if not run.mini_boss_waves.is_empty():
+			st.mini_boss_waves = run.mini_boss_waves.duplicate()
+		if run.boss_wave > 0:
+			st.boss_wave = run.boss_wave
+		if not run.offer_waves.is_empty():
+			st.offer_waves = run.offer_waves.duplicate()
+	st.m_t = 1.0
+	st.boss_def = null
+	if st.threat_def != null:
+		st.m_t = st.threat_def.m_t
+		st.boss_def = data.bosses.get(st.threat_def.boss) as BossDef
+		if st.boss_def == null:
+			push_error("sim: threat tier %d names boss \"%s\", which is not in data/bosses" % [st.threat_tier, st.threat_def.boss])
+	else:
+		push_error("sim: no ThreatDef for tier %d in data/threats" % st.threat_tier)
+
+
+## The pads a run starts with already built (RunDef.starting_build): the first free plot of
+## that tower type is paid off and completed, so the run opens with a tower instead of a
+## blueprint. A run with an empty list starts on bare ground, which is every run today.
+static func _place_starting_build(st: SimState) -> void:
+	if st.run_def == null:
+		return
+	for tower_id in st.run_def.starting_build:
+		var pad: SimState.PadState = null
+		for candidate in st.pads:
+			if candidate.active and not candidate.done and candidate.kind == &"build" and candidate.tower_type == tower_id:
+				pad = candidate
+				break
+		if pad == null:
+			push_error("sim: starting_build \"%s\" has no free plot of that tower in the pad ring" % tower_id)
+			continue
+		pad.paid = pad.cost
+		PlayerSim.complete_pad(st, pad)
 
 
 ## Places the clearing's scenery: trees, rocks, stumps and logs, in the prototype's order and
@@ -170,11 +235,10 @@ static func place_props(st: SimState) -> void:
 static func step(st: SimState, dt: float, dir_x: float, dir_y: float) -> void:
 	if st.over:
 		return
-	# a card offer pauses the run until one is picked; E8 draws the hand, E2 has no cards
-	if st.offer != null:
+	# a card offer pauses the run until one is picked: the step is the only clock, and the
+	# offer is part of the run, not a pause button on top of it (ARCHITECTURE 7.1)
+	if st.offer_active:
 		return
-	if st.cards_pending > 0:
-		st.cards_pending -= 1
 	st.t += dt
 	Waves.update_waves(st, dt)
 	PlayerSim.update_player(st, dt, dir_x, dir_y)
@@ -198,16 +262,43 @@ static func replay_hash(seed_value: int, threat_tier: int = 0, deck: Array = [])
 		for event in st.events:
 			h = (h * 31 + str(event).hash()) & 0x7FFFFFFF
 		st.events.clear()
+		# The events alone are too coarse to be evidence: in the first ten seconds of a run
+		# the only ones are the wave 1 announcement and its sound, so every seed hashed the
+		# same and the test could not see a broken generator. The world goes in as well.
+		h = (h * 31 + _world_hash(st)) & 0x7FFFFFFF
 	h = (h * 31 + st.next_id_counter) & 0x7FFFFFFF
 	return h
 
 
-## The pad ring a run builds on. E4 hands it over from the RunDef's pad_layout; until runs
-## exist, a data set with one ring uses it, and one with several uses the first by id, so the
-## choice never depends on dictionary order.
-static func _pad_ring(data: DataRegistry) -> Array:
+## A digest of what the run looks like this frame: wave, castle, player, and every live
+## enemy's kind, position and health. Positions are quantised to a millimetre and health to a
+## tenth, so this is a fingerprint of the state and not a bit-for-bit float comparison.
+static func _world_hash(st: SimState) -> int:
+	var h: int = (st.wave * 7919 + int(round(st.base_hp * 100.0))) & 0x7FFFFFFF
+	h = (h * 31 + int(round(st.player.x * 1000.0))) & 0x7FFFFFFF
+	h = (h * 31 + int(round(st.player.y * 1000.0))) & 0x7FFFFFFF
+	h = (h * 31 + st.enemies.size()) & 0x7FFFFFFF
+	for e in st.enemies:
+		h = (h * 131 + String(e.kind).hash()) & 0x7FFFFFFF
+		h = (h * 31 + int(round(e.x * 1000.0))) & 0x7FFFFFFF
+		h = (h * 31 + int(round(e.y * 1000.0))) & 0x7FFFFFFF
+		h = (h * 31 + int(round(e.hp * 10.0))) & 0x7FFFFFFF
+	return h
+
+
+## The pad ring a run builds on: the RunDef's pad_layout. A layout that is missing or
+## unnamed falls back to the first ring by id, so the choice never depends on dictionary
+## order, and the fallback is an error rather than a silent substitution (V7 requires the
+## layout to resolve).
+static func _pad_ring(data: DataRegistry, layout: StringName) -> Array:
+	var ring := data.pads.get(layout) as PadDef
+	if ring != null:
+		return ring.pads
 	var ids: Array[StringName] = data.ids("pads")
 	if ids.is_empty():
+		push_error("sim: no pad rings in data/pads; the run has nowhere to build")
 		return []
-	var ring := data.pads.get(ids[0]) as PadDef
+	if layout != &"":
+		push_error("sim: pad_layout \"%s\" is not in data/pads; falling back to \"%s\"" % [layout, ids[0]])
+	ring = data.pads.get(ids[0]) as PadDef
 	return ring.pads if ring != null else []

@@ -211,6 +211,19 @@ func get_def(category: String, id: StringName) -> Resource:
 	return null
 
 
+## The ThreatDef for a tier. Threats are keyed by the tier integer, not by id, so this reads
+## the scanned entries before publication and the published table after it: the validator runs
+## before the tables exist and has to see the same data the game will (V7, V11).
+func threat_for_tier(tier: int) -> ThreatDef:
+	if threats.has(tier):
+		return threats[tier] as ThreatDef
+	for e in entries.get("threats", []):
+		var def := e["def"] as ThreatDef
+		if def != null and def.tier == tier:
+			return def
+	return null
+
+
 func has(category: String, id: StringName) -> bool:
 	return get_def(category, id) != null
 

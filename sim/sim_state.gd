@@ -16,8 +16,28 @@ var stats: SimStats = null
 ## a step never reloads anything and two runs of one seed see the same data.
 var enemy_defs: Dictionary = {}
 var tower_defs: Dictionary = {}
+## The card table this run draws its offers from, copied out of the registry at create.
+var card_defs: Dictionary = {}
 ## The pad ring this run builds on, copied out of its PadDef at create.
 var pad_ring: Array = []
+
+# --- the run definition (E4, ARCHITECTURE 5.10) ---
+# The three resources the run was built from. They are read-only content; the numbers the
+# step needs are copied out below, so a step reads an int and the state stays serialisable.
+var run_def: RunDef = null
+var threat_def: ThreatDef = null
+var boss_def: BossDef = null
+## The threat tier's health-equivalent multiplier, copied from its ThreatDef (M_t).
+var m_t: float = 1.0
+## The run's structure: the last wave, the waves a mini boss arrives on, the boss wave and
+## the waves a card offer follows. Copied from the RunDef at create.
+var waves_total: int = 0
+var mini_boss_waves: Array[int] = []
+var boss_wave: int = 0
+var offer_waves: Array[int] = []
+## The last wave whose log row was written, so a card offer that pauses the run at a wave
+## boundary cannot log the same wave twice when it resumes.
+var wave_logged: int = -1
 
 # --- identity (ARCHITECTURE 7.1) ---
 var run_id: StringName = &""
@@ -60,12 +80,24 @@ var built: int = 0
 var pad_dwell_id: int = -1
 var pad_dwell: float = 0.0
 
-# --- loadout (E8 fills these; E2 runs with neutral mods and no cards) ---
+# --- loadout (E4: the deck, the counts, and the offer sheet) ---
 var deck: Array = []
+## How many stacks of each card the run holds, keyed by card id: the deck's copies plus
+## everything the offers added. This is what the mods are built from.
 var card_counts: Dictionary = {}
-var offer = null
-var cards_pending: int = 0
-var cards_on: bool = true
+## How many stacks of each card the run picked out of an offer, which is the "not taken yet"
+## test the draw uses (bible 3.13). The deck's own copies are not in here.
+var card_picks: Dictionary = {}
+## The level each card sits at, from the profile; it weights the draw and scales the effects.
+var card_levels: Dictionary = {}
+## The offer sheet, flat so it serialises with the rest of the state: whether it is open,
+## which cards it holds, which wave it followed, how many times it was rerolled, and how far
+## through the run's offer_waves the run has got.
+var offer_active: bool = false
+var offer_cards: Array[StringName] = []
+var offer_wave: int = 0
+var offer_rerolls: int = 0
+var offer_index: int = 0
 
 # --- diagnostics ---
 var events: Array = []
@@ -162,6 +194,8 @@ class EnemyState extends RefCounted:
 	var atk: float = 0.0
 	var r: float = 0.0
 	var boss: bool = false
+	## True for the wave-20 boss, the run's win condition; a mini boss is `boss` only.
+	var final: bool = false
 	var dead: bool = false
 	var attacking: bool = false
 	var lunge: float = 0.0
@@ -188,6 +222,7 @@ class EnemyState extends RefCounted:
 		atk = 0.0
 		r = 0.0
 		boss = false
+		final = false
 		dead = false
 		attacking = false
 		lunge = 0.0

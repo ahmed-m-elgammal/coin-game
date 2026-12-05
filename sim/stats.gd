@@ -14,6 +14,14 @@ var kills: Dictionary = {}
 var base_damage: float = 0.0
 var spawned: int = 0
 var spawned_kind: Dictionary = {}
+## The run's card sheet: how many offers it opened, how many it rerolled, how many cards it
+## took, and how many bosses it killed (E4).
+var offers: int = 0
+var rerolls: int = 0
+var cards_taken: int = 0
+var bosses: int = 0
+## True once the final boss is dead, which is the run's win condition.
+var final_boss: bool = false
 ## One entry per finished wave; T2.4 owns the shape the bench writes out.
 var waves: Array = []
 ## Counters as they stood when the current wave started, so a wave can be diffed.
@@ -39,6 +47,11 @@ func snapshot() -> SimStats:
 	s.base_damage = base_damage
 	s.spawned = spawned
 	s.spawned_kind = spawned_kind.duplicate()
+	s.offers = offers
+	s.rerolls = rerolls
+	s.cards_taken = cards_taken
+	s.bosses = bosses
+	s.final_boss = final_boss
 	return s
 
 

@@ -431,7 +431,7 @@ static func _check_v7_references(reg: DataRegistry, problems: Array[String]) -> 
 		elif not reg.has("pads", run.pad_layout):
 			_problem(problems, String(e["path"]), "V7", "pad_layout \"%s\" is not a pad ring" % run.pad_layout)
 		for tier in run.threat_tiers:
-			if not reg.threats.has(tier):
+			if reg.threat_for_tier(tier) == null:
 				_problem(problems, String(e["path"]), "V7", "threat tier %d has no ThreatDef" % tier)
 		if run.reward == null:
 			_problem(problems, String(e["path"]), "V7", "no reward")

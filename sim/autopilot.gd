@@ -13,6 +13,15 @@ extends RefCounted
 ##   until the castle is under 60% health.
 
 
+## The card offer, the way the prototype's autoplay took it: the left card, no reroll. It
+## calls `Cards.pick`, which is the same call the game's card sheet makes, so a bench run and
+## a played run go through one offer path (T4.2).
+static func resolve_offer(st: SimState) -> bool:
+	if not st.offer_active:
+		return false
+	return Cards.pick(st, 0)
+
+
 ## Write the direction to walk this tick into `out` (out[0] = x, out[1] = y).
 static func steer(st: SimState, out: PackedFloat64Array) -> void:
 	var bal: Balance = st.bal

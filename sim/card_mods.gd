@@ -19,15 +19,23 @@ func _init() -> void:
 		values[field] = EffectFields.neutral(field)
 
 
-## Build the deck's mods. `levels` maps a card id to its level (1 to Balance.level_max); the
-## number of times an id appears in `deck` is its stack count, which is how a run tracks
-## copies (agents.md 1.4: the stored values are per stack).
-static func from_deck(deck: Array, levels: Dictionary, cards: Dictionary, bal: Balance) -> CardMods:
-	var out := CardMods.new()
+## The stack count of each card in a deck list: one per copy, which is how a run tracks
+## holdings (agents.md 1.4: the stored effect values are per stack).
+static func counts_of(deck: Array) -> Dictionary:
 	var counts: Dictionary = {}
 	for id in deck:
 		counts[id] = int(counts.get(id, 0)) + 1
-	for id in counts:
+	return counts
+
+
+## Build the mods from a stack count per card, which is what a run holds after a card offer
+## (E4). The ids are applied in sorted order, so the float pile does not depend on the order
+## the deck or the offers happened to arrive in (agents.md 4).
+static func from_counts(counts: Dictionary, levels: Dictionary, cards: Dictionary, bal: Balance) -> CardMods:
+	var out := CardMods.new()
+	var ids: Array = counts.keys()
+	ids.sort()
+	for id in ids:
 		var card := cards.get(id) as CardDef
 		if card == null:
 			continue

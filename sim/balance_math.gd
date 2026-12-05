@@ -18,14 +18,16 @@ static func js_round(v: float) -> float:
 	return floor(v + 0.5)
 
 
-## Health of one wave's warrior, before the enemy kind's multiplier.
-static func wave_hp(bal: Balance, wave: int, difficulty: StringName) -> float:
+## Health of one wave's warrior, before the enemy kind's multiplier. `m_t` is the threat
+## tier's health-equivalent multiplier (ARCHITECTURE 5.10), 1.0 at tier 0.
+static func wave_hp(bal: Balance, wave: int, difficulty: StringName, m_t: float = 1.0) -> float:
 	var d: Difficulty = difficulty_row(bal, difficulty)
 	var w: int = maxi(1, wave)
 	return bal.hp_base \
 		* pow(d.grow, float(mini(w, bal.hp_growth_break_1) - 1)) \
 		* pow(d.mid, float(maxi(0, mini(w, bal.hp_growth_break_2) - bal.hp_growth_break_1))) \
-		* pow(d.late, float(maxi(0, w - bal.hp_growth_break_2)))
+		* pow(d.late, float(maxi(0, w - bal.hp_growth_break_2))) \
+		* m_t
 
 
 ## The fixed curve loot comes from. It does not follow the health curve on purpose: more
@@ -38,8 +40,8 @@ static func loot_hp(bal: Balance, wave: int) -> float:
 
 
 ## The integer health a normal enemy of this wave starts with.
-static func hp_for_wave(bal: Balance, wave: int, difficulty: StringName) -> float:
-	return ceil(wave_hp(bal, wave, difficulty))
+static func hp_for_wave(bal: Balance, wave: int, difficulty: StringName, m_t: float = 1.0) -> float:
+	return ceil(wave_hp(bal, wave, difficulty, m_t))
 
 
 ## The coins a normal enemy of this wave is worth. Split out of enemy_stats so a wave log
@@ -61,11 +63,18 @@ static func wave_count(bal: Balance, wave: int, difficulty: StringName) -> int:
 ## run because of the speed jitter, which is random site 4 in ARCHITECTURE 7.3, and because
 ## the kind's multipliers are content. Writing into the record rather than returning a
 ## dictionary is what keeps a spawn allocation free.
-static func enemy_stats_into(st: SimState, e: SimState.EnemyState, wave: int, boss: bool, kind: StringName) -> void:
+##
+## A boss's health is the wave's warrior times the boss multiplier: `mini_boss_hp_mult` on a
+## mini boss wave, and `boss_hp_mult` times the boss's own `hp_mult` on the boss wave
+## (ARCHITECTURE 5.1, 5.7). The tier's boss therefore carries its own weight, and a mini boss
+## is the same creature without the mechanic.
+static func enemy_stats_into(st: SimState, e: SimState.EnemyState, wave: int, boss: bool, kind: StringName, final_boss: bool = false) -> void:
 	var bal: Balance = st.bal
 	var w: int = maxi(1, wave)
-	var base_hp: float = hp_for_wave(bal, w, st.difficulty)
-	var hp: float = base_hp * (bal.boss_hp_mult if boss else 1.0)
+	var base_hp: float = hp_for_wave(bal, w, st.difficulty, st.m_t)
+	var hp: float = base_hp
+	if boss:
+		hp *= bal.boss_hp_mult * boss_def_mult(st) if final_boss else bal.mini_boss_hp_mult
 	var base_value: float = value_for_wave(bal, w, st.difficulty)
 	var def: EnemyDef = enemy_def(st, default_enemy_kind(st) if boss else kind)
 	e.hp = maxf(1.0, js_round(hp * def.hp_mult))
@@ -86,10 +95,14 @@ static func enemy_stats_into(st: SimState, e: SimState.EnemyState, wave: int, bo
 
 
 ## The kind roll for a normal spawn: random site 2 in ARCHITECTURE 7.3.
-## The kinds carry their own roll rank and share curve, so a new kind is a data file.
+## The kinds carry their own roll rank and share curve, so a new kind is a data file. A kind
+## from a threat tier above the run's is not on the field: the tier's enemies arrive when the
+## tier does (ARCHITECTURE 5.10, ThreatDef.new_enemy).
 static func pick_enemy_kind(st: SimState, rng: SimRng, wave: int) -> StringName:
 	var roll: float = rng.next_float()
 	for def in enemy_defs_by_rank(st):
+		if def.tier > st.threat_tier:
+			continue
 		if wave < def.from_wave:
 			continue
 		var share: float = minf(def.share_max, def.share_start + def.share_growth * float(wave - def.from_wave))
@@ -211,6 +224,15 @@ static func default_enemy_def(st: SimState) -> EnemyDef:
 static func default_enemy_kind(st: SimState) -> StringName:
 	var def := default_enemy_def(st)
 	return def.id if def != null else &""
+
+
+## The tier boss's own health multiplier on top of `Balance.boss_hp_mult` (ARCHITECTURE
+## 5.7). A standard boss states 1.0; a tier that fields a tougher one states its multiplier.
+## A run with no boss def, which V7 rules out, gets the standard boss instead of a crash.
+static func boss_def_mult(st: SimState) -> float:
+	if st.boss_def == null or st.boss_def.hp_mult <= 0.0:
+		return 1.0
+	return st.boss_def.hp_mult
 
 
 static func tower_def(st: SimState, type: StringName) -> TowerDef:

@@ -1,31 +1,64 @@
 class_name Waves
 extends RefCounted
-## System 1 of 7: the wave clock and the spawner (ARCHITECTURE 7.1).
+## System 1 of 7: the wave clock, the spawner and the shape of the run (ARCHITECTURE 7.1).
 ##
 ## Ported from the prototype's updateWaves and spawnEnemy. The order inside a step matters
 ## and is the prototype's: clear check, then the next wave, then the spawn timer.
+##
+## E4 put a run around the clock (ARCHITECTURE 5.10): the last wave comes from the RunDef, a
+## mini boss stands on the waves it names, the tier's boss on the boss wave, and a card offer
+## follows six of the waves. A run ends on the boss or on the castle; it never just runs out
+## of waves.
 
 const TAU := 6.283185307179586
 ## Wave-log/stat tag for a boss spawn; a spawn tag, not a content id.
 const BOSS_TAG := &"boss"
 
 
-## Spawns one enemy. By default it comes out of the forest at a random angle around the play
-## area; `at` places it exactly (the boss uses the default ring like everyone else).
-## Draw order is the prototype's: the kind roll, then the angle, then the speed jitter.
-static func spawn_enemy(st: SimState, boss: bool, at = null, kind: StringName = &"") -> SimState.EnemyState:
-	var k: StringName = BalanceMath.default_enemy_kind(st) if boss else (kind if kind != &"" else BalanceMath.pick_enemy_kind(st, st.rng, maxi(1, st.wave)))
-	st.stats.add_spawn(BOSS_TAG if boss else k)
+## Spawns one ordinary enemy at a random angle around the play area. Draw order is the
+## prototype's: the kind roll, then the angle, then the speed jitter.
+static func spawn_enemy(st: SimState, kind: StringName = &"") -> SimState.EnemyState:
+	var k: StringName = kind if kind != &"" else BalanceMath.pick_enemy_kind(st, st.rng, maxi(1, st.wave))
+	st.stats.add_spawn(k)
 	# random site 3: the spawn angle
 	var a: float = st.rng.next_float() * TAU
 	var e: SimState.EnemyState = st.acquire_enemy()
 	e.id = SimState.take_id(st)
 	e.kind = k
-	e.boss = boss
-	e.x = at.x if at != null else st.bal.base_x + cos(a) * st.bal.world_spawn_radius
-	e.y = at.y if at != null else st.bal.base_y + sin(a) * st.bal.world_spawn_radius
+	e.boss = false
+	e.final = false
+	e.x = st.bal.base_x + cos(a) * st.bal.world_spawn_radius
+	e.y = st.bal.base_y + sin(a) * st.bal.world_spawn_radius
 	# random site 4: the speed jitter, inside enemy_stats
-	BalanceMath.enemy_stats_into(st, e, maxi(1, st.wave), boss, k)
+	BalanceMath.enemy_stats_into(st, e, maxi(1, st.wave), false, k, false)
+	_dress(st, e, k)
+	return e
+
+
+## Spawns the tier's boss, as a mini boss (waves 5, 10, 15: x3 health, no mechanic) or as
+## the final boss (the boss wave: the tier boss, which is the run's win condition).
+##
+## A boss draws the spawn angle and nothing else: its speed is the flat `boss_speed_mult`, so
+## there is no jitter draw, which is the prototype's order for a boss spawn.
+static func spawn_boss(st: SimState, final_boss: bool) -> SimState.EnemyState:
+	var k: StringName = BalanceMath.default_enemy_kind(st)
+	st.stats.add_spawn(BOSS_TAG)
+	var a: float = st.rng.next_float() * TAU
+	var e: SimState.EnemyState = st.acquire_enemy()
+	e.id = SimState.take_id(st)
+	e.kind = k
+	e.boss = true
+	e.final = final_boss
+	e.x = st.bal.base_x + cos(a) * st.bal.world_spawn_radius
+	e.y = st.bal.base_y + sin(a) * st.bal.world_spawn_radius
+	BalanceMath.enemy_stats_into(st, e, maxi(1, st.wave), true, k, final_boss)
+	_dress(st, e, k)
+	return e
+
+
+## The part of a spawn that is the same for a boss and for an ordinary enemy: the loot card's
+## multiplier and the behaviour the record reads from its data row.
+static func _dress(st: SimState, e: SimState.EnemyState, k: StringName) -> void:
 	e.value = maxf(1.0, BalanceMath.js_round(e.value * st.mods.get_field(&"loot")))
 	var def: EnemyDef = BalanceMath.enemy_def(st, k)
 	e.fly = def.fly_height
@@ -33,7 +66,6 @@ static func spawn_enemy(st: SimState, boss: bool, at = null, kind: StringName = 
 	e.cast = st.bal.shaman_first_cast
 	e.atk = st.bal.enemy_atk_initial
 	st.enemies.append(e)
-	return e
 
 
 static func update_waves(st: SimState, dt: float) -> void:
@@ -50,23 +82,42 @@ static func update_waves(st: SimState, dt: float) -> void:
 			SimState.add_text(st, st.bal.base_x, st.bal.base_y, &"float.castle_heal", {"n": heal}, &"good")
 		SimState.add_sfx(st, &"wave_clear")
 	if st.wave_timer <= 0.0:
-		if st.wave > 0:
+		# the offer that follows this wave opens before the wave is logged and before the
+		# next one starts, so the player picks with the wave behind them; the run resumes
+		# from here, which is why the log is guarded by wave_logged
+		if Cards.due(st, st.wave):
+			Cards.open(st)
+			if st.offer_active:
+				return
+		if st.wave > 0 and st.wave_logged != st.wave:
 			WaveLog.log(st)
+			st.wave_logged = st.wave
+		# the run ends on the boss or on the castle. A run that outlives its last wave
+		# without either has no next wave to start, so the clock idles instead of
+		# inventing one.
+		if st.wave >= st.waves_total:
+			st.wave_timer = st.bal.wave_interval
+			return
 		st.wave += 1
 		st.spawn_left = int(BalanceMath.js_round(
 			float(BalanceMath.wave_count(st.bal, st.wave, st.difficulty)) * count_mult(st)))
 		st.spawn_timer = 0.0
 		st.wave_timer = st.bal.wave_interval
-		SimState.add_sfx(st, &"boss" if st.wave % st.bal.boss_every == 0 else &"wave")
-		if st.wave % st.bal.boss_every == 0:
-			spawn_enemy(st, true)
+		var mini: bool = st.mini_boss_waves.has(st.wave)
+		var final_wave: bool = st.wave == st.boss_wave
+		SimState.add_sfx(st, &"boss" if (mini or final_wave) else &"wave")
+		if final_wave:
+			spawn_boss(st, true)
+			SimState.add_text(st, st.player.x, st.player.y, &"float.boss_wave", {}, &"bad")
+		elif mini:
+			spawn_boss(st, false)
 			SimState.add_text(st, st.player.x, st.player.y, &"float.boss_wave", {}, &"bad")
 		else:
 			SimState.add_text(st, st.player.x, st.player.y, &"float.wave", {"n": st.wave}, &"gold")
 	if st.spawn_left > 0:
 		st.spawn_timer -= dt
 		if st.spawn_timer <= 0.0:
-			spawn_enemy(st, false)
+			spawn_enemy(st)
 			st.spawn_left -= 1
 			var per_wave: float = float(BalanceMath.wave_count(st.bal, st.wave, st.difficulty)) * count_mult(st)
 			st.spawn_timer = maxf(st.bal.wave_spawn_min_gap, st.bal.wave_spawn_window / per_wave)
