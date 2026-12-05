@@ -74,11 +74,19 @@ static func solid_gap(a: SimState.SolidState, b: SimState.SolidState) -> float:
 ## sideways so it goes around instead of sticking; `side` (+1 / -1) picks the side when it
 ## is heading straight in. `body` is any record with x and y (player, enemy, drop, helper).
 static func avoid_solids(solids: Array, body, radius: float, dir_x: float = 0.0, dir_y: float = 0.0, step: float = 0.0, side: int = 1) -> void:
-	for s in solids:
-		# quick rejection with the solid's bounding box
-		var ext: float = s.r + radius + absf(s.hx) + absf(s.hy)
-		if absf(body.x - s.x) >= ext or absf(body.y - s.y) >= ext:
+	_pack(solids)
+	var n: int = _pk_n
+	var bx: float = body.x
+	var by: float = body.y
+	var px: PackedFloat64Array = _pk_x
+	var py: PackedFloat64Array = _pk_y
+	var pe: PackedFloat64Array = _pk_ext
+	for i in range(n):
+		# quick rejection with the solid's bounding box, read from the packed copy
+		var ext: float = pe[i] + radius
+		if absf(bx - px[i]) >= ext or absf(by - py[i]) >= ext:
 			continue
+		var s: SimState.SolidState = solids[i]
 		# on a capsule, push from the nearest point on its axis: that way you slide along the log
 		solid_core(s, body.x, body.y)
 		var qx: float = _core_x
@@ -108,6 +116,42 @@ static func avoid_solids(solids: Array, body, radius: float, dir_x: float = 0.0,
 				ty *= float(side)
 			body.x += tx * into * step
 			body.y += ty * into * step
+		# a push moves the body, so the next rejection test starts from where it is now
+		bx = body.x
+		by = body.y
+
+
+## A packed copy of every solid's centre and reach, so the rejection test in avoid_solids
+## reads three flat arrays instead of five properties off an object per solid. Solids are
+## placed once, at run start, and never move, so the copy is rebuilt only when the array
+## handed in is a different one (or has changed length or ends).
+static var _pk_src: Array = []
+static var _pk_n: int = -1
+static var _pk_first: Object = null
+static var _pk_last: Object = null
+static var _pk_x := PackedFloat64Array()
+static var _pk_y := PackedFloat64Array()
+static var _pk_ext := PackedFloat64Array()
+
+
+static func _pack(solids: Array) -> void:
+	var n: int = solids.size()
+	var first: Object = solids[0] if n > 0 else null
+	var last: Object = solids[n - 1] if n > 0 else null
+	if is_same(solids, _pk_src) and n == _pk_n and first == _pk_first and last == _pk_last:
+		return
+	_pk_src = solids
+	_pk_n = n
+	_pk_first = first
+	_pk_last = last
+	_pk_x.resize(n)
+	_pk_y.resize(n)
+	_pk_ext.resize(n)
+	for i in range(n):
+		var s: SimState.SolidState = solids[i]
+		_pk_x[i] = s.x
+		_pk_y[i] = s.y
+		_pk_ext[i] = s.r + absf(s.hx) + absf(s.hy)
 
 
 ## Pushes a body out of the castle square, through the nearest side.
