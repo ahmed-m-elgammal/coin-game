@@ -10,12 +10,14 @@ extends SceneTree
 ## Exit: 0 pass, 1 failure.
 
 const MAP_PATH := "res://data/audio/sfx_map.tres"
+const Waves = preload("res://sim/waves.gd")
 
 var failures := 0
 var checks := 0
 var phase := 0
 var sfx: Node = null
 var map: AudioDef = null
+var started := false
 
 
 func _process(_delta: float) -> bool:
@@ -23,8 +25,11 @@ func _process(_delta: float) -> bool:
 	if phase < 2:
 		# the autoloads run `_ready` on the first frame, so the bed is only playing from here
 		return false
-	_run()
-	return true
+	if not started:
+		started = true
+		# the run-end check waits out a stinger, so the suite is a coroutine from here
+		_run()
+	return false
 
 
 func _run() -> void:
@@ -47,6 +52,7 @@ func _run() -> void:
 	_check_muted_press()
 	_check_variation()
 	_check_chest()
+	_check_run_ending()
 	_check_full_pool()
 	_finish()
 
@@ -133,6 +139,45 @@ func _check_chest() -> void:
 	_check(sfx.presses == presses + 1, "the chest button made no sound")
 	_check(sfx._last_ms.has(&"chest_open"), "the chest played %s, not chest_open" % [sfx._last_ms.keys()])
 	chest.queue_free()
+
+
+# --- the end of a run ------------------------------------------------------------------
+
+## The run ends, the stinger gets the room, and the lobby bed comes back after it. The check
+## drives a real loss - the castle's health at zero, one step of the run - so the signal, the
+## simulation's own event and the music are all on their real paths.
+func _check_run_ending() -> void:
+	var game := get_root().get_node_or_null("Game")
+	_check(game != null, "there is no Game autoload")
+	if game == null:
+		return
+	_check(map.outcome_cue(&"win") == &"run_win", "a win plays %s" % map.outcome_cue(&"win"))
+	_check(map.outcome_cue(&"loss") == &"run_lose", "a loss plays %s" % map.outcome_cue(&"loss"))
+	_wait_for_voices(0)
+	game.start_run(&"threat", 0, 2026)
+	_check(sfx.music_context() == &"run", "a run did not start the run track")
+	if game.state.offer_active:
+		game.pick_card(0)
+	# the castle falls the way it does in a real run: something is at the wall and swings
+	var st: SimState = game.state
+	st.spawn_left = 0
+	st.enemies.clear()
+	var foe: SimState.EnemyState = Waves.spawn_enemy(st)
+	foe.x = st.bal.base_x + st.bal.castle_half + foe.r
+	foe.y = st.bal.base_y
+	foe.dmg = st.base_hp * 2.0
+	game.step(2.0, 0.0, 0.0)
+	_check(game.state.over, "the run did not end when the castle fell (offer=%s hp=%s dmg=%s)" % [game.state.offer_active, game.state.base_hp, foe.dmg])
+	_check(sfx.music_context() == &"", "the music did not stop for the stinger: %s" % sfx.music_context())
+	_check(sfx._last_ms.has(&"run_lose"), "the loss made no sound")
+	var length: float = sfx._stream_length(&"run_lose")
+	_check(length > 0.0, "the loss stinger has no length")
+	# the bed comes back once the stinger has finished
+	await create_timer(length + 0.4).timeout
+	_check(sfx.music_context() == &"menu", "the lobby bed did not come back: %s" % sfx.music_context())
+	var music: AudioStreamPlayer = sfx.get_node_or_null("Music")
+	_check(music != null and music.playing, "the bed is not playing after the run")
+	game.abandon_run()
 
 
 # --- a full pool -----------------------------------------------------------------------

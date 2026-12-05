@@ -16,6 +16,11 @@ gain_variation_db = 1.5
 button_cues = {
 &"Chest": &"chest_open"
 }
+outcome_cues = {
+&"win": &"run_win",
+&"loss": &"run_lose"
+}
+music_fade_seconds = 0.8
 cues = {
 &"ui_tap": {
 "file": "res://assets/audio/sfx/ui_tap.wav",
@@ -300,10 +305,7 @@ events = {
 &"card_reroll": &"ui_tap"
 }
 music_cues = {
-&"boss": &"boss",
-&"run_win": &"menu",
-&"game_over": &"menu",
-&"run_lose": &"menu"
+&"boss": &"boss"
 }
 music = {
 &"menu": {

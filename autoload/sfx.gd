@@ -419,7 +419,7 @@ func _build_music() -> void:
 ## The lobby's context is the bed rendered as `music_menu`: no kit, the harmony held across
 ## the bar line, and the loop rendered as a circle, so the loop point is one more bar line
 ## and not a downbeat (docs/AUDIO.md has the measurements).
-func play_music(context: StringName) -> bool:
+func play_music(context: StringName, fade_seconds: float = 0.0) -> bool:
 	if map == null:
 		return false
 	var track := map.track(context)
@@ -434,8 +434,15 @@ func play_music(context: StringName) -> bool:
 		return true
 	_music_context = context
 	_music.stream = stream
-	_music.volume_db = linear_to_db(float(track.get("gain", 1.0)))
+	var level := linear_to_db(float(track.get("gain", 1.0)))
+	_music.volume_db = level
 	_music.play()
+	if fade_seconds > 0.0:
+		# a bed that comes back after a stinger arrives under the screen instead of on top of
+		# it: the fade is on the player, never on the bus, so the player's own Music level is
+		# left where they set it
+		_music.volume_db = SILENT_DB
+		create_tween().tween_property(_music, "volume_db", level, fade_seconds)
 	return true
 
 
@@ -463,12 +470,43 @@ func _on_run_started(_state: SimState) -> void:
 	play_music(&"run")
 
 
-func _on_run_ended(_outcome: StringName) -> void:
-	play_music(&"menu")
+## The end of a run is a moment, not a cut. The stinger plays alone - the music is out from
+## under it - and the lobby bed comes back once the stinger has finished, which is the one
+## place in the game where silence is doing work. Which sound is the end of a run is a row in
+## the map (`outcome_cues`), so a second end state is data.
+##
+## The simulation emits its own `run_win` / `game_over` event on the same frame; the cue's
+## minimum gap refuses the second play, so the stinger is heard once whichever path asks first.
+func _on_run_ended(outcome: StringName) -> void:
+	var stinger: StringName = map.outcome_cue(outcome) if map != null else &""
+	if stinger == &"":
+		play_music(&"menu", _music_fade())
+		return
+	stop_music()
+	play(stinger)
+	await get_tree().create_timer(_stream_length(stinger)).timeout
+	# a run started while the stinger was playing owns the music now
+	var game := get_node_or_null("/root/Game")
+	if game != null and game.get("state") != null and not game.state.over:
+		return
+	play_music(&"menu", _music_fade())
+
+
+## How long the bed takes to come back. Data, because it is a thing a player feels.
+func _music_fade() -> float:
+	return map.music_fade_seconds if map != null else 0.0
+
+
+## How long a cue's file is, in seconds. Zero for a cue the map does not have.
+func _stream_length(sound_id: StringName) -> float:
+	if map == null:
+		return 0.0
+	var stream := _stream(String(map.cue(sound_id).get("file", "")))
+	return stream.get_length() if stream != null else 0.0
 
 
 func _on_run_abandoned() -> void:
-	play_music(&"menu")
+	play_music(&"menu", _music_fade())
 
 
 # --- switches and settings -------------------------------------------------------------

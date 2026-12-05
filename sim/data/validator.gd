@@ -842,6 +842,12 @@ static func _check_v21_audio(reg: DataRegistry, problems: Array[String], warning
 		var cue: StringName = audio.button_cues[button]
 		if not audio.cues.has(cue):
 			_problem(problems, rel, "V21", "button %s plays %s, which is not a cue" % [button, cue])
+	for outcome in audio.outcome_cues:
+		var stinger: StringName = audio.outcome_cues[outcome]
+		if not audio.cues.has(stinger):
+			_problem(problems, rel, "V21", "outcome %s plays %s, which is not a cue" % [outcome, stinger])
+	if audio.music_fade_seconds < 0.0:
+		_problem(problems, rel, "V21", "music_fade_seconds cannot be negative")
 	for context in audio.music:
 		var track: Dictionary = audio.music[context]
 		var path := String(track.get("file", ""))

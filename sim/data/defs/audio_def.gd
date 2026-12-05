@@ -64,6 +64,11 @@ extends ContentDef
 ## on a screen that is not a press. A button the map does not name plays `ui_press`, so a
 ## screen that is rebuilt with different names loses the special sound and keeps the tap.
 @export var button_cues: Dictionary = {}
+## Run outcome (`win`, `loss`) -> the stinger that ends it. The music is out from under the
+## stinger and the lobby bed returns when it has finished.
+@export var outcome_cues: Dictionary = {}
+## How long the lobby bed takes to fade in when it comes back after a stinger, in seconds.
+@export var music_fade_seconds: float = 0.8
 
 
 ## The cue row for a sound id, or an empty dictionary.
@@ -89,3 +94,8 @@ func track(context: StringName) -> Dictionary:
 ## The cue a button plays, by the name it carries in the tree.
 func cue_for_button(button_name: StringName) -> StringName:
 	return button_cues.get(button_name, ui_press)
+
+
+## The stinger a run's outcome plays, or `&""`.
+func outcome_cue(outcome: StringName) -> StringName:
+	return outcome_cues.get(outcome, &"")
