@@ -27,7 +27,7 @@ const HEIGHT_RATIO_PORTRAIT := 0.70
 const HEIGHT_RATIO_LANDSCAPE := 0.62
 ## Card tile minimum height: roomy upright, tight on a short landscape screen so name,
 ## two lines of text and the stack count all fit above the bottom edge.
-const CARD_HEIGHT_PORTRAIT := 86.0
+const CARD_HEIGHT_PORTRAIT := 100.0
 const CARD_HEIGHT_LANDSCAPE := 112.0
 
 ## The ids on show, in the order the sheet lists them. Left card first, which is the one an
@@ -40,6 +40,7 @@ var writes: int = 0
 
 var _panel: PanelContainer = null
 var _row: BoxContainer = null
+var _scroll: ScrollContainer = null
 var _title: Label = null
 var _auto_label: Label = null
 var _bar: ProgressBar = null
@@ -223,14 +224,14 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	var rarity_key := "card.rarity.%s" % Cards.RARITY_KEYS[clampi(int(card.rarity), 0, Cards.RARITY_KEYS.size() - 1)]
 	# rarity left, stack count right, on one row: the description gets the height they saved
 	var top := UiKit.hbox(6)
-	top.add_child(UiKit.key_label(rarity_key, UiKit.SIZE_SMALL - 1, color))
+	top.add_child(UiKit.key_label(rarity_key, UiKit.SIZE_SMALL - 2, color))
 	var top_gap := Control.new()
 	top_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(top_gap)
 	var held := int(state.card_counts.get(card.id, 0))
 	var stack_params := {"n": held, "max": card.max_stacks}
-	top.add_child(UiKit.key_label("card.sheet.stacks", UiKit.SIZE_SMALL - 1, UiKit.GOLD, stack_params))
+	top.add_child(UiKit.key_label("card.sheet.stacks", UiKit.SIZE_SMALL - 2, UiKit.GOLD, stack_params))
 	box.add_child(top)
 	var card_name := UiKit.key_label(card.name_key, UiKit.SIZE_BODY, UiKit.PAPER)
 	card_name.theme_type_variation = &"LabelHead"
@@ -313,7 +314,14 @@ func _build() -> void:
 	_row.add_theme_constant_override("separation", 10)
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(_row)
+	_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# upright, three readable rows can be taller than a short phone: the list scrolls
+	_scroll = ScrollContainer.new()
+	_scroll.name = "Hand"
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.add_child(_row)
+	column.add_child(_scroll)
 
 	UiKit.used_keys.append("card.sheet.reroll")
 	resized.connect(_layout)
@@ -347,6 +355,7 @@ func _layout() -> void:
 	box.content_margin_bottom = margin
 	# upright, the three cards are rows, one under the other, each with its icon on the left
 	_row.vertical = portrait
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if portrait else ScrollContainer.SCROLL_MODE_DISABLED
 	for tile in _row.get_children():
 		(tile as Control).custom_minimum_size.y = CARD_HEIGHT_LANDSCAPE if tight else CARD_HEIGHT_PORTRAIT
 		(tile as Control).size_flags_vertical = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
