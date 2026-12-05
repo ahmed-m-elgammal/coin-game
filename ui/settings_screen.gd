@@ -22,8 +22,12 @@ var _flashing: Button = null
 var _panel: PanelContainer = null
 var _scroll: ScrollContainer = null
 var _grid: GridContainer = null
+var _back: Button = null
 
 const MARGIN := 12
+## Window heights under this use the compact row; 44 px is the smallest comfortable touch target.
+const SHORT_HEIGHT := 420.0
+const COMPACT_ROW := 44.0
 ## Height the title, the Back button and the board's padding take, in px.
 const CHROME_HEIGHT := 110.0
 const PANEL_MAX_WIDTH := 900.0
@@ -123,6 +127,7 @@ func _build() -> void:
 	back.name = "Back"
 	back.custom_minimum_size = Vector2(150.0, UiKit.TOUCH)
 	back.pressed.connect(_on_back)
+	_back = back
 	header.add_child(back)
 	resized.connect(_fit)
 	_fit()
@@ -138,7 +143,17 @@ func _fit() -> void:
 	var avail := size - Vector2(MARGIN * 2.0, MARGIN * 2.0)
 	# As many columns as the height needs to show every row without scrolling, as many as
 	# the width allows (a column is never narrower than COLUMN_MIN_WIDTH).
-	var rows_fit := maxi(1, int((avail.y - CHROME_HEIGHT) / (UiKit.TOUCH + 10.0)))
+	# Rows shrink to the smallest touch size (COMPACT_ROW) when the window is short.
+	var row_h := UiKit.TOUCH
+	if avail.y < SHORT_HEIGHT:
+		row_h = COMPACT_ROW
+	for node: Control in [_language, _sound, _music, _haptics, _battery, _shake, _flashing, _back]:
+		if node != null:
+			node.custom_minimum_size.y = row_h
+	for node: Control in [_sound, _music, _haptics, _battery, _shake, _flashing]:
+		if node != null:
+			node.custom_minimum_size.x = row_h
+	var rows_fit := maxi(1, int((avail.y - CHROME_HEIGHT) / (row_h + 10.0)))
 	var need := ceili(float(_grid.get_child_count()) / float(rows_fit))
 	var room := maxi(1, int(avail.x / COLUMN_MIN_WIDTH))
 	_grid.columns = clampi(need, 1, mini(room, 3))
