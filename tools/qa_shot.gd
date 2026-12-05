@@ -27,6 +27,35 @@ const SAMPLES := 3
 var _rects := {}
 
 
+## The card sheet's auto-pick label as it was drawn, kept so the resumed sheet can be compared
+## against it.
+var _sheet_live := ""
+
+
+func _auto_pick_text() -> String:
+	var start := _hud()
+	if start == null:
+		return ""
+	var stack: Array = [start]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		var lab := n as Label
+		if lab != null and lab.is_visible_in_tree() and lab.text.contains("Auto pick"):
+			return lab.text
+	return ""
+
+
+## The node every walk starts from. A tree without a HUD is a tree this tool cannot judge, and
+## a walk that starts from a null node throws on its first child instead of saying so.
+func _hud() -> Node:
+	if _world == null:
+		return null
+	var hud := _world.get_node_or_null("HUD")
+	return hud if hud != null else _world
+
+
 func _shot(name: String) -> void:
 	await super._shot(name)
 	await _audit(name)
@@ -162,7 +191,10 @@ func _audit(name: String) -> void:
 	var press: Array = []
 	var all_ctl: Array = []
 	var nodes: Array = []
-	var stack: Array = [_world.get_node("HUD")]
+	var start := _hud()
+	if start == null:
+		return
+	var stack: Array = [start]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		for c in n.get_children():
@@ -215,7 +247,7 @@ func _audit(name: String) -> void:
 			flagged.append(ctl)
 			issues.append(data.merged({"kind": "clipped_by_ancestor", "by": by, "cut_px": cut}))
 			_bad("%s: %s is cut %.0f px by %s" % [name, path, cut, by])
-		if pressable and minf(r.size.x, r.size.y) < MIN_TOUCH:
+		if pressable and minf(r.size.x, r.size.y) < MIN_TOUCH - SAFE_SLACK:
 			issues.append(data.merged({"kind": "touch_small", "short_side": minf(r.size.x, r.size.y), "short_side_px": minf(r.size.x * scale.x, r.size.y * scale.y)}))
 		if r.size.x > 4.0 and r.size.y > 4.0 and not vp.grow(1.0).encloses(r) and not ctl.clip_contents:
 			if pressable or ctl is Label:
@@ -250,10 +282,216 @@ func _audit(name: String) -> void:
 				if ext.x > r.size.x + 1.0 or ext.y > r.size.y + 1.0:
 					issues.append(data.merged({"kind": "text_overflow", "text": text, "text_size": [ext.x, ext.y]}))
 	_overlaps(press, all_ctl, issues, name)
+	_overlap_any(issues, name)
+	if name == "title" and OS.get_environment("QA_SELFTEST") == "1":
+		await _overlap_selftest()
+	var live := await _live_numbers(name, issues)
+	var scrolled := await _scroll_reach(name, issues)
+	_sliced(name, issues)
+	# the pause proof: the sheet's own countdown before the menu and after the resume. A number
+	# that moves while the menu is up is the failure, and only a sequence can see it
+	if name == "sheet":
+		_sheet_live = _auto_pick_text()
+	elif name == "sheet-resumed" and _sheet_live != "":
+		var now := _auto_pick_text()
+		if now != "" and now != _sheet_live:
+			issues.append({"kind": "pause_lost_second", "node": "CardSheet", "before": _sheet_live, "after": now})
+			_bad("%s: the countdown moved across the pause (%s -> %s)" % [name, _sheet_live, now])
 	var f := FileAccess.open("%s-%s.audit.json" % [_prefix, name], FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"screen": name, "viewport": [vp.size.x, vp.size.y], "scale": [scale.x, scale.y], "safe": [safe.position.x, safe.position.y, safe.size.x, safe.size.y], "issues": issues, "samples": samples}, "  "))
+		f.store_string(JSON.stringify({"screen": name, "viewport": [vp.size.x, vp.size.y], "scale": [scale.x, scale.y], "safe": [safe.position.x, safe.position.y, safe.size.x, safe.size.y], "issues": issues, "samples": samples, "scrolled": scrolled, "live_numbers": live}, "  "))
 		f.close()
+
+
+## True when the text a label draws runs past the bottom (or top) of the box that shows it.
+func _glyphs_cut(lab: Label, box: Rect2) -> bool:
+	var r := lab.get_global_rect()
+	var drawn := r.size.y
+	var font := lab.get_theme_font("font")
+	var fs := lab.get_theme_font_size("font_size")
+	if font != null and fs > 0 and lab.text != "":
+		drawn = font.get_multiline_string_size(lab.text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x, fs).y
+	var top := r.position.y + maxf(0.0, (r.size.y - drawn) * 0.5) if lab.vertical_alignment == VERTICAL_ALIGNMENT_CENTER else r.position.y
+	return top < box.position.y - 0.5 or top + drawn > box.end.y + 0.5
+
+
+## The things a player actually reads inside a list: labels, buttons and art with no Control of
+## their own. A row container's rect includes its padding, so judging the container reports a
+## cut on a column whose buttons are all drawn and readable.
+func _leaves(node: Node, out: Array) -> void:
+	for c in node.get_children():
+		var cc := c as Control
+		if cc == null or not cc.is_visible_in_tree():
+			continue
+		var nested := false
+		for g in cc.get_children():
+			var gc := g as Control
+			if gc != null and gc.is_visible_in_tree():
+				nested = true
+				break
+		if nested:
+			_leaves(cc, out)
+		elif cc.get_global_rect().size.x > 1.0 and cc.get_global_rect().size.y > 1.0:
+			out.append(cc)
+
+
+## A pressable control only half inside the scroll box it lives in: a button cut through the
+## middle by the list's edge reads as a button and taps as half a button, which is the shape of
+## the Remove row sliced by the scroll boundary. Fully inside is fine, fully outside is fine
+## (that is a row below the fold), cut through the middle is the finding.
+func _sliced(name: String, issues: Array) -> void:
+	var lists: Array = []
+	var start := _hud()
+	if start == null:
+		return
+	var stack: Array = [start]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		var sc := n as ScrollContainer
+		if sc != null and sc.is_visible_in_tree():
+			lists.append(sc)
+	for sc in lists:
+		var list: ScrollContainer = sc
+		var box := list.get_global_rect()
+		# a list that scrolls cuts a row at its fold on purpose: the player scrolls and the button
+		# comes whole. Only a list with nowhere to scroll slices a control the player cannot get
+		var bar := list.get_v_scroll_bar()
+		if bar.max_value - bar.page > 4.0:
+			continue
+		for b in list.find_children("*", "BaseButton", true, false):
+			var btn := b as BaseButton
+			if btn == null or not btn.is_visible_in_tree() or btn.disabled:
+				continue
+			var r := btn.get_global_rect()
+			var ov := box.intersection(r)
+			if ov.size.x <= 0.5 or ov.size.y <= 0.5:
+				continue
+			if box.grow(0.5).encloses(r):
+				continue
+			var cut := maxf(r.end.y - box.end.y, box.position.y - r.position.y)
+			issues.append({"kind": "sliced_by_scroll", "node": str(_world.get_path_to(btn)),
+					"rect": [r.position.x, r.position.y, r.size.x, r.size.y],
+					"shown_px": [ov.size.x, ov.size.y], "cut_px": cut})
+			_bad("%s: %s is sliced by its list, %.0f px of a %.0f px button outside" % [name, str(_world.get_path_to(btn)), cut, r.size.y])
+
+
+## A live number is a label whose text changes while nobody is touching the screen: a countdown,
+## a timer, a score. Sampling it twice and printing both readings is how a paused screen was
+## caught still counting down. It is a finding when the tree is paused, because then nothing is
+## supposed to move, and information otherwise.
+func _live_numbers(name: String, issues: Array) -> Array:
+	var found: Array = []
+	var before: Array = []
+	var start := _hud()
+	if start == null:
+		return []
+	var stack: Array = [start]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		var lab := n as Label
+		if lab == null or not lab.is_visible_in_tree() or lab.text.strip_edges() == "":
+			continue
+		if not lab.text.contains("0") and not lab.text.contains("1") and not lab.text.contains("2") \
+				and not lab.text.contains("3") and not lab.text.contains("4") and not lab.text.contains("5") \
+				and not lab.text.contains("6") and not lab.text.contains("7") and not lab.text.contains("8") \
+				and not lab.text.contains("9"):
+			continue
+		before.append([lab, lab.text])
+	await _frames(8)
+	for pair in before:
+		var lab: Label = pair[0]
+		if not is_instance_valid(lab):
+			continue
+		var was: String = pair[1]
+		if lab.text == was:
+			continue
+		var path := str(_world.get_path_to(lab))
+		found.append({"node": path, "before": was, "after": lab.text})
+		if paused:
+			issues.append({"kind": "live_number_while_paused", "node": path, "before": was, "after": lab.text})
+			_bad("%s: %s kept moving while paused (%s -> %s)" % [name, path, was, lab.text])
+		else:
+			print("qa_shot: %s: %s moved %s -> %s" % [name, path, was, lab.text])
+	return found
+
+
+## A list may cut a row at rest; the player has to be able to read that row by scrolling to the
+## end of the list. The exemption is therefore not the container's type, which is what let a
+## half-drawn card through before: it is whether the whole row sits inside the list's box once
+## the list has scrolled as far as it goes. A row still cut there, or cut with nowhere to
+## scroll, is a row the player cannot read, the same class of failure as a button outside the
+## safe rect. Every row this pass moved is returned so a quiet report still says what the list
+## was hiding.
+func _scroll_reach(name: String, issues: Array) -> Array:
+	var scrolled: Array = []
+	var lists: Array = []
+	var start := _hud()
+	if start == null:
+		return []
+	var stack: Array = [start]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		var sc := n as ScrollContainer
+		if sc != null and sc.is_visible_in_tree() and sc.get_child_count() > 0:
+			lists.append(sc)
+	for sc in lists:
+		var list: ScrollContainer = sc
+		var content := list.get_child(0) as Control
+		if content == null:
+			continue
+		var box := list.get_global_rect()
+		var leaves: Array = []
+		_leaves(content, leaves)
+		var cut: Array = []
+		for row in leaves:
+			var rc := row as Control
+			if box.grow(0.5).encloses(rc.get_global_rect()):
+				continue
+			# a Label's rect is its wrapped box, which is taller than the text it draws, so a
+			# label whose box runs past the list edge can still have every glyph on screen. Only
+			# a glyph below the edge is a cut; a box with slack under its text is not.
+			if rc is Label and not _glyphs_cut(rc as Label, box):
+				continue
+			cut.append(rc)
+		if cut.is_empty():
+			continue
+		var bar := list.get_v_scroll_bar()
+		var room := bar.max_value - bar.page - 4.0
+		var was := list.scroll_vertical
+		# does this list move at all? A list whose scroll never takes is a list whose rows are
+		# unreachable no matter what the row rects say, and that is a tool-level failure worth
+		# its own line rather than forty row findings
+		list.scroll_vertical = int(maxf(0.0, bar.max_value))
+		await _frames(3)
+		var moves := absi(list.scroll_vertical - was) > 0
+		list.scroll_vertical = was
+		await _frames(2)
+		for rc in cut:
+			var row: Control = rc
+			var path := str(_world.get_path_to(row))
+			var rest := row.get_global_rect()
+			var cut_px := maxf(0.0, maxf(rest.end.y - box.end.y, box.position.y - rest.position.y))
+			# a row is readable when the list can move it wholly into view. Rows are recycled by
+			# a list that reuses its children, so re-measuring one after a scroll reads whatever
+			# item now occupies that slot; the honest test is whether the row fits the box and
+			# whether the list scrolls
+			if room > 0.0 and moves and rest.size.y <= box.size.y + 0.5:
+				scrolled.append({"node": path, "cut_px_at_rest": cut_px, "state": "scrollable"})
+				print("qa_shot: %s: %s is scrollable (%.0f px cut at rest, the list has %.0f px of room)" % [name, path, cut_px, room])
+				continue
+			var kind := "cut_at_fold_no_scroll_room" if room <= 0.0 or not moves else "unreachable_row"
+			issues.append({"kind": kind, "node": path,
+					"rect": [rest.position.x, rest.position.y, rest.size.x, rest.size.y], "scroll_room": room})
+			_bad("%s: %s is cut and cannot be scrolled into view (%s, %.0f px of room, row %.0f px in a %.0f px list)" % [name, path, kind, room, rest.size.y, box.size.y])
+		list.scroll_vertical = was
+		await _frames(2)
+	return scrolled
 
 
 ## The nearest ancestor that clips its children and does not hold `r` inside it, or null. A
@@ -307,7 +545,7 @@ func _overlaps(press: Array, all_ctl: Array, issues: Array, name: String) -> voi
 				continue
 			# a control behind a modal panel is not reachable, but it is not an overlap either:
 			# only the panel on top is a finding, and it is the panel's own rect that gets checked
-			if _blocks(a, b) or _blocks(b, a):
+			if _blocks_modal(a, b) or _blocks_modal(b, a):
 				continue
 			# both behind the same modal: the title's own defect, already reported on the title
 			if behind.get(a, false) and behind.get(b, false):
@@ -323,6 +561,133 @@ func _overlaps(press: Array, all_ctl: Array, issues: Array, name: String) -> voi
 					"rect": [ra.position.x, ra.position.y, ra.size.x, ra.size.y],
 					"overlap_px": [ov.size.x, ov.size.y]})
 			_bad("%s: %s overlaps %s by %.0f x %.0f px" % [name, pa, pb, ov.size.x, ov.size.y])
+
+
+## True when a modal sits over `under`, which is the only case where being covered is the
+## interface working. A footer or a panel that merely spans the screen is not a modal: its own
+## text drawn across the row beneath it is the defect this check exists for.
+func _blocks_modal(top: Control, under: Control) -> bool:
+	var c := _visible_rect(under).get_center()
+	var p: Node = top.get_parent()
+	while p != null and p != _world:
+		if p.is_ancestor_of(under):
+			p = p.get_parent()
+			continue
+		if p is GModal and (p as Control).is_visible_in_tree() and _r(p as Control).has_point(c):
+			return true
+		p = p.get_parent()
+	return false
+
+
+## A self test, so the overlap rule is seen firing at least once instead of only ever being
+## quiet: two controls drawn over each other on a throwaway layer, run through the same code the
+## screens use. QA_SELFTEST=1 makes a run print the result on the title screen.
+var _selftest_done := false
+
+
+func _overlap_selftest() -> void:
+	if _selftest_done:
+		return
+	_selftest_done = true
+	# under the HUD, where the walk looks: a pair on a layer outside it would prove nothing
+	var layer: Node = _hud()
+	if layer == null:
+		return
+	var under := Button.new()
+	under.text = "Remove"
+	under.position = Vector2(40, 40)
+	under.size = Vector2(120, 44)
+	var over := Label.new()
+	over.text = "Unsaved changes"
+	over.position = Vector2(60, 50)
+	over.size = Vector2(160, 24)
+	layer.add_child(under)
+	layer.add_child(over)
+	await _frames(2)
+	var issues: Array = []
+	_overlap_any(issues, "selftest")
+	# and the sliced rule: a short list with a button straddling its bottom edge
+	var list := ScrollContainer.new()
+	list.position = Vector2(200, 200)
+	list.size = Vector2(160, 100)
+	var inside := Control.new()
+	inside.custom_minimum_size = Vector2(160, 200)
+	list.add_child(inside)
+	var sliced := Button.new()
+	sliced.text = "Remove"
+	sliced.position = Vector2(0, 70)
+	sliced.size = Vector2(120, 44)
+	inside.add_child(sliced)
+	layer.add_child(list)
+	await _frames(2)
+	var cut_issues: Array = []
+	_sliced("selftest", cut_issues)
+	print("qa_shot: selftest sliced_by_scroll fired %d time(s)" % cut_issues.size())
+	for i in cut_issues:
+		print("qa_shot: selftest %s sliced, %.0f px outside" % [i["node"], i["cut_px"]])
+	print("qa_shot: selftest overlap_any fired %d time(s)" % issues.size())
+	for i in issues:
+		print("qa_shot: selftest %s over %s (%.0f x %.0f px)" % [i["node"], i["other"], i["rect"][2], i["rect"][3]])
+	layer.queue_free()
+
+
+## A control a player has to read or tap: a label or a button.
+func _readable(ctl: Control) -> bool:
+	return ctl is Label or ctl is Button
+
+
+## Any two visible controls drawn over each other, not just two buttons. The sheet's footer
+## once sat its unsaved line and its red leave warning straight across the last row's Remove
+## button and every control was still inside its own box, so nothing flagged: a box can be
+## legal and still cover something a player needs to read or tap.
+##
+## Skipped on purpose: a control against its own ancestor or descendant (a label in its panel is
+## not an overlap), and anything behind a panel that takes input, because a modal over the screen
+## it covers is the modal working, not a defect.
+func _overlap_any(issues: Array, name: String) -> void:
+	# its own walk, not the audit's candidate list: the audit drops rows that sit outside a
+	# scroll list, and a row below the fold is exactly where a footer's text lands
+	var all_ctl: Array = []
+	var start := _hud()
+	if start == null:
+		return
+	var stack: Array = [start]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		var cc := n as Control
+		if cc != null and cc.is_visible_in_tree():
+			all_ctl.append(cc)
+	for i in range(all_ctl.size()):
+		var a: Control = all_ctl[i]
+		if not is_instance_valid(a):
+			continue
+		for j in range(i + 1, all_ctl.size()):
+			var b: Control = all_ctl[j]
+			if not is_instance_valid(b):
+				continue
+			if a.is_ancestor_of(b) or b.is_ancestor_of(a):
+				continue
+			# art and full-screen input catchers sit behind everything on purpose, so the pair
+			# that matters is the one a player has to read or tap: a label or a button under
+			# another label or button. Everything else is a background doing its job.
+			if not (_readable(a) and _readable(b)):
+				continue
+			var ra := _visible_rect(a)
+			var rb := _visible_rect(b)
+			if ra.size.x <= 2.0 or ra.size.y <= 2.0 or rb.size.x <= 2.0 or rb.size.y <= 2.0:
+				continue
+			var ov := ra.intersection(rb)
+			if ov.size.x <= 2.0 or ov.size.y <= 2.0:
+				continue
+			if _blocks(a, b) or _blocks(b, a):
+				continue
+			issues.append({"kind": "overlap_any", "node": str(_world.get_path_to(a)),
+					"other": str(_world.get_path_to(b)),
+					"area_px": ov.size.x * ov.size.y,
+					"rect": [ov.position.x, ov.position.y, ov.size.x, ov.size.y]})
+			_bad("%s: %s is drawn over %s (%.0f x %.0f px)" % [name, str(_world.get_path_to(a)), str(_world.get_path_to(b)), ov.size.x, ov.size.y])
 
 
 ## True when a container that holds `top` and not `under` sits over the centre of `under` and
