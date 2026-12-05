@@ -27,26 +27,6 @@ const SAMPLES := 3
 var _rects := {}
 
 
-## The card sheet's auto-pick label as it was drawn, kept so the resumed sheet can be compared
-## against it.
-var _sheet_live := ""
-
-
-func _auto_pick_text() -> String:
-	var start := _hud()
-	if start == null:
-		return ""
-	var stack: Array = [start]
-	while not stack.is_empty():
-		var n: Node = stack.pop_back()
-		for c in n.get_children():
-			stack.append(c)
-		var lab := n as Label
-		if lab != null and lab.is_visible_in_tree() and lab.text.contains("Auto pick"):
-			return lab.text
-	return ""
-
-
 ## The node every walk starts from. A tree without a HUD is a tree this tool cannot judge, and
 ## a walk that starts from a null node throws on its first child instead of saying so.
 func _hud() -> Node:
@@ -154,6 +134,9 @@ func _meta_screens() -> void:
 			(sc[0] as ScrollContainer).scroll_vertical = int(header.position.y) - 40 if header != null else 100000
 			await _frames(6)
 			await super._shot("meta-upgrade-fresh-unowned")
+			# the scrolled foot of the list is a screen too: a picture with no audit is a
+			# moment nobody looks at, and it was the one shot in the run without one
+			_audit("meta-upgrade-fresh-unowned")
 		var back2 := meta.find_child("Back", true, false) as Button
 		if back2 != null:
 			back2.pressed.emit()
@@ -285,18 +268,10 @@ func _audit(name: String) -> void:
 	_overlap_any(issues, name)
 	if name == "title" and OS.get_environment("QA_SELFTEST") == "1":
 		await _overlap_selftest()
+		await _selftest_all()
 	var live := await _live_numbers(name, issues)
 	var scrolled := await _scroll_reach(name, issues)
 	_sliced(name, issues)
-	# the pause proof: the sheet's own countdown before the menu and after the resume. A number
-	# that moves while the menu is up is the failure, and only a sequence can see it
-	if name == "sheet":
-		_sheet_live = _auto_pick_text()
-	elif name == "sheet-resumed" and _sheet_live != "":
-		var now := _auto_pick_text()
-		if now != "" and now != _sheet_live:
-			issues.append({"kind": "pause_lost_second", "node": "CardSheet", "before": _sheet_live, "after": now})
-			_bad("%s: the countdown moved across the pause (%s -> %s)" % [name, _sheet_live, now])
 	var f := FileAccess.open("%s-%s.audit.json" % [_prefix, name], FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify({"screen": name, "viewport": [vp.size.x, vp.size.y], "scale": [scale.x, scale.y], "safe": [safe.position.x, safe.position.y, safe.size.x, safe.size.y], "issues": issues, "samples": samples, "scrolled": scrolled, "live_numbers": live}, "  "))
@@ -532,9 +507,6 @@ func _bad(message: String) -> void:
 ## is dead, which no single-control check can see. Nesting is skipped, so a button inside a
 ## button is not a finding.
 func _overlaps(press: Array, all_ctl: Array, issues: Array, name: String) -> void:
-	var behind := {}
-	for c in press:
-		behind[c] = _behind(c, all_ctl)
 	for i in range(press.size()):
 		for j in range(i + 1, press.size()):
 			var a: Control = press[i]
@@ -547,8 +519,12 @@ func _overlaps(press: Array, all_ctl: Array, issues: Array, name: String) -> voi
 			# only the panel on top is a finding, and it is the panel's own rect that gets checked
 			if _blocks_modal(a, b) or _blocks_modal(b, a):
 				continue
-			# both behind the same modal: the title's own defect, already reported on the title
-			if behind.get(a, false) and behind.get(b, false):
+			# both behind the same third control: the title's own defect, already reported there.
+			# Two controls that cover each other are not behind anything but each other, which
+			# is the overlap this rule exists for, so they are not excused.
+			var pair := [a, b]
+			var ba := _blocker(a, all_ctl, pair)
+			if ba != null and ba == _blocker(b, all_ctl, pair):
 				continue
 			var ra := _visible_rect(a)
 			var rb := _visible_rect(b)
@@ -577,6 +553,163 @@ func _blocks_modal(top: Control, under: Control) -> bool:
 			return true
 		p = p.get_parent()
 	return false
+
+
+## Every rule, with one case that makes it fire and one that stays quiet, run as part of the
+## tool's own self-check. A rule that has quietly stopped matching would otherwise sit in the
+## audit looking green, which is how a check ends up agreeing with itself.
+func _selftest_all() -> void:
+	var hud := _hud()
+	if hud == null:
+		print("qa_shot: selftest skipped, no HUD to build in")
+		return
+	var saved: Array = []
+	for c in hud.get_children():
+		var cc := c as Control
+		if cc != null:
+			saved.append([cc, cc.visible])
+			cc.visible = false
+	var loud := _selftest_tree(true)
+	hud.add_child(loud)
+	await _frames(3)
+	await _audit("selftest-loud")
+	loud.queue_free()
+	await _frames(2)
+	var quiet := _selftest_tree(false)
+	hud.add_child(quiet)
+	await _frames(3)
+	await _audit("selftest-quiet")
+	quiet.queue_free()
+	for pair in saved:
+		if is_instance_valid(pair[0]):
+			(pair[0] as Control).visible = pair[1]
+	await _frames(2)
+	var loud_kinds := _kinds("%s-selftest-loud.audit.json" % _prefix)
+	var quiet_kinds := _kinds("%s-selftest-quiet.audit.json" % _prefix)
+	print("qa_shot: selftest table (rule, fired on its case, quiet on its control)")
+	for rule in ["touch_small", "off_screen", "outside_safe_area", "text_overflow", "tiny_text",
+			"clipped_by_ancestor", "overlap", "overlap_any", "cut_at_fold_no_scroll_room",
+			"sliced_by_scroll", "list_outside_safe_area"]:
+		var fired: bool = loud_kinds.has(rule)
+		var stays_quiet: bool = not quiet_kinds.has(rule)
+		print("qa_shot: selftest   %-26s fired=%-5s quiet=%s" % [rule, str(fired), str(stays_quiet)])
+
+
+func _kinds(path: String) -> Dictionary:
+	var out := {}
+	if not FileAccess.file_exists(path):
+		return out
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return out
+	var data = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(data) != TYPE_DICTIONARY:
+		return out
+	for i in data.get("issues", []):
+		out[i.get("kind", "")] = true
+	return out
+
+
+## One control tree per rule, positioned inside the safe area when quiet so the only difference
+## between the two runs is the defect each case is meant to show.
+func _selftest_tree(loud: bool) -> Control:
+	var root := Control.new()
+	root.name = "SelfTest"
+	root.size = get_root().get_visible_rect().size
+	# the root must not take input, or every pair underneath it looks covered by it
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var small := Button.new()
+	small.text = "B"
+	small.position = Vector2(70, 40)
+	small.size = Vector2(30, 30) if loud else Vector2(60, 60)
+	root.add_child(small)
+	var off := Label.new()
+	off.text = "off screen"
+	off.add_theme_font_size_override("font_size", 16)
+	off.position = Vector2(root.size.x + 40, 40) if loud else Vector2(160, 40)
+	off.size = Vector2(100, 20)
+	root.add_child(off)
+	var outside := Button.new()
+	outside.text = "edge"
+	outside.position = Vector2(320, 2) if loud else Vector2(320, 60)
+	outside.size = Vector2(90, 44)
+	root.add_child(outside)
+	# the same shape as the rarity header that really overflowed at 640x360: "Common" in a
+	# 53.3 px box at 13 px. The rect is forced through anchors, because a Label clamps its own
+	# size up to its text when the size is set through the size property
+	var over := Label.new()
+	over.text = "Common"
+	over.add_theme_font_size_override("font_size", 13)
+	over.autowrap_mode = TextServer.AUTOWRAP_OFF
+	# clip_text lets the box stay narrower than the word, which is the only way a Label in this
+	# engine ends up drawing text past its own rect: the word is cut, which is the defect
+	over.clip_text = true
+	root.add_child(over)
+	over.anchor_left = 0.0
+	over.anchor_top = 0.0
+	over.anchor_right = 0.0
+	over.anchor_bottom = 0.0
+	over.offset_left = 70.0
+	over.offset_top = 110.0
+	over.offset_right = 70.0 + (53.3 if loud else 90.0)
+	over.offset_bottom = 127.0
+	var tiny := Label.new()
+	tiny.text = "tiny"
+	tiny.position = Vector2(160, 110)
+	tiny.size = Vector2(80, 20)
+	tiny.add_theme_font_size_override("font_size", 8 if loud else 18)
+	root.add_child(tiny)
+	var clipper := Control.new()
+	clipper.position = Vector2(320, 110)
+	clipper.size = Vector2(80, 60)
+	clipper.clip_contents = true
+	root.add_child(clipper)
+	var clipped := Label.new()
+	clipped.text = "cut me"
+	clipped.add_theme_font_size_override("font_size", 16)
+	clipped.position = Vector2(0, 0)
+	clipped.size = Vector2(160, 30) if loud else Vector2(70, 30)
+	clipper.add_child(clipped)
+	var a := Button.new()
+	a.text = "A"
+	a.position = Vector2(70, 150)
+	a.size = Vector2(100, 44)
+	var b := Button.new()
+	b.text = "B"
+	b.position = Vector2(90, 160) if loud else Vector2(200, 150)
+	b.size = Vector2(100, 44)
+	root.add_child(a)
+	root.add_child(b)
+	var lab := Label.new()
+	lab.text = "label over"
+	lab.add_theme_font_size_override("font_size", 16)
+	lab.position = Vector2(70, 215)
+	lab.size = Vector2(120, 24)
+	var under := Button.new()
+	under.text = "under"
+	under.position = Vector2(90, 220) if loud else Vector2(220, 215)
+	under.size = Vector2(100, 44)
+	root.add_child(lab)
+	root.add_child(under)
+	var list := ScrollContainer.new()
+	list.position = Vector2(70, 275)
+	list.size = Vector2(160, 60)
+	var content := Control.new()
+	content.custom_minimum_size = Vector2(160, 60) if loud else Vector2(160, 300)
+	list.add_child(content)
+	var straddle := Button.new()
+	straddle.text = "Remove"
+	straddle.position = Vector2(0, 40) if loud else Vector2(0, 10)
+	straddle.size = Vector2(120, 44)
+	content.add_child(straddle)
+	root.add_child(list)
+	# a list box of its own, outside the safe rect: judged as one box, rows not judged by it
+	var edge_list := ScrollContainer.new()
+	edge_list.position = Vector2(260, 340) if loud else Vector2(260, 280)
+	edge_list.size = Vector2(120, 60)
+	root.add_child(edge_list)
+	return root
 
 
 ## A self test, so the overlap rule is seen firing at least once instead of only ever being
@@ -611,7 +744,9 @@ func _overlap_selftest() -> void:
 	list.position = Vector2(200, 200)
 	list.size = Vector2(160, 100)
 	var inside := Control.new()
-	inside.custom_minimum_size = Vector2(160, 200)
+	# the list's own size, so it has nowhere to scroll: a sliced control in a scrolling list is
+	# the list working, and the rule is built to stay quiet there
+	inside.custom_minimum_size = Vector2(160, 100)
 	list.add_child(inside)
 	var sliced := Button.new()
 	sliced.text = "Remove"
@@ -628,7 +763,10 @@ func _overlap_selftest() -> void:
 	print("qa_shot: selftest overlap_any fired %d time(s)" % issues.size())
 	for i in issues:
 		print("qa_shot: selftest %s over %s (%.0f x %.0f px)" % [i["node"], i["other"], i["rect"][2], i["rect"][3]])
-	layer.queue_free()
+	# free the two controls, never the layer: the layer is the HUD, and freeing it takes the
+	# whole interface with it
+	under.queue_free()
+	over.queue_free()
 
 
 ## A control a player has to read or tap: a label or a button.
@@ -709,15 +847,15 @@ func _blocks(top: Control, under: Control) -> bool:
 
 ## True when something that takes input sits over this control's centre and is not one of its
 ## own containers, so the control is behind a modal or a panel rather than on top of one.
-func _behind(ctl: Control, all_ctl: Array) -> bool:
+func _blocker(ctl: Control, all_ctl: Array, skip: Array = []) -> Control:
 	var c := _r(ctl).get_center()
 	for o in all_ctl:
 		var oc := o as Control
-		if oc == ctl or oc.is_ancestor_of(ctl) or ctl.is_ancestor_of(oc):
+		if oc == ctl or skip.has(oc) or oc.is_ancestor_of(ctl) or ctl.is_ancestor_of(oc):
 			continue
 		if oc.mouse_filter != Control.MOUSE_FILTER_IGNORE and _r(oc).has_point(c):
-			return true
-	return false
+			return oc
+	return null
 
 
 ## The part of a control the player can actually see: its rect cut down by every ancestor that

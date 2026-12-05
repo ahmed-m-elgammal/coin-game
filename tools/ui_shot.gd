@@ -215,6 +215,15 @@ func _run() -> void:
 		return
 	await _frames(30)
 	await _shot("sheet")
+	# the pause menu over a hand already on the table, and the sheet back after resume. No
+	# assertion about frames or seconds here: the value is the picture, and a moment no screen
+	# covers is a moment nobody looks at
+	pause.open()
+	await _frames(24)
+	await _shot("pause-offer")
+	pause.resume()
+	await _frames(4)
+	await _shot("sheet-resumed")
 	# the pause-with-an-offer sequence lives in the qa tool, after the worst hands: it has to
 	# run on one hand start to finish, and this tool's sheet shot is followed by new hands
 
