@@ -103,8 +103,8 @@ long pole; see `docs/ASSETS.md` for the count.
 
 | ID | Task | Days | Deps | Done when | Gate | Status |
 |---|---|---|---|---|---|---|
-| T4.1 | `RunDef` and `ThreatDef` loading, the 20-wave run, mini bosses at 5/10/15, final boss at 20, run end states | 3 | T3.2, T2.4 | The bench plays a full 20-wave run of tier 0 with the boss and records a win or a death | D4 | partial: built on `feat/e4-runs`, 6 of 6 seeds win at wave 20; not on `main` yet |
-| T4.2 | Card offers at waves 3/6/9/12/15/18, the deck draw with the guaranteed untaken card, reroll pricing | 2 | T4.1 | Six offers per run, the reroll price follows `reroll_base + wave` times `reroll_mult`, and the bench uses the same path as the UI | - | partial: built on `feat/e4-runs`, 6 offers per run in the bench and `tests/test_runs.gd` passes; not on `main` yet |
+| T4.1 | `RunDef` and `ThreatDef` loading, the 20-wave run, mini bosses at 5/10/15, final boss at 20, run end states | 3 | T3.2, T2.4 | The bench plays a full 20-wave run of tier 0 with the boss and records a win or a death | D4 | done |
+| T4.2 | Card offers at waves 3/6/9/12/15/18, the deck draw with the guaranteed untaken card, reroll pricing | 2 | T4.1 | Six offers per run, the reroll price follows `reroll_base + wave` times `reroll_mult`, and the bench uses the same path as the UI | - | done |
 
 ## E5. World and render (10 days)
 
