@@ -110,6 +110,11 @@ jobs:
           set -euo pipefail
           python3 tools/strip_clips.py
 
+      - name: Subset the display font to the glyphs the game draws
+        run: |
+          set -euo pipefail
+          python3 tools/subset_fonts.py
+
       - name: Import project assets
         run: |
           set -euo pipefail
