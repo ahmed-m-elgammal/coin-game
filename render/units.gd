@@ -1,0 +1,113 @@
+## UnitView: one animated character in the world.
+##
+## It owns the three things that go wrong when a GLB lands in a 3D game: the import scale (the
+## prototype's numbers stay in one table, so an art change is one number and never a re-import,
+## port plan 2.5 trap 11), the facing convention (the KayKit rigs face +Z, so the yaw is
+## atan2(x, z)), and the clip (the rigs ship their animations in separate GLB libraries, so the
+## clips are copied into this unit's AnimationPlayer at load).
+##
+## Nothing here reads the simulation, and nothing here holds a balance number.
+class_name UnitView
+extends Node3D
+
+## Import scales from the prototype (port plan 2.5). Applied to the scene root, never to the
+## imported file, so re-importing a GLB cannot change how big a unit is.
+const SCALE := {
+	&"rogue": 0.46,
+	&"skeleton": 0.44,
+	&"minion": 0.4,
+	&"boss": 0.8,
+	&"bat": 0.0016,   # the bat came from FBX in centimetres: 0.16 cm, not a typo
+	&"wolf": 0.19,
+	&"peon": 1.25,
+	&"towers": 0.95,
+	&"castle": 0.72,
+}
+
+## Clip name this unit plays -> the clip name inside the imported animation library.
+const CLIPS := {
+	&"run": &"Running_A",
+	&"idle": &"Idle_A",
+}
+
+@export var unit_id: StringName = &"rogue"
+## The imported model, a child of this node. Scaled, never edited.
+@export var model: Node3D
+@export var animation_player: AnimationPlayer
+## Animation library GLBs (the KayKit rigs ship them separately from the meshes).
+@export var clip_sources: Array[PackedScene] = []
+## How fast the unit turns to face a new direction, in radians-ish per second at 60 fps.
+@export var turn_rate := 14.0
+
+var _moving := false
+
+
+func _ready() -> void:
+	if model != null:
+		model.scale = Vector3.ONE * float(SCALE.get(unit_id, 1.0))
+	_build_clips()
+	_play(&"idle")
+
+
+## Point a node at a world position, in the ground plane. The KayKit rigs face +Z, which is
+## why the yaw is atan2(x, z) with no offset; a model that faces another way gets one passed in.
+static func face_towards(node: Node3D, target: Vector3, yaw_offset := 0.0) -> void:
+	var d := target - node.global_position
+	d.y = 0.0
+	if d.length_squared() < 1e-8:
+		return
+	node.rotation.y = atan2(d.x, d.z) + yaw_offset
+
+
+## The same turn, eased, which is what the prototype does while walking (lerpAngle at dt * 14).
+func face_towards_smooth(target: Vector3, delta: float) -> void:
+	var d := target - global_position
+	d.y = 0.0
+	if d.length_squared() < 1e-8:
+		return
+	rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), minf(1.0, delta * turn_rate))
+
+
+## Swap between the run loop and the idle loop. Idempotent: calling it every frame is free.
+func set_moving(moving: bool) -> void:
+	if moving == _moving:
+		return
+	_moving = moving
+	_play(&"run" if moving else &"idle")
+
+
+func _play(clip: StringName) -> void:
+	if animation_player != null and animation_player.has_animation(clip):
+		animation_player.play(clip)
+
+
+## Copies the clips this unit needs out of the animation library GLBs into one library on the
+## unit's own AnimationPlayer, looping. Track paths in the library are relative to the library
+## scene root ("Skeleton3D:bone"), so the player's root_node is pointed at this unit's model.
+func _build_clips() -> void:
+	if animation_player == null:
+		return
+	var library := AnimationLibrary.new()
+	for source in clip_sources:
+		if source == null:
+			continue
+		var holder := source.instantiate()
+		var source_player := holder.get_node_or_null("AnimationPlayer") as AnimationPlayer
+		if source_player == null:
+			push_error("UnitView: %s has no AnimationPlayer" % source.resource_path)
+			holder.free()
+			continue
+		for play_as: StringName in CLIPS:
+			var clip_in_source: StringName = CLIPS[play_as]
+			if not source_player.has_animation(clip_in_source):
+				continue
+			var anim := source_player.get_animation(clip_in_source).duplicate() as Animation
+			anim.loop_mode = Animation.LOOP_LINEAR
+			library.add_animation(play_as, anim)
+		holder.free()
+	if library.get_animation_list().is_empty():
+		push_error("UnitView: no clips found in the configured clip_sources")
+		return
+	animation_player.add_animation_library(&"", library)
+	if model != null:
+		animation_player.root_node = animation_player.get_path_to(model)
