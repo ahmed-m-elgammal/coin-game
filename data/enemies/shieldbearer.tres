@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/enemy_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"shieldbearer"
+schema_version = 1
+name_key = "enemy.shieldbearer.name"
+icon_path = "res://assets/icons/enemies/enemy_shieldbearer.png"
+scene_path = "res://scenes/units/enemies/enemy_warrior.tscn"
+tier = 1
+from_wave = 7
+hp_mult = 1.6
+speed_mult = 0.9
+value_mult = 1.3
+radius = 0.3
+damage = 1.0
+share_start = 0.12
+share_growth = 0.01
+share_max = 0.2
+flying = false
+fly_height = 0
+armour = 2
+undead = false
+target = 0
+casts_heal = false
+roll_rank = 4

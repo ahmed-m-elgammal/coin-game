@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/behaviour.gd" id="2"]
+
+[sub_resource type="Resource" id="Behaviour_1"]
+script = ExtResource("2")
+kind = 6
+value = 0.6
+interval = 0
+duration = 0
+radius = 0
+cap = 0
+
+[resource]
+script = ExtResource("1")
+id = &"golem"
+schema_version = 1
+name_key = "enemy.golem.name"
+icon_path = "res://assets/icons/enemies/enemy_golem.png"
+scene_path = "res://scenes/units/enemies/enemy_warrior.tscn"
+tier = 2
+from_wave = 7
+hp_mult = 6.0
+speed_mult = 0.55
+value_mult = 4.0
+radius = 0.45
+damage = 1.0
+share_start = 0.06
+share_growth = 0.0
+share_max = 0.06
+flying = false
+fly_height = 0
+armour = 4
+undead = false
+target = 0
+behaviours = Array[ExtResource("2")]([SubResource("Behaviour_1")])
+casts_heal = false
+roll_rank = 5

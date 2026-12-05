@@ -244,3 +244,13 @@ leveling.locked,Locked: clear threat {n} to open it,Bloqueado: supera la amenaza
 leveling.max,Already at the top level,Ya está en el nivel máximo
 leveling.gold,Needs {n} more gold,Faltan {n} de oro
 leveling.copies,Needs {n} more copies,Faltan {n} copias
+threat.tier_01.name,Lean Pockets,Bolsillos flacos
+enemy.shieldbearer.name,Shieldbearer,Escudero
+boss.shield_captain.name,Shield Captain,Capitán escudo
+threat.tier_02.name,Thick Hides,Pieles gruesas
+enemy.golem.name,Golem,Gólem
+boss.golem_heart.name,Golem Heart,Corazón de gólem
+threat.tier_03.name,Swarm,Enjambre
+enemy.necromancer.name,Necromancer,Nigromante
+boss.grave_lord.name,Grave Lord,Señor de las tumbas
+
