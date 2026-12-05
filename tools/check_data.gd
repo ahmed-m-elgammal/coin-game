@@ -18,7 +18,9 @@ extends SceneTree
 ##   C3  nothing lives under data/ that is not a known category
 ##   V1  id is unique in its category and maps to the file name: id.to_snake_case() == basename
 ##   V2  required strings are present and non-empty
-##   V9  icon_path and scene_path point at files that exist
+##   V9  icon_path and scene_path point at files that exist, once the folder they live in has
+##       a file in it; before that they are a warning, because a scene or model that E5 has
+##       not built yet is declared and not missing. sim/data/validator.gd applies the same rule.
 ##   V8  every name_key and desc_key exists in data/i18n/strings.csv, every language filled
 ##
 ## V1 as written in the architecture ("id equals the file basename in snake_case") and the
@@ -107,9 +109,17 @@ func _skip(reason: String) -> void:
 
 
 func _report() -> int:
+	var printed: Dictionary = {}
 	for w in warnings:
+		if printed.has(w):
+			continue
+		printed[w] = true
 		print(w)
 	for p in problems:
+		# the structural pass above and the validator can both see one broken file; say it once
+		if printed.has(p):
+			continue
+		printed[p] = true
 		print(p)
 	if problems.is_empty():
 		print("check_data: %d files in %d categories, 0 problems" % [files_checked, categories_seen])
@@ -244,8 +254,12 @@ func _check_resource(rel: String, category: String, expected_script: String, nee
 			continue
 		if not path_value.begins_with("res://"):
 			_problem(rel, "V9", "%s \"%s\" is not a res:// path" % [asset_field, path_value])
-		elif not FileAccess.file_exists(path_value):
+		elif FileAccess.file_exists(path_value):
+			pass
+		elif _dir_has_files(path_value.get_base_dir()):
 			_problem(rel, "V9", "%s \"%s\" does not exist" % [asset_field, path_value])
+		else:
+			_warn(rel, "V9", "%s \"%s\" is declared but its folder is still empty; not checked until the first file lands" % [asset_field, path_value])
 	_check_i18n(rel, fields)
 	if not needs_id:
 		return ""
@@ -386,6 +400,17 @@ func _string_field(fields: Dictionary, name: String) -> String:
 	if raw.begins_with("\"") and raw.ends_with("\"") and raw.length() >= 2:
 		return raw.substr(1, raw.length() - 2)
 	return raw
+
+
+## A folder counts as in use once it holds any real file. .gitkeep and other dotfiles do not
+## count: every folder in the scaffold has one.
+func _dir_has_files(dir_path: String) -> bool:
+	if not DirAccess.dir_exists_absolute(dir_path):
+		return false
+	for f in DirAccess.get_files_at(dir_path):
+		if not f.begins_with("."):
+			return true
+	return false
 
 
 func _read(path: String) -> String:
