@@ -322,3 +322,7 @@ quest.err.unknown,That quest is not one of today's.,Esa misión no es de hoy.
 quest.err.unfinished,Not finished yet.,Aún no está terminada.
 title.tab.home,Home,Inicio
 title.tab.cards,Cards,Cartas
+leveling.copies.one,Needs 1 more copy,Falta 1 copia
+meta.level.one,Level {level}  ·  1 copy,Nivel {level}  ·  1 copia
+meta.upgrade.price.one,{gold} gold and 1 copy,{gold} de oro y 1 copia
+quest.reward.one,{gold} gold and 1 copy,{gold} de oro y 1 copia

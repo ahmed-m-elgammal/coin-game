@@ -17,6 +17,13 @@ static func key(text_key: String, params: Dictionary = {}) -> String:
 	return text.format(params)
 
 
+## `key` for a sentence that counts something: one thing reads from `<key>.one`, any other count
+## from `<key>`, so "1 copy" and "2 copies" are two strings and never "1 copies". `count` is the
+## number the sentence is about; `params` fills the placeholders as in `key`.
+static func plural(text_key: String, count: int, params: Dictionary = {}) -> String:
+	return key(text_key + ".one" if count == 1 else text_key, params)
+
+
 ## A number as a player reads it: rounded to a whole, no decimals, no grouping (a coin count
 ## that changes width while it counts is worse than one that is long).
 static func num(value: float) -> String:

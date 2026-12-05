@@ -231,8 +231,8 @@ func _fill_upgrade(profile: Profile, reg: DataRegistry) -> void:
 
 func _upgrade_note(price: Dictionary, reasons: Array[Dictionary]) -> String:
 	if not reasons.is_empty():
-		return Loc.key(String(reasons[0]["key"]), {"n": Loc.num(float(reasons[0]["n"]))})
-	return Loc.key("meta.upgrade.price", {"gold": Loc.num(float(price["gold"])), "copies": Loc.num(float(price["copies"]))})
+		return Loc.plural(String(reasons[0]["key"]), int(reasons[0]["n"]), {"n": Loc.num(float(reasons[0]["n"]))})
+	return Loc.plural("meta.upgrade.price", int(price["copies"]), {"gold": Loc.num(float(price["gold"])), "copies": Loc.num(float(price["copies"]))})
 
 
 func _fill_heroes(profile: Profile, reg: DataRegistry) -> void:
@@ -270,7 +270,7 @@ func _fill_quests(profile: Profile, reg: DataRegistry) -> void:
 		text.add_child(title)
 		text.add_child(UiKit.key_label("quest.progress", UiKit.SIZE_SMALL, UiKit.GOLD, {"n": Loc.num(Quests.progress_of(profile, id)), "target": Loc.num(def.target)}))
 		var pay_key := "quest.reward" if def.copies > 0 else "quest.reward.gold"
-		text.add_child(UiKit.key_label(pay_key, UiKit.SIZE_SMALL, UiKit.DIM, {"gold": Loc.num(def.gold), "copies": Loc.num(def.copies)}))
+		text.add_child(UiKit.label(Loc.plural(pay_key, def.copies, {"gold": Loc.num(def.gold), "copies": Loc.num(def.copies)}), UiKit.SIZE_SMALL, UiKit.DIM))
 		row.add_child(text)
 		var claim := UiKit.button("quest.claimed" if claimed else "quest.claim", done and not claimed, UiKit.SIZE_SMALL)
 		claim.name = "Claim_%s" % id
@@ -299,7 +299,7 @@ func _row(icon_path: String, name_key: String, id: StringName, profile: Profile,
 	name_label.clip_text = true
 	text.add_child(name_label)
 	if open:
-		text.add_child(UiKit.key_label("meta.level", UiKit.SIZE_SMALL, UiKit.GOLD, {"level": profile.level_of(id), "copies": Loc.num(profile.copies_of(id))}))
+		text.add_child(UiKit.label(Loc.plural("meta.level", profile.copies_of(id), {"level": profile.level_of(id), "copies": Loc.num(profile.copies_of(id))}), UiKit.SIZE_SMALL, UiKit.GOLD))
 	else:
 		var reg: DataRegistry = Sim.catalog()
 		var def: Resource = Leveling.def_of(reg, id)

@@ -17,6 +17,7 @@ func _initialize() -> void:
 	reg = Sim.catalog()
 	_check_pick()
 	_check_gain()
+	_check_plural()
 
 
 func _process(_delta: float) -> bool:
@@ -125,3 +126,10 @@ func _check_services() -> void:
 	_check(old.quest_day == "" and old.quest_ids.is_empty() and old.gold == 5, "a save from before quests loads with none")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	services.load_profile(ProfileStore.HEADLESS_PATH)
+
+
+func _check_plural() -> void:
+	var one := Loc.plural("meta.upgrade.price", 1, {"gold": "10"})
+	var many := Loc.plural("meta.upgrade.price", 2, {"gold": "10", "copies": "2"})
+	_check(one == "10 gold and 1 copy" and many == "10 gold and 2 copies", "one copy reads as a copy, two as copies")
+	_check(Loc.plural("leveling.copies", 1, {"n": "1"}) != "leveling.copies.one", "every singular key resolves")
