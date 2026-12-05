@@ -40,7 +40,7 @@ static func charges_of(st: SimState, def: ToolDef) -> int:
 
 ## Fills a fresh run's tools: one entry per tool in data, with its own charges, and nothing
 ## carried over. Called once from `Sim.create`, so a second run starts full again.
-static func fill_charges(st: SimState, data: DataRegistry) -> void:
+static func fill_charges(st: SimState, data: DataRegistry, only: Array = []) -> void:
 	st.tool_charges.clear()
 	st.tool_timers.clear()
 	st.tool_defs.clear()
@@ -49,6 +49,11 @@ static func fill_charges(st: SimState, data: DataRegistry) -> void:
 	for id in data.tools:
 		var def: ToolDef = data.tools[id] as ToolDef
 		if def == null:
+			continue
+		# a run given a short list buys only those: the bench isolates one tool at a time to
+		# read its own price band, because five tools at once cannot each be inside a cap the
+		# whole lot has to share (T10.2)
+		if not only.is_empty() and not only.has(def.id):
 			continue
 		st.tool_defs[def.id] = def
 		st.tool_charges[def.id] = maxi(0, def.charges)

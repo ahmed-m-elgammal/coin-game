@@ -778,7 +778,9 @@ a per-hero fit, and `steps` to shorten a run. A case may name a `share` block, `
 and the runner then reads that spend field off every run of the case as a share of what the run
 earned: it fails when the worst run is over `max` and, when `min` is above zero, when the lowest is
 under it. `tests/bench/cases/tool_spend.json` is the 8% tool ceiling; the per-tool 3.5% to 7% band
-is the same block with the tool's own field once the five tools land (T10.2).
+is the same block with the tool's own field once the five tools land (T10.2). A case may name
+`tools`, the only tool ids its runs may buy: five tools in one run cannot each sit inside a band
+the whole lot has to share under one 8% ceiling, so the bench reads one tool's price at a time.
 
 `sim/autopilot.gd` is the prototype's own dev autopilot, ported: walk to the enemy closest
 to the castle and stop at 80% of sword range, collect every coin and table instantly, buy the

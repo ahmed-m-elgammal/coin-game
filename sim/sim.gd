@@ -56,7 +56,7 @@ static func step_dt(st: SimState) -> float:
 ## that tier's `BossDef` the thing standing on the last wave. A field a `RunDef` leaves at
 ## its empty default inherits the matching `Balance` value, so a mode only states what it
 ## changes.
-static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal: Balance = null, difficulty: StringName = &"normal", run_id: StringName = &"threat", reg: DataRegistry = null, levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1) -> SimState:
+static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal: Balance = null, difficulty: StringName = &"normal", run_id: StringName = &"threat", reg: DataRegistry = null, levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1, tools: Array = []) -> SimState:
 	var st := SimState.new()
 	var data: DataRegistry = reg if reg != null else catalog()
 	st.bal = bal if bal != null else balance()
@@ -117,7 +117,7 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 		pad.repeat_cost_mult = entry.repeat_cost_mult
 		st.pads.append(pad)
 
-	Tools.fill_charges(st, data)
+	Tools.fill_charges(st, data, tools)
 	st.scratch_goal = SimState.PointState.new()
 	Waves.update_unlocks(st)
 	_place_starting_build(st)

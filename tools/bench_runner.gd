@@ -26,7 +26,7 @@ const WHITELIST := [
 	"earned", "spent", "kills", "base_damage", "spawned", "spawned_kind", "bosses",
 	"final_boss", "offers", "rerolls", "cards", "buildings", "helpers", "towers",
 	"enemies_live", "drops_live", "replay_hash", "ms", "us_per_step",
-	"hero", "hero_level", "levels",
+	"hero", "hero_level", "levels", "tools",
 ]
 
 var _args: Dictionary = {}
@@ -85,7 +85,8 @@ func _init() -> void:
 ##   godot --headless --path . --script tools/bench_runner.gd -- --case apprentice
 ##   godot --headless --path . --script tools/bench_runner.gd -- --case tests/bench/cases/apprentice.json
 ##
-## A case may name `hero` and `hero_level` (the per-hero fit), `reference_deck` (what to compare
+## A case may name `hero` and `hero_level` (the per-hero fit), `tools` (the only tool ids the run
+## may buy, so one tool's price band is read on its own), `reference_deck` (what to compare
 ## against, empty by default), `within` (how many waves the medians may differ, 2 by default, which
 ## is the number every card case states in its own `assert` line) and `steps`.
 ##
@@ -114,6 +115,9 @@ func _run_case(path_or_id: String) -> int:
 	var run_id: String = String(case.get("run", "threat"))
 	var hero_id: StringName = StringName(String(case.get("hero", "")))
 	var hero_level: int = int(case.get("hero_level", 1))
+	var tool_ids: Array = []
+	for t in case.get("tools", []):
+		tool_ids.append(StringName(String(t)))
 	var reference_deck: Array = case.get("reference_deck", [])
 	var within: int = int(case.get("within", 2))
 	# "balance": numbers the case sets on the deck's runs only, so the reference beside it is the
@@ -150,7 +154,7 @@ func _run_case(path_or_id: String) -> int:
 			level_map[StringName(card)] = int(level)
 		var runs: Array = []
 		for s in seeds:
-			runs.append(_run(0, int(s), threat, deck, steps, difficulty, run_id, level_map, hero_id, hero_level, override_bal))
+			runs.append(_run(0, int(s), threat, deck, steps, difficulty, run_id, level_map, hero_id, hero_level, override_bal, tool_ids))
 		var waves: int = _median_waves(runs)
 		var delta: int = waves - reference_waves
 		var ok: bool = absi(delta) <= within
@@ -201,7 +205,7 @@ func _run_case(path_or_id: String) -> int:
 		"generated_at": Time.get_datetime_string_from_system(true),
 		"case": case_path, "card": card, "deck": _names(deck), "reference_deck": _names(reference_deck),
 		"levels": levels, "seeds": seeds, "threat_tier": threat, "difficulty": difficulty,
-		"run_id": run_id, "hero": String(hero_id), "hero_level": hero_level,
+		"run_id": run_id, "hero": String(hero_id), "hero_level": hero_level, "tools": _names(tool_ids),
 		"checks": checks, "pass": all_pass, "rows": rows, "share": share_row,
 	}
 	var path: String = _write(payload, String(_args.get("out", OUT_DIR)))
@@ -236,8 +240,8 @@ func _write(payload: Dictionary, out_dir: String) -> String:
 	return path
 
 
-func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, difficulty: String = "normal", run_id: String = "threat", levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1, bal: Balance = null) -> Dictionary:
-	var st: SimState = Sim.create(seed_value, threat, deck, bal, StringName(difficulty), StringName(run_id), null, levels, hero_id, hero_level)
+func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, difficulty: String = "normal", run_id: String = "threat", levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1, bal: Balance = null, tools: Array = []) -> Dictionary:
+	var st: SimState = Sim.create(seed_value, threat, deck, bal, StringName(difficulty), StringName(run_id), null, levels, hero_id, hero_level, tools)
 	var dir: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
 	var t0: int = Time.get_ticks_usec()
 	var ticks: int = 0
@@ -268,6 +272,7 @@ func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, dif
 		"enemies_live": st.enemies.size(), "drops_live": st.drops.size(),
 		"replay_hash": Sim.replay_hash(seed_value, threat, deck),
 		"hero": String(hero_id), "hero_level": hero_level, "levels": _clean(levels),
+		"tools": _names(tools),
 		"ms": snappedf(ms, 0.001), "us_per_step": snappedf(ms * 1000.0 / float(maxi(ticks, 1)), 0.001),
 	}
 	for k in row:

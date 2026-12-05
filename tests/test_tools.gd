@@ -127,6 +127,14 @@ func _charges() -> void:
 	_expect(Tools.charges_of(st, flask) == 3, "the next run did not refill the charges")
 	# a tool the run was not given reads zero, and cannot be bought
 	_expect(Tools.charges_of(st, _tool(&"other", ToolEffect.Kind.HEAL)) == 0, "an ungiven tool had charges")
+	# a run given a short list takes only those, which is how the bench reads one tool's band
+	var a: ToolDef = _tool(&"a", ToolEffect.Kind.HEAL)
+	var b: ToolDef = _tool(&"b", ToolEffect.Kind.HEAL)
+	var two: DataRegistry = _registry([a, b])
+	var one: SimState = _sim()
+	Tools.fill_charges(one, two, [&"b"])
+	_expect(Tools.charges_of(one, b) > 0, "a run given one tool did not take it")
+	_expect(Tools.charges_of(one, a) == 0, "a run given one tool took another")
 	# the real data is empty today: a run fills nothing, and nothing crashes on the way
 	var empty: SimState = _sim()
 	Tools.fill_charges(empty, reg)
