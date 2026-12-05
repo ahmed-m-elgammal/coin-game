@@ -49,6 +49,8 @@ var _flash := false
 var _kill := 0
 var _run := false
 var _offer := true
+var _zoom := 1.0
+var _zooms: PackedFloat64Array = PackedFloat64Array()
 var _played := false
 var _world: Node = null
 var _tick := 0
@@ -90,6 +92,11 @@ func _initialize() -> void:
 				_kill = int(value)
 			"--run":
 				_run = value != "0"
+			"--zooms":
+				for part in value.split(","):
+					_zooms.append(float(part))
+			"--zoom":
+				_zoom = float(value)
 			"--offer":
 				_offer = value != "0"
 		i += 1
@@ -120,6 +127,9 @@ func _process(_delta: float) -> bool:
 		quit(0)
 		return true
 	_tick += 1
+	if _tick == 2 and _zoom != 1.0:
+		_world.rig.zoom = _zoom
+		_world.rig._apply_viewport()
 	if _run and not _played:
 		if _tick < 6:
 			return false
@@ -200,8 +210,58 @@ func _fast_forward() -> void:
 	print("feel_clip: fast forwarded to wave %d, %d enemies, %.0f coins" % [st.wave, st.enemies.size(), st.player.coins])
 
 
+## How much of the board a camera setting keeps on screen: the share of the build plots and
+## of the enemy spawn ring that project inside the viewport, and the hero's height in pixels.
+func _report_coverage() -> void:
+	var st: SimState = _world.state
+	var cam: Camera3D = _world.rig.camera
+	var rect := get_root().get_visible_rect()
+	var pads_in := 0
+	for pad in st.pads:
+		if rect.has_point(cam.unproject_position(Vector3(pad.x, 0.0, pad.y))):
+			pads_in += 1
+	var ring_in := 0
+	var ring_n := 36
+	for k in ring_n:
+		var a := TAU * float(k) / float(ring_n)
+		var at := Vector3(st.bal.base_x + cos(a) * st.bal.world_spawn_radius, 0.0, st.bal.base_y + sin(a) * st.bal.world_spawn_radius)
+		if rect.has_point(cam.unproject_position(at)):
+			ring_in += 1
+	# the same count with the camera parked on the castle, which is where a build decision is made
+	var rig_at: Vector3 = _world.rig.global_position
+	_world.rig.global_position = Vector3(st.bal.base_x, 0.0, st.bal.base_y)
+	var castle_pads := 0
+	var ring_pads := 0
+	for pad in st.pads:
+		if Vector2(pad.x - st.bal.base_x, pad.y - st.bal.base_y).length() < st.bal.world_spawn_radius:
+			ring_pads += 1
+			if rect.has_point(cam.unproject_position(Vector3(pad.x, 0.0, pad.y))):
+				castle_pads += 1
+	var ring_castle := 0
+	for k in ring_n:
+		var a2 := TAU * float(k) / float(ring_n)
+		var at2 := Vector3(st.bal.base_x + cos(a2) * st.bal.world_spawn_radius, 0.0, st.bal.base_y + sin(a2) * st.bal.world_spawn_radius)
+		if rect.has_point(cam.unproject_position(at2)):
+			ring_castle += 1
+	_world.rig.global_position = rig_at
+	print("feel_clip: castle-centred: pads inside spawn ring on screen %d/%d, spawn ring on screen %d/%d" % [castle_pads, ring_pads, ring_castle, ring_n])
+	var foot := cam.unproject_position(_world._player.global_position)
+	var head := cam.unproject_position(_world._player.global_position + Vector3(0.0, 1.0, 0.0))
+	print("feel_clip: zoom %.2f view %.1f world units tall, pads %d/%d on screen, spawn ring %d/%d, 1 world unit up = %.1f px" % [
+		_zoom, cam.size, pads_in, st.pads.size(), ring_in, ring_n, foot.y - head.y,
+	])
+
+
 func _capture() -> void:
+	# one process, one moment: --zooms steps the camera between frames of the same sim, so a
+	# side by side compares the camera and nothing else
+	if _taken < _zooms.size():
+		_zoom = _zooms[_taken]
+		_world.rig.zoom = _zoom
+		_world.rig._apply_viewport()
 	await RenderingServer.frame_post_draw
+	if _zoom != 1.0 or _taken < _zooms.size():
+		_report_coverage()
 	var img := get_root().get_texture().get_image()
 	var path := "%s%03d.png" % [_prefix, _taken]
 	var err := img.save_png(path)
