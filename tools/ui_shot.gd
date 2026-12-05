@@ -238,6 +238,13 @@ func _run() -> void:
 	chest.pressed.emit()
 	await _frames(14)
 	await _shot("end-chest")
+	# no level up affordable: the Upgrade button is gone, not disabled
+	var services := root.get_node_or_null("Services")
+	if services != null and services.profile != null:
+		services.profile.gold = 0
+		_screen("RunEnd").refresh_upgrade()
+		await _frames(8)
+		await _shot("end-noup")
 
 	print("ui_shot: wave %d, %d enemies, %d buildings, %d cards taken" % [
 		st.wave, st.enemies.size(), st.buildings.size(), st.stats.cards_taken,

@@ -6,7 +6,7 @@ extends PanelContainer
 
 signal tab_pressed(tab: StringName)
 
-const HEIGHT := 64.0
+const HEIGHT := 68.0
 
 
 func _ready() -> void:

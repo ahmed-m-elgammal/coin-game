@@ -344,6 +344,11 @@ func _show_more() -> void:
 	add_child(modal)
 
 
+## Open one of the meta screens from outside the title (the run end's Upgrade button).
+func open_mode(which: int) -> void:
+	_on_meta(which)
+
+
 func _on_meta(which: int) -> void:
 	var screen := get_node_or_null("../Meta")
 	if screen == null or not screen.has_method("show_mode"):

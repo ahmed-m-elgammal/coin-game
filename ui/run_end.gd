@@ -19,6 +19,7 @@ var _stats: VBoxContainer = null
 var _chest: Button = null
 var _reward: VBoxContainer = null
 var _again: Button = null
+var _upgrade: Button = null
 var _title: Button = null
 var _board: PanelContainer = null
 var _scroll: ScrollContainer = null
@@ -103,6 +104,17 @@ func _build() -> void:
 	_again.custom_minimum_size = Vector2(0.0, UiKit.TOUCH + 8.0)
 	_again.pressed.connect(_on_again)
 	right.add_child(_again)
+	# shown only when a level up is affordable now: hidden, never disabled, so the loop is taught
+	# at the moment it can be played
+	_upgrade = UiKit.button("run_end.upgrade", false, UiKit.SIZE_BODY)
+	_upgrade.name = "Upgrade"
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		_upgrade.remove_theme_stylebox_override(st)
+	_upgrade.theme_type_variation = &"BtnSecondary"
+	_upgrade.custom_minimum_size = Vector2(0.0, UiKit.TOUCH)
+	_upgrade.visible = false
+	_upgrade.pressed.connect(_on_upgrade)
+	right.add_child(_upgrade)
 	_title = UiKit.button("run_end.title", false, UiKit.SIZE_BODY)
 	_title.name = "ToTitle"
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -159,9 +171,31 @@ func show_result(result: StringName) -> void:
 	_reward.visible = false
 	for child in _reward.get_children():
 		child.queue_free()
+	refresh_upgrade()
 	visible = true
 	UiState.modal_open = true
 	_fit.call_deferred()
+
+
+## The Upgrade button shows when at least one card or hero can be levelled now, by the same
+## check the Upgrade screen uses (`Leveling.check`), and is hidden otherwise.
+func refresh_upgrade() -> void:
+	if _upgrade == null:
+		return
+	_upgrade.visible = _can_upgrade_any()
+	_fit.call_deferred()
+
+
+func _can_upgrade_any() -> bool:
+	var services := get_node_or_null("/root/Services")
+	var reg: DataRegistry = Sim.catalog()
+	if services == null or services.profile == null or reg == null:
+		return false
+	for table in [reg.cards, reg.heroes]:
+		for id in table:
+			if Leveling.check(services.profile, id, reg).is_empty():
+				return true
+	return false
 
 
 func _earned(state: SimState) -> float:
@@ -209,6 +243,14 @@ func _on_again() -> void:
 	visible = false
 	UiState.modal_open = false
 	game.start_run(_run_id, _tier)
+
+
+func _on_upgrade() -> void:
+	# Home, then the Upgrade screen: the title opens it and comes back to itself on Back
+	_on_title()
+	var title := get_node_or_null("../Title")
+	if title != null and title.has_method("open_mode"):
+		title.open_mode(MetaScreen.Mode.UPGRADE)
 
 
 func _on_title() -> void:
