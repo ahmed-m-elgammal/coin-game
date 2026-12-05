@@ -115,6 +115,8 @@ func _audit(name: String) -> void:
 	var issues: Array = []
 	var samples: Array = []
 	var flagged: Array = []
+	var press: Array = []
+	var all_ctl: Array = []
 	var stack: Array = [_world.get_node("HUD")]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -138,6 +140,9 @@ func _audit(name: String) -> void:
 			continue
 		var path := str(_world.get_path_to(ctl)).replace("HUD/SafeArea/Screen/", "")
 		var pressable := ctl is BaseButton and ctl.mouse_filter != Control.MOUSE_FILTER_IGNORE and not (ctl as BaseButton).disabled
+		all_ctl.append(ctl)
+		if pressable:
+			press.append(ctl)
 		var data := {"node": path, "rect": [r.position.x, r.position.y, r.size.x, r.size.y]}
 		var clip := _clipper(ctl, r)
 		if clip != null and not _already_flagged(ctl, flagged):
@@ -182,6 +187,7 @@ func _audit(name: String) -> void:
 				var ext := font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, r.size.x if wrap else -1.0, font_size)
 				if ext.x > r.size.x + 1.0 or ext.y > r.size.y + 1.0:
 					issues.append(data.merged({"kind": "text_overflow", "text": text, "text_size": [ext.x, ext.y]}))
+	_overlaps(press, all_ctl, issues, name)
 	var f := FileAccess.open("%s-%s.audit.json" % [_prefix, name], FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify({"screen": name, "viewport": [vp.size.x, vp.size.y], "scale": [scale.x, scale.y], "safe": [safe.position.x, safe.position.y, safe.size.x, safe.size.y], "issues": issues, "samples": samples}, "  "))
@@ -220,3 +226,81 @@ func _already_flagged(ctl: Control, flagged: Array) -> bool:
 func _bad(message: String) -> void:
 	printerr("qa_shot: %s" % message)
 	_failed = true
+
+
+## Two pressable controls drawn over each other: the top one takes the tap and the bottom one
+## is dead, which no single-control check can see. Nesting is skipped, so a button inside a
+## button is not a finding.
+func _overlaps(press: Array, all_ctl: Array, issues: Array, name: String) -> void:
+	var behind := {}
+	for c in press:
+		behind[c] = _behind(c, all_ctl)
+	for i in range(press.size()):
+		for j in range(i + 1, press.size()):
+			var a: Control = press[i]
+			var b: Control = press[j]
+			if not is_instance_valid(a) or not is_instance_valid(b):
+				continue
+			if a.is_ancestor_of(b) or b.is_ancestor_of(a):
+				continue
+			# a control behind a modal panel is not reachable, but it is not an overlap either:
+			# only the panel on top is a finding, and it is the panel's own rect that gets checked
+			if _blocks(a, b) or _blocks(b, a):
+				continue
+			# both behind the same modal: the title's own defect, already reported on the title
+			if behind.get(a, false) and behind.get(b, false):
+				continue
+			var ra := _visible_rect(a)
+			var rb := _visible_rect(b)
+			var ov := ra.intersection(rb)
+			if ov.size.x <= 2.0 or ov.size.y <= 2.0:
+				continue
+			var pa := str(_world.get_path_to(a))
+			var pb := str(_world.get_path_to(b))
+			issues.append({"kind": "overlap", "node": pa, "other": pb,
+					"rect": [ra.position.x, ra.position.y, ra.size.x, ra.size.y],
+					"overlap_px": [ov.size.x, ov.size.y]})
+			_bad("%s: %s overlaps %s by %.0f x %.0f px" % [name, pa, pb, ov.size.x, ov.size.y])
+
+
+## True when a container that holds `top` and not `under` sits over the centre of `under` and
+## takes input, so `under` is behind a modal or a panel rather than overlapping a sibling.
+func _blocks(top: Control, under: Control) -> bool:
+	var c := under.get_global_rect().get_center()
+	var p: Node = top.get_parent()
+	while p != null and p != _world:
+		if p.is_ancestor_of(under):
+			p = p.get_parent()
+			continue
+		var pc := p as Control
+		if pc != null and pc.mouse_filter != Control.MOUSE_FILTER_IGNORE \
+				and pc.get_global_rect().has_point(c):
+			return true
+		p = p.get_parent()
+	return false
+
+
+## True when something that takes input sits over this control's centre and is not one of its
+## own containers, so the control is behind a modal or a panel rather than on top of one.
+func _behind(ctl: Control, all_ctl: Array) -> bool:
+	var c := ctl.get_global_rect().get_center()
+	for o in all_ctl:
+		var oc := o as Control
+		if oc == ctl or oc.is_ancestor_of(ctl) or ctl.is_ancestor_of(oc):
+			continue
+		if oc.mouse_filter != Control.MOUSE_FILTER_IGNORE and oc.get_global_rect().has_point(c):
+			return true
+	return false
+
+
+## The part of a control the player can actually see: its rect cut down by every ancestor that
+## clips. A row scrolled half out of its list cannot overlap anything below that list.
+func _visible_rect(ctl: Control) -> Rect2:
+	var r := ctl.get_global_rect()
+	var p: Node = ctl.get_parent()
+	while p != null and p != _world:
+		var pc := p as Control
+		if pc != null and pc.clip_contents:
+			r = r.intersection(pc.get_global_rect())
+		p = p.get_parent()
+	return r
