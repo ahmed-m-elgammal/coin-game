@@ -331,6 +331,9 @@ func _on_run_abandoned() -> void:
 func _sync_build(st: SimState) -> void:
 	if _build == null or st.player == null:
 		return
+	# an offer is owed and the sheet covers the bottom of the screen: the build button would be
+	# drawn through it, and there is nothing to build while the run waits on the pick
+	_build.visible = not st.offer_active
 	var ready := false
 	var short := INF
 	var wait := INF

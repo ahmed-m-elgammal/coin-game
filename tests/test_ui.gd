@@ -393,14 +393,23 @@ func _check_offer() -> void:
 	var pause := world.get_node_or_null("HUD/SafeArea/Screen/Hud/PauseMenu") as PauseMenu
 	_check(pause != null, "the world has no pause menu")
 	if pause != null:
+		# the number a player reads, not the variable behind it
+		var shown_before: String = sheet._auto_label.text
 		var left_before: float = sheet.remaining()
 		pause.open()
 		_check(not sheet.visible, "the sheet stayed on screen under the pause menu")
-		sheet.tick(3.0)
+		# three seconds of frames with the menu up, through the same entry the engine uses
+		for i in range(3):
+			sheet._process(1.0)
+		_check(sheet._auto_label.text == shown_before, "the countdown label moved behind the pause menu")
 		_check(is_equal_approx(sheet.remaining(), left_before), "the countdown ran behind the pause menu")
 		pause.resume()
 		_check(sheet.visible, "the sheet did not come back when the player resumed")
+		_check(sheet._auto_label.text == shown_before, "the label reads a different number after the pause")
 		_check(is_equal_approx(sheet.remaining(), left_before), "the countdown moved while the menu was up")
+		# a tenth of a second later the label still shows the same second: nothing was lost
+		sheet.tick(0.1)
+		_check(sheet._auto_label.text == shown_before, "the pause cost the player part of a second")
 		_check(UiState.modal_open, "resuming left the offer with no modal flag")
 	# ignore it: twelve seconds and the left card is taken
 	var left: StringName = sheet.cards[0]

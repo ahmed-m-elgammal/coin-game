@@ -141,7 +141,34 @@ func _fit() -> void:
 	_body.vertical = avail.x < WIDE_MIN
 	var width := minf(avail.x, BOARD_MAX_WIDTH)
 	_board.custom_minimum_size.x = maxf(width, 0.0)
-	_scroll.custom_minimum_size.y = clampf(_body.get_combined_minimum_size().y, 0.0, maxf(avail.y - BOARD_PADDING, 80.0))
+	# a landscape window is short: the right column of four buttons is the tallest thing on
+	# screen, and its last button is the one that used to hang off the board
+	_dense(not _body.vertical)
+	_fit_body.call_deferred()
+
+
+## The board's own height, measured after the dense pass has settled: the list is what the
+## body needs, never more than the board has, so the last row cannot be cut with no room to
+## scroll to it.
+func _fit_body() -> void:
+	if _scroll == null or _body == null:
+		return
+	var avail := size - Vector2(MARGIN * 2.0, MARGIN * 2.0)
+	var room := maxf(avail.y - BOARD_PADDING, 80.0)
+	_scroll.custom_minimum_size.y = clampf(_body.get_combined_minimum_size().y, 0.0, room)
+
+
+## Buttons drop to the touch floor and the gaps give way, so four of them fit a 375 tall
+## window. Nothing here changes a font below its real size.
+func _dense(on: bool) -> void:
+	_heading.add_theme_font_size_override("font_size", UiKit.SIZE_HEAD if on else UiKit.SIZE_TITLE)
+	_body.add_theme_constant_override("separation", 14 if on else 24)
+	var column := _chest.get_parent() as VBoxContainer
+	column.add_theme_constant_override("separation", 6 if on else 10)
+	_chest.custom_minimum_size.y = UiKit.TOUCH if on else UiKit.TOUCH + 12.0
+	_again.custom_minimum_size.y = UiKit.TOUCH if on else UiKit.TOUCH + 8.0
+	_upgrade.custom_minimum_size.y = UiKit.TOUCH
+	_title.custom_minimum_size.y = UiKit.TOUCH
 
 
 # --- showing ----------------------------------------------------------------------------

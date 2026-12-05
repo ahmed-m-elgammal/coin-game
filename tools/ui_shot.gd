@@ -216,11 +216,17 @@ func _run() -> void:
 	await _frames(30)
 	await _shot("sheet")
 	# the pause menu with an offer pending: the sheet steps aside and comes back on resume
+	var cs := _screen("CardSheet")
+	var shown: String = cs._auto_label.text
 	pause.open()
 	await _frames(24)
 	await _shot("pause-offer")
 	pause.resume()
-	await _frames(12)
+	if cs._auto_label.text != shown:
+		_fail("the offer countdown moved across the pause: %s before, %s after" % [shown, cs._auto_label.text])
+	# the first frame after resume: the countdown is live again, so a shot taken seconds later
+	# would show a smaller number and look like the pause had cost the player time
+	await _frames(1)
 	await _shot("sheet-resumed")
 
 	# a card taken, then the loss: one enemy at the wall with the castle on one point

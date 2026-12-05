@@ -71,6 +71,9 @@ var _hud_hidden: bool = false
 var _suspended: bool = false
 ## The last fit needed the top of the screen, so the HUD row stays hidden when the sheet returns.
 var _covers_top: bool = false
+## The clock and the drawn second, held for as long as a menu is over the sheet.
+var _frozen: float = 0.0
+var _frozen_shown: int = -1
 
 
 func _ready() -> void:
@@ -99,7 +102,9 @@ func _process(delta: float) -> void:
 ## Advance the countdown. Public so the screenshot tool can fast-forward twelve seconds
 ## without waiting twelve seconds.
 func tick(delta: float) -> void:
-	if not _open or _suspended:
+	if _suspended:
+			return
+	if not _open:
 		return
 	var game := get_node_or_null("/root/Game")
 	if game == null or game.state == null or not game.state.offer_active:
@@ -125,6 +130,10 @@ func _on_pause_opened() -> void:
 	if not _open:
 		return
 	_suspended = true
+	# the number the player sees is what is held: the clock, the label and the bar all come back
+	# exactly as they were, whoever ticks in the meantime
+	_frozen = _timer
+	_frozen_shown = _shown_seconds
 	visible = false
 	# the pause menu is built inside the HUD row, so the row has to be back for the menu to be
 	# seen at all; the sheet re-hides it if it still needs the height once the player resumes
@@ -135,6 +144,8 @@ func _on_pause_closed() -> void:
 	if not _open or not _suspended:
 		return
 	_suspended = false
+	_timer = _frozen
+	_shown_seconds = _frozen_shown
 	visible = true
 	# the menu cleared the modal flag on its way out, and the offer is still owed
 	UiState.modal_open = true
