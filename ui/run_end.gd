@@ -23,6 +23,7 @@ var _title: Button = null
 var _board: PanelContainer = null
 var _scroll: ScrollContainer = null
 var _body: BoxContainer = null
+var _scrim: ColorRect = null
 
 const MARGIN := 12
 const WIDE_MIN := 480.0
@@ -49,6 +50,8 @@ func _build() -> void:
 	backdrop.color = Color(0.03, 0.05, 0.04, 0.78)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.full_rect(self, backdrop, false)
+	# the scrim covers the whole window, notch and gesture bar included, not just the safe area
+	_scrim = backdrop
 
 	var center := MarginContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -102,6 +105,9 @@ func _build() -> void:
 	right.add_child(_again)
 	_title = UiKit.button("run_end.title", false, UiKit.SIZE_BODY)
 	_title.name = "ToTitle"
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		_title.remove_theme_stylebox_override(st)
+	_title.theme_type_variation = &"BtnSecondary"
 	_title.custom_minimum_size = Vector2(0.0, UiKit.TOUCH)
 	_title.pressed.connect(_on_title)
 	right.add_child(_title)
@@ -115,6 +121,10 @@ func _build() -> void:
 func _fit() -> void:
 	if _board == null or _body == null:
 		return
+	if _scrim != null:
+		_scrim.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		_scrim.global_position = Vector2.ZERO
+		_scrim.size = get_viewport_rect().size
 	var avail := size - Vector2(MARGIN * 2.0, MARGIN * 2.0)
 	_body.vertical = avail.x < WIDE_MIN
 	var width := minf(avail.x, BOARD_MAX_WIDTH)

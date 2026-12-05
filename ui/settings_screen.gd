@@ -180,6 +180,11 @@ func _row(label_key: String, control: Control) -> HBoxContainer:
 func _switch(node_name: String, handler: Callable) -> Button:
 	var node := UiKit.switch_button(52)
 	node.name = node_name
+	node.set_meta("labelled", true)
+	node.custom_minimum_size = Vector2(84.0, 52.0)
+	var mark := node.get_node_or_null("Mark")
+	if mark != null:
+		mark.visible = false
 	node.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	node.pressed.connect(handler)
 	return node

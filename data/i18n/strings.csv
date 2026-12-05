@@ -76,7 +76,7 @@ run_end.first_clear,First clear!,¡Primera victoria!
 run_end.tier_opened,Threat {n} opened,Amenaza {n} abierta
 run_end.unlocked,{n} newly unlocked,{n} nuevos desbloqueos
 run_end.again,Play again,Jugar otra vez
-run_end.title,Title,Título
+run_end.title,Home,Inicio
 card.sharp_arrows.name,Sharp Arrows,Flechas afiladas
 card.sharp_arrows.desc,Archer towers deal 20% more damage.,Las torres de arqueros hacen un 20% más de daño.
 card.taut_string.name,Taut String,Cuerda tensa

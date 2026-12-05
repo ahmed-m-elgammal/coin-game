@@ -194,10 +194,13 @@ func _build_build_button() -> void:
 	_build.anchor_top = 1.0
 	_build.anchor_right = 1.0
 	_build.anchor_bottom = 1.0
-	_build.offset_left = -132.0
-	_build.offset_top = -112.0
+	_build.offset_left = -144.0
+	_build.offset_top = -124.0
 	_build.offset_right = -24.0
 	_build.offset_bottom = -24.0
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		_build.remove_theme_stylebox_override(st)
+	_build.theme_type_variation = &"BtnPrimary"
 	_build.pressed.connect(_on_build_pressed)
 	add_child(_build)
 
@@ -267,10 +270,13 @@ func _build_active_button() -> void:
 	_active.anchor_top = 1.0
 	_active.anchor_right = 1.0
 	_active.anchor_bottom = 1.0
-	_active.offset_left = -132.0
-	_active.offset_top = -192.0
+	_active.offset_left = -144.0
+	_active.offset_top = -208.0
 	_active.offset_right = -24.0
-	_active.offset_bottom = -120.0
+	_active.offset_bottom = -136.0
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		_active.remove_theme_stylebox_override(st)
+	_active.theme_type_variation = &"BtnSecondary"
 	_active.pressed.connect(_on_active_pressed)
 	_active.visible = false
 	_sweep = CooldownSweep.new()

@@ -206,9 +206,26 @@ static func switch_button(px: int = 44) -> Button:
 
 ## Paint a switch's mark: its colour when it is on, a dim grey when it is off.
 static func set_switch(node: Button, on: bool, color: Color) -> void:
+	# a labelled switch says On or Off in words, so state never rests on colour alone
+	if node.has_meta("labelled"):
+		for key in ["settings.on", "settings.off"]:
+			if not used_keys.has(key):
+				used_keys.append(key)
+		node.text = Loc.key("settings.on" if on else "settings.off")
+		node.add_theme_font_size_override("font_size", SIZE_SMALL)
+		node.add_theme_color_override("font_color", color if on else DIM)
+		node.add_theme_color_override("font_hover_color", color if on else DIM)
+		node.add_theme_color_override("font_pressed_color", color if on else DIM)
+		return
 	var mark := node.get_node_or_null("Mark") as Panel
 	if mark == null:
 		return
+	# the icon switches in the HUD: off is also a smaller mark, not only a paler one
+	var side: float = node.custom_minimum_size.x * (0.4 if on else 0.22)
+	mark.offset_left = -side * 0.5
+	mark.offset_top = -side * 0.5
+	mark.offset_right = side * 0.5
+	mark.offset_bottom = side * 0.5
 	var style := mark.get_theme_stylebox("panel") as StyleBoxFlat
 	if style == null:
 		return
