@@ -9,7 +9,7 @@ const TAU := 6.283185307179586
 static func update_player(st: SimState, dt: float, dir_x: float, dir_y: float) -> void:
 	var bal: Balance = st.bal
 	var p: SimState.PlayerState = st.player
-	var speed: float = p.speed * st.mods.get_field(&"move_speed")
+	var speed: float = p.speed * st.mods.get_field(&"hero_speed")
 	p.x += dir_x * speed * dt
 	p.y += dir_y * speed * dt
 	var m: float = SimCollision.hypot(dir_x, dir_y)
@@ -128,7 +128,8 @@ static func _magnet(st: SimState, dt: float) -> void:
 			write += 1
 			continue
 		var d: float = SimCollision.dist(p.x, p.y, c.x, c.y)
-		if d < bal.player_magnet_range * st.mods.get_field(&"magnet"):
+		# magnet_radius is extra tiles, not a factor (ARCHITECTURE 5.4)
+		if d < bal.player_magnet_range + st.mods.get_field(&"magnet_radius"):
 			var k: float = minf(1.0, dt * bal.magnet_pull_rate / maxf(d, bal.magnet_min_dist))
 			c.x += (p.x - c.x) * k
 			c.y += (p.y - c.y) * k
@@ -244,7 +245,7 @@ static func complete_pad(st: SimState, pad: SimState.PadState) -> void:
 		pad.paid = 0.0
 		pad.level += 1
 		pad.cool = bal.pad_cool_upgrade
-		if b.level >= bal.tower_upgrade_max_level:
+		if b.level >= bal.tower_max_level:
 			pad.active = false
 			pad.done = true
 		else:
@@ -270,7 +271,7 @@ static func complete_pad(st: SimState, pad: SimState.PadState) -> void:
 			b.stats_dirty = true
 		SimState.add_text(st, pad.x, pad.y, &"float.forge", {"n": st.tower_mult}, &"good")
 	pad.paid = 0.0
-	pad.cost = ceil(pad.cost * float(BalanceMath.pad_row(bal, pad.kind, pad.tower_type).get("repeat_cost_mult", bal.repeat_cost_mult)))
+	pad.cost = ceil(pad.cost * pad.repeat_cost_mult)
 	pad.cool = bal.pad_cool_repeat
 	st.events.append({"type": &"pad_upgraded", "id": pad.id})
 	if pad.level == 1:

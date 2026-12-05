@@ -12,6 +12,12 @@ var bal: Balance = null
 var rng: SimRng = null
 var mods: CardMods = null
 var stats: SimStats = null
+## The frozen registry the run reads content from (ARCHITECTURE 6.4). Set once at create, so
+## a step never reloads anything and two runs of one seed see the same data.
+var enemy_defs: Dictionary = {}
+var tower_defs: Dictionary = {}
+## The pad ring this run builds on, copied out of its PadDef at create.
+var pad_ring: Array = []
 
 # --- identity (ARCHITECTURE 7.1) ---
 var run_id: StringName = &""
@@ -317,6 +323,8 @@ class PadState extends RefCounted:
 	var paid: float = 0.0
 	var unlock: int = 0
 	var repeat: bool = false
+	## Price multiplier for every repeat of this plot, from its PadEntry.
+	var repeat_cost_mult: float = 1.7
 	var active: bool = false
 	var done: bool = false
 	var level: int = 0

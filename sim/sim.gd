@@ -6,7 +6,6 @@ extends RefCounted
 ## section 4. Nothing here touches a Node, a clock or the global generator, so the bench can
 ## play ten thousand runs headless and a bug report is a seed plus a wave number.
 
-const BALANCE_PATH := "res://data/balance.tres"
 const TAU := 6.283185307179586
 
 ## The input timeline replay_hash plays. Input, not tuning: it is the same for every seed so
@@ -19,15 +18,29 @@ const REPLAY_DIRS := [
 ]
 const REPLAY_FRAMES_PER_SEGMENT := 30
 
+static var _catalog: DataRegistry = null
 static var _balance_cache: Balance = null
 
 
-## The balance resource, loaded once. E3 replaces this with the frozen registry (Data.balance);
-## until then the simulation reads data/balance.tres directly, which is why this is the only
-## place in sim/ that loads a file.
+## The frozen content registry, loaded once per process (ARCHITECTURE 6.4). The bench, the
+## tests and the game all read content through this, and a test can point it at its own data
+## set with set_catalog.
+static func catalog() -> DataRegistry:
+	if _catalog == null:
+		_catalog = DataRegistry.load_all()
+	return _catalog
+
+
+## Use a different data set for the rest of this process. Tests only.
+static func set_catalog(reg: DataRegistry) -> void:
+	_catalog = reg
+	_balance_cache = reg.balance if reg != null else null
+
+
+## The balance resource, from the registry.
 static func balance() -> Balance:
 	if _balance_cache == null:
-		_balance_cache = load(BALANCE_PATH) as Balance
+		_balance_cache = catalog().balance
 	return _balance_cache
 
 
@@ -37,11 +50,15 @@ static func step_dt(st: SimState) -> float:
 
 
 ## A fresh run at wave 0, with its props placed and its pads unlocked for nothing.
-static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal: Balance = null, difficulty: StringName = &"normal", run_id: StringName = &"tier_00") -> SimState:
+static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal: Balance = null, difficulty: StringName = &"normal", run_id: StringName = &"tier_00", reg: DataRegistry = null, levels: Dictionary = {}) -> SimState:
 	var st := SimState.new()
 	st.bal = bal if bal != null else balance()
+	var data: DataRegistry = reg if reg != null else catalog()
+	st.enemy_defs = data.enemies
+	st.tower_defs = data.towers
+	st.pad_ring = _pad_ring(data)
 	st.rng = SimRng.new(seed_value)
-	st.mods = CardMods.new()
+	st.mods = CardMods.from_deck(deck, levels, data.cards, st.bal)
 	st.stats = SimStats.new()
 	st.stats.last = st.stats.snapshot()
 	st.run_id = run_id
@@ -65,17 +82,18 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 	st.wave = 0
 	st.wave_timer = st.bal.wave_first_delay
 
-	for row in st.bal.pads:
+	for entry in st.pad_ring:
 		var pad := SimState.PadState.new()
 		pad.id = SimState.take_id(st)
-		pad.kind = StringName(row["kind"])
-		pad.tower_type = StringName(row.get("tower_type", ""))
-		pad.helper_kind = StringName(row.get("helper_kind", ""))
-		pad.x = float(row["x"])
-		pad.y = float(row["y"])
-		pad.cost = float(row["cost"])
-		pad.unlock = int(row["unlock"])
-		pad.repeat = bool(row.get("repeat", false))
+		pad.kind = entry.kind_id()
+		pad.tower_type = entry.tower_id
+		pad.helper_kind = entry.helper_id()
+		pad.x = entry.x
+		pad.y = entry.y
+		pad.cost = entry.cost
+		pad.unlock = entry.unlock
+		pad.repeat = entry.repeat
+		pad.repeat_cost_mult = entry.repeat_cost_mult
 		st.pads.append(pad)
 
 	st.scratch_goal = SimState.PointState.new()
@@ -90,35 +108,35 @@ static func place_props(st: SimState) -> void:
 	var bal: Balance = st.bal
 	# reserved areas: the player's start, the pads, the towers' tables, the kennel and the hut
 	var keep: Array = [{"x": bal.player_start_x, "y": bal.player_start_y, "r": bal.prop_keep_player}]
-	for row in bal.pads:
-		var kind: StringName = StringName(row["kind"])
+	for entry in st.pad_ring:
+		var kind: StringName = entry.kind_id()
 		keep.append({
-			"x": float(row["x"]),
-			"y": float(row["y"]),
+			"x": entry.x,
+			"y": entry.y,
 			"r": bal.prop_keep_pad_tower if kind == &"build" else bal.prop_keep_pad_other,
 		})
-		var helper: StringName = StringName(row.get("helper_kind", ""))
+		var helper: StringName = entry.helper_id()
 		if helper == &"dog":
-			keep.append({"x": float(row["x"]) + bal.dog_home_offset_x, "y": float(row["y"]), "r": bal.prop_keep_dog})
+			keep.append({"x": entry.x + bal.dog_home_offset_x, "y": entry.y, "r": bal.prop_keep_dog})
 		elif helper == &"peon":
-			keep.append({"x": float(row["x"]) + bal.peon_home_offset_x, "y": float(row["y"]), "r": bal.prop_keep_peon})
+			keep.append({"x": entry.x + bal.peon_home_offset_x, "y": entry.y, "r": bal.prop_keep_peon})
 
 	for kind_row in bal.prop_kinds:
-		var models: Array = kind_row["models"]
-		var count: int = int(kind_row["count"])
+		var models: Array = kind_row.models
+		var count: int = kind_row.count
 		for n in range(count):
 			# a few attempts per item; if there is no room, it is skipped
 			for tries in range(bal.prop_tries):
 				var a: float = st.rng.next_float() * TAU
-				var r0: float = float(kind_row["r0"])
-				var r1: float = float(kind_row["r1"])
+				var r0: float = kind_row.r0
+				var r1: float = kind_row.r1
 				var r: float = sqrt(r0 * r0 + st.rng.next_float() * (r1 * r1 - r0 * r0))
 				var prop := SimState.PropState.new()
-				prop.model = StringName(models[n % models.size()])
+				prop.model = models[n % models.size()]
 				prop.x = bal.base_x + cos(a) * r
 				prop.y = bal.base_y + sin(a) * r
 				prop.rot = st.rng.next_float() * TAU
-				prop.scale = st.rng.next_range(float(kind_row["s0"]), float(kind_row["s1"]))
+				prop.scale = st.rng.next_range(kind_row.s0, kind_row.s1)
 				var parts: Array = SimCollision.prop_solids(bal, prop)
 				var reach: float = bal.prop_min_reach
 				for part in parts:
@@ -182,3 +200,14 @@ static func replay_hash(seed_value: int, threat_tier: int = 0, deck: Array = [])
 		st.events.clear()
 	h = (h * 31 + st.next_id_counter) & 0x7FFFFFFF
 	return h
+
+
+## The pad ring a run builds on. E4 hands it over from the RunDef's pad_layout; until runs
+## exist, a data set with one ring uses it, and one with several uses the first by id, so the
+## choice never depends on dictionary order.
+static func _pad_ring(data: DataRegistry) -> Array:
+	var ids: Array[StringName] = data.ids("pads")
+	if ids.is_empty():
+		return []
+	var ring := data.pads.get(ids[0]) as PadDef
+	return ring.pads if ring != null else []

@@ -12,7 +12,7 @@ static func update_buildings(st: SimState, dt: float) -> void:
 		# the level ladder, the deck and the forge multiplier change the stats, and nothing
 		# else does: recompute only when one of them moved
 		if b.stats_dirty:
-			BalanceMath.tower_stats_into(bal, b, st.mods, st.tower_mult)
+			BalanceMath.tower_stats_into(st, b, st.tower_mult)
 		b.cd -= dt
 		if b.cd > 0.0:
 			continue
@@ -105,15 +105,15 @@ static func _sort_by_distance(st: SimState, items: Array, x: float, y: float) ->
 static func add_upgrade_pad(st: SimState, b: SimState.BuildingState) -> void:
 	var bal: Balance = st.bal
 	var occupied: Array = []
-	for row in bal.pads:
-		occupied.append({"x": float(row["x"]), "y": float(row["y"]), "r": bal.pad_radius})
-		if StringName(row.get("kind", "")) == &"build":
-			occupied.append({"x": float(row["x"]) + bal.tower_table_offset_x, "y": float(row["y"]) + bal.tower_table_offset_y, "r": bal.pad_table_radius})
-		var helper: StringName = StringName(row.get("helper_kind", ""))
+	for entry in st.pad_ring:
+		occupied.append({"x": entry.x, "y": entry.y, "r": bal.pad_radius})
+		if entry.kind_id() == &"build":
+			occupied.append({"x": entry.x + bal.tower_table_offset_x, "y": entry.y + bal.tower_table_offset_y, "r": bal.pad_table_radius})
+		var helper: StringName = entry.helper_id()
 		if helper == &"dog":
-			occupied.append({"x": float(row["x"]) + bal.dog_home_offset_x, "y": float(row["y"]), "r": bal.pad_kennel_radius})
+			occupied.append({"x": entry.x + bal.dog_home_offset_x, "y": entry.y, "r": bal.pad_kennel_radius})
 		elif helper == &"peon":
-			occupied.append({"x": float(row["x"]) + bal.peon_home_offset_x, "y": float(row["y"]), "r": bal.pad_peon_radius})
+			occupied.append({"x": entry.x + bal.peon_home_offset_x, "y": entry.y, "r": bal.pad_peon_radius})
 	for p in st.pads:
 		if p.small:
 			occupied.append({"x": p.x, "y": p.y, "r": bal.pad_upgrade_radius})

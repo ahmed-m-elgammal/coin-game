@@ -29,12 +29,12 @@ static func prop_solids(bal: Balance, prop: SimState.PropState) -> Array:
 	var out: Array = []
 	var sx: float = sin(prop.rot)
 	var sy: float = cos(prop.rot)
-	for part in BalanceMath.prop_solid_row(bal, prop.model):
+	for part in BalanceMath.prop_parts(bal, prop.model):
 		var s := SimState.SolidState.new()
 		s.x = prop.x
 		s.y = prop.y
-		s.r = float(part["r"]) * prop.scale
-		var half: float = float(part.get("half", 0.0))
+		s.r = part.r * prop.scale
+		var half: float = part.half
 		if half != 0.0:
 			s.hx = sx * half * prop.scale
 			s.hy = sy * half * prop.scale

@@ -53,11 +53,11 @@ static func card_damage(st: SimState, e: SimState.EnemyState, dmg: float, source
 		if wolf > 1.0:
 			k *= 1.0 + st.bal.wolf_wave_step * float(st.wave)
 		if e.boss:
-			k *= m.get_field(&"wolf_boss")
+			k *= m.get_field(&"wolf_boss_mult")
 	if source == "cannon" and e.boss:
 		k *= m.get_field(&"cannon_boss")
 	if e.fly != 0.0:
-		k *= m.get_field(&"fly_dmg")
+		k *= m.get_field(&"flyer_dmg")
 	if e.boss:
 		k *= m.get_field(&"boss_dmg")
 	return dmg * k
@@ -82,7 +82,7 @@ static func shaman_cast(st: SimState, e: SimState.EnemyState, dt: float) -> void
 	for o in st.enemies:
 		if o.dead or o.hp >= o.max_hp or SimCollision.dist(o.x, o.y, e.x, e.y) > st.bal.shaman_range:
 			continue
-		o.hp = minf(o.max_hp, o.hp + ceil(o.max_hp * st.bal.shaman_pct * st.mods.get_field(&"mage_heal")))
+		o.hp = minf(o.max_hp, o.hp + ceil(o.max_hp * st.bal.shaman_pct * st.mods.get_field(&"heal_mult")))
 		o.healed = st.bal.enemy_heal_flash
 		any = true
 	if any:
@@ -109,7 +109,7 @@ static func update_enemies(st: SimState, dt: float) -> void:
 			e.attacking = true
 			# whoever attacks the castle burns under the oil card, a fraction of a warrior's
 			# health per second
-			var oil: float = st.mods.get_field(&"oil")
+			var oil: float = st.mods.get_field(&"wall_burn")
 			if oil > 0.0:
 				e.hp -= oil * BalanceMath.wave_hp(bal, maxi(1, st.wave), st.difficulty) * dt
 				if e.hp <= 0.0:
@@ -134,7 +134,8 @@ static func update_enemies(st: SimState, dt: float) -> void:
 		# the moat card slows whatever comes close to the castle
 		var sp: float = e.speed
 		if box < bal.castle_half + bal.enemy_moat_radius_add:
-			sp *= st.mods.get_field(&"moat_slow")
+			# castle_slow is an amount of slow, not a factor (ARCHITECTURE 5.4)
+			sp *= maxf(0.0, 1.0 - st.mods.get_field(&"castle_slow"))
 		e.x += dx / d * sp * dt
 		e.y += dy / d * sp * dt
 		# trees and rocks: they go around them, each on its own side so they do not pile up;
