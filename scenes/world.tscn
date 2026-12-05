@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://render/world.gd" id="1_world"]
 [ext_resource type="Script" path="res://render/camera_rig.gd" id="2_rig"]
@@ -7,7 +7,13 @@
 [ext_resource type="Script" path="res://render/labels.gd" id="5_labels"]
 [ext_resource type="Script" path="res://render/coins.gd" id="6_coins"]
 [ext_resource type="Script" path="res://render/debug_draw.gd" id="7_debug"]
-[ext_resource type="Script" path="res://ui/touch_stick.gd" id="8_stick"]
+[ext_resource type="Script" path="res://ui/safe_area.gd" id="8_safe"]
+[ext_resource type="Script" path="res://ui/hud.gd" id="9_hud"]
+[ext_resource type="Script" path="res://ui/touch_stick.gd" id="10_stick"]
+[ext_resource type="Script" path="res://ui/tap_input.gd" id="11_tap"]
+[ext_resource type="Script" path="res://ui/card_sheet.gd" id="12_sheet"]
+[ext_resource type="Script" path="res://ui/title_screen.gd" id="13_title"]
+[ext_resource type="Script" path="res://ui/run_end.gd" id="14_end"]
 
 [sub_resource type="Environment" id="Environment_world"]
 background_mode = 1
@@ -18,6 +24,7 @@ ambient_light_energy = 0.25
 
 [node name="World" type="Node3D"]
 script = ExtResource("1_world")
+autostart = false
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_world")
@@ -55,11 +62,72 @@ script = ExtResource("7_debug")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
-[node name="TouchStick" type="Control" parent="HUD"]
+[node name="SafeArea" type="MarginContainer" parent="HUD"]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-script = ExtResource("8_stick")
+script = ExtResource("8_safe")
+
+[node name="Screen" type="Control" parent="HUD/SafeArea"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Hud" type="Control" parent="HUD/SafeArea/Screen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("9_hud")
+
+[node name="TouchStick" type="Control" parent="HUD/SafeArea/Screen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("10_stick")
+
+[node name="TapInput" type="Control" parent="HUD/SafeArea/Screen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("11_tap")
+
+[node name="CardSheet" type="Control" parent="HUD/SafeArea/Screen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("12_sheet")
+
+[node name="Title" type="Control" parent="HUD/SafeArea/Screen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("13_title")
+
+[node name="RunEnd" type="Control" parent="HUD/SafeArea/Screen"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("14_end")

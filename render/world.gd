@@ -14,9 +14,10 @@ extends Node3D
 ## exists so the screenshot and perf tools can play a run to wave 20 with no input; the
 ## shipped path never sets it.
 
-## Start a run on boot when nothing else has. E6's title screen will own this; until then the
-## world is the only scene and a game that boots to an empty field is not a game.
-@export var autostart := true
+## Start a run on boot when nothing else has. The title screen owns starting a run from E6 on
+## (`ui/title_screen.gd` sends the intent to `Game`, `run_started` lands here), so the shipped
+## scene sets this false; a tool that wants a run with no screen in the way sets it true.
+@export var autostart := false
 ## Play the run with the bench's own autopilot instead of the touch stick. Tools only.
 @export var autopilot := false
 @export var show_debug := true
@@ -73,6 +74,9 @@ func _ready() -> void:
 		debug.coins = coins
 		debug.rig = rig
 	var existing: SimState = null
+	if _game != null:
+		_game.run_started.connect(_on_run_started)
+		_game.run_abandoned.connect(_on_run_abandoned)
 	if _game != null and _game.state != null:
 		existing = _game.state
 	elif autostart:
@@ -81,11 +85,25 @@ func _ready() -> void:
 		attach(existing)
 
 
+## A run started anywhere in the app (the title screen, or the run end screen's play again)
+## is drawn here. The world listens to the autoload rather than being handed a state by a
+## screen, which is what keeps `ui/` out of `render/` (agents.md 3).
+func _on_run_started(run: SimState) -> void:
+	attach(run)
+
+
+## The run was dropped (the title screen): clear the board so nothing of it is left behind.
+func _on_run_abandoned() -> void:
+	attach(null)
+
+
 ## Draw a run. Safe to call twice: the previous board is freed first.
 func attach(run: SimState) -> void:
 	_resolve()
 	state = run
 	_clear_board()
+	_accum = 0.0
+	_dir = Vector2.ZERO
 	if state == null:
 		return
 	var bal: Balance = state.bal

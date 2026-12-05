@@ -1,0 +1,290 @@
+class_name CardSheet
+extends Control
+## The card offer, as a bottom sheet rather than a modal (T6.2, port plan 3.2).
+##
+## The run pauses for the offer (E4's `offer_active`), and the fight stays visible above the
+## sheet: the sheet covers the lower part of the screen and nothing else, so the player can
+## still see what killed them. Ignoring it for `Balance.offer_auto_pick_seconds` takes the
+## left card, which is the prototype's own autopilot choice and the safety valve that keeps a
+## phone call from ending a run at a card offer.
+##
+## Everything it sends is an intent to `Game` (`pick_card`, `reroll_offer`), the same two calls
+## the bench makes, so a hand offered here and a hand offered in a bench run are one path
+## (T4.2). It writes no state of its own beyond the countdown.
+
+signal closed
+
+## How long the slide takes. Drawing, not game feel: the offer itself is already paused.
+const SLIDE_SECONDS := 0.18
+## How much of the screen the sheet takes. The rest is the fight, still running behind it.
+const HEIGHT_RATIO := 0.42
+const CARD_MIN_HEIGHT := 200.0
+
+## The ids on show, in the order the sheet lists them. Left card first, which is the one an
+## ignored sheet takes.
+var cards: Array = []
+## How many offers this sheet has auto-picked. A test reads it.
+var auto_picks: int = 0
+## How many label writes the countdown has done. A test reads it.
+var writes: int = 0
+
+var _panel: PanelContainer = null
+var _row: HBoxContainer = null
+var _title: Label = null
+var _auto_label: Label = null
+var _bar: ProgressBar = null
+var _reroll: Button = null
+var _timer: float = 0.0
+var _duration: float = 0.0
+var _shown_seconds: int = -1
+var _open: bool = false
+var _tween: Tween = null
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build()
+	visible = false
+	var game := get_node_or_null("/root/Game")
+	if game != null:
+		game.offer_opened.connect(open)
+		game.run_ended.connect(_on_run_ended)
+		game.run_abandoned.connect(_on_run_abandoned)
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	tick(delta)
+
+
+## Advance the countdown. Public so the screenshot tool can fast-forward twelve seconds
+## without waiting twelve seconds.
+func tick(delta: float) -> void:
+	if not _open:
+		return
+	var game := get_node_or_null("/root/Game")
+	if game == null or game.state == null or not game.state.offer_active:
+		close()
+		return
+	_timer = maxf(0.0, _timer - delta)
+	var seconds: int = int(ceil(_timer))
+	if seconds != _shown_seconds:
+		_shown_seconds = seconds
+		_auto_label.text = Loc.key("card.sheet.auto", {"n": seconds})
+		_bar.value = 0.0 if _duration <= 0.0 else clampf(_timer / _duration, 0.0, 1.0)
+		writes += 1
+	if _timer <= 0.0:
+		_auto_pick()
+
+
+# --- open and close ---------------------------------------------------------------------
+
+## Show a hand. Called from `Game.offer_opened`, and directly by a test.
+func open(ids: Array) -> void:
+	if ids.is_empty():
+		return
+	cards = ids.duplicate()
+	_open = true
+	UiState.modal_open = true
+	_duration = _auto_seconds()
+	_timer = _duration
+	_shown_seconds = -1
+	_rebuild()
+	visible = true
+	_slide_in()
+
+
+
+func close() -> void:
+	if not _open:
+		return
+	_open = false
+	visible = false
+	cards.clear()
+	UiState.modal_open = false
+	closed.emit()
+
+
+func is_open() -> bool:
+	return _open
+
+
+func remaining() -> float:
+	return _timer
+
+
+# --- the hand ---------------------------------------------------------------------------
+
+func _rebuild() -> void:
+	for child in _row.get_children():
+		child.queue_free()
+	var game := get_node_or_null("/root/Game")
+	var state: SimState = game.state if game != null else null
+	if state == null:
+		return
+	for i in range(cards.size()):
+		var card := state.card_defs.get(cards[i]) as CardDef
+		if card == null:
+			continue
+		_row.add_child(_card_tile(card, i, state))
+	_refresh_reroll(state)
+
+
+
+func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
+	var color := UiKit.rarity_color(int(card.rarity))
+	var tile := Button.new()
+	tile.name = "Card%d" % index
+	tile.custom_minimum_size = Vector2(0.0, CARD_MIN_HEIGHT)
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.focus_mode = Control.FOCUS_NONE
+	tile.add_theme_stylebox_override("normal", UiKit.panel_style(UiKit.INK_SOFT, color, 14))
+	tile.add_theme_stylebox_override("hover", UiKit.panel_style(UiKit.INK_SOFT.lightened(0.06), color.lightened(0.15), 14))
+	tile.add_theme_stylebox_override("pressed", UiKit.panel_style(UiKit.INK_SOFT.darkened(0.10), color, 14))
+	tile.add_theme_stylebox_override("focus", UiKit.panel_style(UiKit.INK_SOFT, color, 14))
+	tile.pressed.connect(_on_card.bind(index))
+
+	var box := UiKit.vbox(6)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 10.0
+	box.offset_top = 12.0
+	box.offset_right = -10.0
+	box.offset_bottom = -12.0
+	tile.add_child(box)
+
+	var rarity_key := "card.rarity.%s" % Cards.RARITY_KEYS[clampi(int(card.rarity), 0, Cards.RARITY_KEYS.size() - 1)]
+	box.add_child(UiKit.key_label(rarity_key, UiKit.SIZE_SMALL, color))
+	var card_name := UiKit.key_label(card.name_key, UiKit.SIZE_BODY, UiKit.PAPER)
+	# three tiles across a 540 wide canvas leave about 120 px of text: a name that does not
+	# wrap runs under the tile next to it
+	card_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(card_name)
+	var desc := UiKit.key_label(card.desc_key, UiKit.SIZE_SMALL, UiKit.DIM)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(desc)
+	var stacks: int = int(state.card_counts.get(card.id, 0))
+	box.add_child(UiKit.key_label("card.sheet.stacks", UiKit.SIZE_SMALL, UiKit.GOLD, {"n": stacks, "max": card.max_stacks}))
+	return tile
+
+
+func _refresh_reroll(state: SimState) -> void:
+	var game := get_node_or_null("/root/Game")
+	if _reroll == null or game == null:
+		return
+	var price: float = game.reroll_price()
+	_reroll.text = Loc.key("card.sheet.reroll", {"n": Loc.num(price)})
+	_reroll.disabled = state.player == null or state.player.coins < price
+
+
+# --- layout -----------------------------------------------------------------------------
+
+func _build() -> void:
+	_panel = UiKit.panel(UiKit.INK, 18)
+	_panel.name = "Sheet"
+	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	# the sheet's height is a fraction of the screen by construction, not a number computed
+	# from a cached size: an anchor cannot go stale between a resize and the offer that opens
+	_panel.anchor_left = 0.0
+	_panel.anchor_top = 1.0 - HEIGHT_RATIO
+	_panel.anchor_right = 1.0
+	_panel.anchor_bottom = 1.0
+	_panel.offset_left = 10.0
+	_panel.offset_top = 0.0
+	_panel.offset_right = -10.0
+	_panel.offset_bottom = -10.0
+	_panel.custom_minimum_size = Vector2(0.0, CARD_MIN_HEIGHT + 110.0)
+	add_child(_panel)
+
+	var column := UiKit.vbox(8)
+	_panel.add_child(column)
+
+	var header := UiKit.hbox(10)
+	column.add_child(header)
+	_title = UiKit.key_label("card.sheet.title", UiKit.SIZE_HEAD, UiKit.PAPER)
+	header.add_child(_title)
+	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(spacer)
+	_auto_label = UiKit.key_label("card.sheet.auto", UiKit.SIZE_SMALL, UiKit.DIM, {"n": 0})
+	header.add_child(_auto_label)
+
+	_bar = UiKit.bar(UiKit.GOLD, 8)
+	column.add_child(_bar)
+
+	_row = UiKit.hbox(10)
+	_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(_row)
+
+	var footer := UiKit.hbox(10)
+	footer.alignment = BoxContainer.ALIGNMENT_END
+	column.add_child(footer)
+	_reroll = UiKit.button("card.sheet.reroll", false, UiKit.SIZE_BODY)
+	_reroll.name = "Reroll"
+	_reroll.pressed.connect(_on_reroll)
+	footer.add_child(_reroll)
+
+
+func _slide_in() -> void:
+	var height: float = _panel.size.y
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	# 4.7's offset transform moves the sheet without the layout putting it back (ARCHITECTURE
+	# 11). A build without it still slides, from its own position.
+	if _panel.get("offset_transform_enabled") != null:
+		_panel.set("offset_transform_enabled", true)
+		_panel.set("offset_transform_position", Vector2(0.0, height))
+		_tween = create_tween()
+		_tween.tween_property(_panel, "offset_transform_position", Vector2.ZERO, SLIDE_SECONDS)
+		return
+	_panel.position.y += height
+	_tween = create_tween()
+	_tween.tween_property(_panel, "position:y", _panel.position.y - height, SLIDE_SECONDS)
+
+
+# --- intents ----------------------------------------------------------------------------
+
+func _on_card(index: int) -> void:
+	var game := get_node_or_null("/root/Game")
+	if game == null:
+		return
+	if game.pick_card(index):
+		close()
+
+
+func _on_reroll() -> void:
+	var game := get_node_or_null("/root/Game")
+	if game == null or game.state == null:
+		return
+	if not game.reroll_offer():
+		return
+	cards = game.state.offer_cards.duplicate()
+	_rebuild()
+
+
+func _auto_pick() -> void:
+	var game := get_node_or_null("/root/Game")
+	if game == null:
+		close()
+		return
+	if game.pick_card(0):
+		auto_picks += 1
+	close()
+
+
+func _on_run_ended(_outcome: StringName) -> void:
+	close()
+
+
+func _on_run_abandoned() -> void:
+	close()
+
+
+func _auto_seconds() -> float:
+	var game := get_node_or_null("/root/Game")
+	if game == null or game.state == null:
+		return 0.0
+	return game.state.bal.offer_auto_pick_seconds

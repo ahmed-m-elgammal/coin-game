@@ -1,0 +1,233 @@
+class_name Hud
+extends Control
+## The in-run heads up display: coins, the wave, the castle's health, the two sound switches
+## and the build button (T6.1, T6.5).
+##
+## It reads `Game.state` and writes labels, and it writes a label only when the number behind
+## it changed. That is the same rule `render/labels.gd` follows (T5.5): a `Label` whose text is
+## set every frame reshapes its text server buffer every frame, and on a phone that is a
+## measurable share of a 16.6 ms budget for a number that moved by zero.
+##
+## Every word comes from `UiKit.key_label`, so every one of them is a `tr()` key that exists in
+## `data/i18n/strings.csv` (agents.md 5), and `writes` counts the label writes so a test can
+## hold the budget.
+##
+## It also owns the two haptics the port plan asks for (3.2): the castle taking damage and a
+## boss going down. Both are read as changes in the state, so no event plumbing is needed and
+## the world keeps the events it drains.
+
+## How many label writes the HUD has done since it was built. A test asserts this stays put
+## across frames where nothing changed.
+var writes: int = 0
+
+var _coins: Label = null
+var _wave: Label = null
+var _hp: Label = null
+var _hp_bar: ProgressBar = null
+var _music: Button = null
+var _sound: Button = null
+var _build: Button = null
+
+var _last_coins: int = -1
+var _last_wave_text: String = ""
+var _last_hp_text: String = ""
+var _last_hp_frac: float = -1.0
+var _last_base_hp: float = -1.0
+var _last_bosses: int = -1
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_bar()
+	_build_build_button()
+	visible = false
+	var game := get_node_or_null("/root/Game")
+	if game != null:
+		game.run_started.connect(_on_run_started)
+		game.run_ended.connect(_on_run_ended)
+		game.run_abandoned.connect(_on_run_abandoned)
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.settings_changed.connect(_refresh_switches)
+	_refresh_switches()
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	var game := get_node_or_null("/root/Game")
+	if game == null or game.state == null:
+		return
+	_sync(game.state)
+
+
+# --- build ------------------------------------------------------------------------------
+
+func _build_bar() -> void:
+	var top := UiKit.hbox(8)
+	top.name = "TopBar"
+	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	top.offset_left = 0.0
+	top.offset_right = 0.0
+	top.offset_top = 0.0
+	top.offset_bottom = UiKit.TOUCH
+	top.alignment = BoxContainer.ALIGNMENT_BEGIN
+	add_child(top)
+
+	var coins := UiKit.hbox(4)
+	coins.add_child(UiKit.chip(UiKit.GOLD, 22))
+	_coins = UiKit.label("0", UiKit.SIZE_HEAD, UiKit.GOLD)
+	coins.add_child(_coins)
+	top.add_child(coins)
+
+	var wave := UiKit.hbox(4)
+	wave.add_child(UiKit.chip(UiKit.PAPER, 22))
+	_wave = UiKit.key_label("hud.wave.count", UiKit.SIZE_SMALL, UiKit.PAPER, {"n": 1, "total": 1})
+	wave.add_child(_wave)
+	top.add_child(wave)
+
+	var castle := UiKit.hbox(4)
+	castle.add_child(UiKit.chip(UiKit.BLOOD, 22))
+	_hp_bar = UiKit.bar(UiKit.BLOOD, 14)
+	_hp_bar.custom_minimum_size = Vector2(72.0, 14.0)
+	castle.add_child(_hp_bar)
+	_hp = UiKit.key_label("hud.castle.hp", UiKit.SIZE_SMALL, UiKit.PAPER, {"n": 1, "max": 1})
+	castle.add_child(_hp)
+	top.add_child(castle)
+
+	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(spacer)
+
+	_music = UiKit.switch_button(44)
+	_music.name = "MusicSwitch"
+	_music.pressed.connect(_on_music_pressed)
+	top.add_child(_music)
+	_sound = UiKit.switch_button(44)
+	_sound.name = "SoundSwitch"
+	_sound.pressed.connect(_on_sound_pressed)
+	top.add_child(_sound)
+
+
+## The build button: the other thumb's control (port plan 3.2). It walks the hero to the
+## nearest plot the run can pay for, which is the same intent a tap on that plot sends.
+func _build_build_button() -> void:
+	_build = UiKit.button("hud.build", true, UiKit.SIZE_BODY)
+	_build.name = "BuildButton"
+	_build.anchor_left = 1.0
+	_build.anchor_top = 1.0
+	_build.anchor_right = 1.0
+	_build.anchor_bottom = 1.0
+	_build.offset_left = -132.0
+	_build.offset_top = -112.0
+	_build.offset_right = -24.0
+	_build.offset_bottom = -24.0
+	_build.pressed.connect(_on_build_pressed)
+	add_child(_build)
+
+
+# --- values -----------------------------------------------------------------------------
+
+func _sync(st: SimState) -> void:
+	if st.player == null:
+		return
+	var coins: int = roundi(st.player.coins)
+	if coins != _last_coins:
+		_last_coins = coins
+		_coins.text = Loc.num(st.player.coins)
+		writes += 1
+	var wave_text: String = Loc.key("hud.wave.count", {"n": st.wave, "total": st.waves_total})
+	if wave_text != _last_wave_text:
+		_last_wave_text = wave_text
+		_wave.text = wave_text
+		writes += 1
+	var hp_text: String = Loc.key("hud.castle.hp", {"n": Loc.num(st.base_hp), "max": Loc.num(st.base_max)})
+	if hp_text != _last_hp_text:
+		_last_hp_text = hp_text
+		_hp.text = hp_text
+		writes += 1
+	var frac: float = 1.0 if st.base_max <= 0.0 else clampf(st.base_hp / st.base_max, 0.0, 1.0)
+	if not is_equal_approx(frac, _last_hp_frac):
+		_last_hp_frac = frac
+		_hp_bar.value = frac
+	# the two haptics the port plan names: the castle taking damage, and a boss going down
+	if _last_base_hp >= 0.0 and st.base_hp < _last_base_hp - 0.001:
+		_vibrate(false)
+	if _last_bosses >= 0 and st.stats.bosses > _last_bosses:
+		_vibrate(true)
+	_last_base_hp = st.base_hp
+	_last_bosses = st.stats.bosses
+
+
+func _vibrate(heavy: bool) -> void:
+	var sfx := get_node_or_null("/root/Sfx")
+	var st := _state()
+	if sfx == null or st == null:
+		return
+	sfx.haptic(st.bal.haptic_ms_heavy if heavy else st.bal.haptic_ms_tap)
+
+
+func _state() -> SimState:
+	var game := get_node_or_null("/root/Game")
+	return game.state if game != null else null
+
+
+# --- intents ----------------------------------------------------------------------------
+
+func _on_build_pressed() -> void:
+	var game := get_node_or_null("/root/Game")
+	if game == null:
+		return
+	if not game.build_nearest():
+		return
+	var st: SimState = game.state
+	var sfx := get_node_or_null("/root/Sfx")
+	if st != null and sfx != null:
+		sfx.haptic(st.bal.haptic_ms_tap)
+
+
+func _on_music_pressed() -> void:
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.toggle_music()
+
+
+func _on_sound_pressed() -> void:
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.toggle_muted()
+
+
+func _refresh_switches() -> void:
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx == null or _music == null or _sound == null:
+		return
+	UiKit.set_switch(_music, sfx.music_on, UiKit.GOLD)
+	UiKit.set_switch(_sound, not sfx.muted, UiKit.PAPER)
+	_music.tooltip_text = Loc.key("hud.music.on" if sfx.music_on else "hud.music.off")
+	_sound.tooltip_text = Loc.key("hud.sound.on" if sfx.muted else "hud.sound.off")
+
+
+# --- run lifecycle ----------------------------------------------------------------------
+
+func _on_run_started(st: SimState) -> void:
+	# a fresh run means every cached value is wrong, including the ones the last run left
+	_last_coins = -1
+	_last_wave_text = ""
+	_last_hp_text = ""
+	_last_hp_frac = -1.0
+	_last_base_hp = -1.0
+	_last_bosses = -1
+	visible = true
+	_sync(st)
+
+
+func _on_run_ended(_outcome: StringName) -> void:
+	visible = false
+
+
+func _on_run_abandoned() -> void:
+	visible = false
