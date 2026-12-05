@@ -50,3 +50,14 @@ card.black_powder.name,Black Powder,Pólvora negra
 card.black_powder.desc,Cannon splash radius +50%.,Radio de explosión del cañón +50%.
 card.tempered_blade.name,Tempered Blade,Hoja templada
 card.tempered_blade.desc,Sword damage +30%.,Daño de espada +30%.
+title.settings,Settings,Ajustes
+settings.title,Settings,Ajustes
+settings.language,Language,Idioma
+settings.language.en,English,Inglés
+settings.sound,Effects,Efectos
+settings.music,Music,Música
+settings.haptics,Vibration,Vibración
+settings.battery,Battery saver,Ahorro de batería
+settings.back,Back,Volver
+settings.on,On,Sí
+settings.off,Off,No

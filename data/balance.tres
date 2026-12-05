@@ -29,6 +29,7 @@ coin_visible_cap = 400
 label_max_distance = 18.0
 shadow_atlas_size = 1024
 max_fps = 60
+battery_saver_fps = 30
 
 [sub_resource type="Resource" id="Difficulty_1"]
 script = ExtResource("4")

@@ -14,6 +14,7 @@ var tier: int = 0
 var _list: VBoxContainer = null
 var _buttons: Dictionary = {}
 var _play: Button = null
+var _settings: Button = null
 
 
 func _ready() -> void:
@@ -70,6 +71,10 @@ func _build() -> void:
 	_play.custom_minimum_size = Vector2(0.0, UiKit.TOUCH + 8.0)
 	_play.pressed.connect(_on_play)
 	column.add_child(_play)
+	_settings = UiKit.button("title.settings", false, UiKit.SIZE_BODY)
+	_settings.name = "Settings"
+	_settings.pressed.connect(_on_settings)
+	column.add_child(_settings)
 
 
 ## One row per threat tier in the content, the selected one lit.
@@ -150,6 +155,18 @@ func _run_for_tier(value: int) -> StringName:
 ## looks `Game` up by path).
 func _data() -> Node:
 	return get_node_or_null("/root/Data")
+
+
+## The settings screen sits on top of the title, so the title steps aside and comes back
+## when the screen closes (T7.3).
+func _on_settings() -> void:
+	var screen := get_node_or_null("../Settings")
+	if screen == null or not screen.has_method("show_screen"):
+		return
+	hide_screen()
+	if screen.has_signal("closed"):
+		screen.closed.connect(show_screen, CONNECT_ONE_SHOT)
+	screen.show_screen()
 
 
 func _on_play() -> void:

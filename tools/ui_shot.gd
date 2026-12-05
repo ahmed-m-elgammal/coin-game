@@ -8,7 +8,8 @@ extends SceneTree
 ##
 ## Flags after `--`:
 ##   --prefix PATH   where the PNGs go; each screen is written as PATH-<screen>.png
-##                   (default /tmp/ui). Screens: title, hud, sheet, end, end-chest.
+##                   (default /tmp/ui). Screens: title, settings, hud, sheet, end,
+##                   end-chest.
 ##   --seed N        the run's seed (default 2026)
 ##   --wave N        play to this wave before the HUD shot (default 3)
 ##   --notch T,B     stand in for a display safe area with T pixels at the top and B at the
@@ -78,6 +79,21 @@ func _run() -> void:
 		_world.get_node("HUD/SafeArea").use_insets(safe, size)
 	await _frames(6)
 	await _shot("title")
+
+	# the settings screen, opened by the title screen's own button (T7.3)
+	var gear := _screen("Title").find_child("Settings", true, false) as Button
+	if gear == null:
+		_fail("the title screen has no settings button")
+		return
+	gear.pressed.emit()
+	await _frames(6)
+	await _shot("settings")
+	var back := _screen("Settings").find_child("Back", true, false) as Button
+	if back == null:
+		_fail("the settings screen has no back button")
+		return
+	back.pressed.emit()
+	await _frames(6)
 
 	# a run started: the Play button on the title screen, pressed the way a thumb presses it
 	var play := _screen("Title").find_child("Play", true, false) as Button

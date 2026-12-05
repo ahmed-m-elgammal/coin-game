@@ -13,3 +13,5 @@ extends Resource
 @export var label_max_distance: float = 18.0
 @export var shadow_atlas_size: int = 1024
 @export var max_fps: int = 60
+## The frame budget the battery saver setting asks for (T7.3, T17.1).
+@export var battery_saver_fps: int = 30

@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://render/world.gd" id="1_world"]
 [ext_resource type="Script" path="res://render/camera_rig.gd" id="2_rig"]
@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://ui/card_sheet.gd" id="12_sheet"]
 [ext_resource type="Script" path="res://ui/title_screen.gd" id="13_title"]
 [ext_resource type="Script" path="res://ui/run_end.gd" id="14_end"]
+[ext_resource type="Script" path="res://ui/settings_screen.gd" id="15_settings"]
 
 [sub_resource type="Environment" id="Environment_world"]
 background_mode = 1
@@ -123,6 +124,15 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("13_title")
 
+[node name="Settings" type="Control" parent="HUD/SafeArea/Screen"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("15_settings")
 [node name="RunEnd" type="Control" parent="HUD/SafeArea/Screen"]
 layout_mode = 1
 anchors_preset = 15
