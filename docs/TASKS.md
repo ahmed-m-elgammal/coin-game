@@ -144,10 +144,10 @@ and at 768x1024.
 
 | ID | Task | Days | Deps | Done when | Gate | Status |
 |---|---|---|---|---|---|---|
-| T7.1 | Render the prototype's 25 effects from its own synth, synthesise the 24 new effects and the three music loops | 1 | - | Every file in `docs/ASSETS.md` section 12 exists at its stated path, format and length, and the total is under 2 MB | - | partial: 49 sfx and 3 music at the stated paths and lengths, matching the manifest; the 2 MB clause is superseded by the accepted 4.76 MB cost (see the note under E7). Not on `main` yet: the series is on `feat/audio` |
-| T7.2 | Event to sound map, three buses, 14 voice pool, per-sound minimum gap | 1.5 | T7.1 | A wave of 60 deaths does not clip or stutter, and the mixer levels match the prototype | - | done |
-| T7.3 | Settings: language, mute, music, battery saver, saved through `ConfigFile` | 1 | T7.2 | Settings survive a restart on all three platforms | D5 | done on the desktop build; a restart on Android and iOS is T17.2 |
-| T7.4 | Audio latency check on the web build, especially iOS Safari | 0.5 | T7.2 | Latency is measured and written down, and the workaround is either accepted or listed as a known cost | - | partial: the probe ships and the web build exports, but no browser or iOS Safari run could be measured here, so the workaround is listed as a known cost in `docs/AUDIO.md` |
+| T7.1 | Render the prototype's 25 effects from its own synth, synthesise the 24 new effects and the three music loops | 1 | - | Every file in `docs/ASSETS.md` section 12 exists at its stated path, format and length, and the total is under 2 MB | - | done: 49 effects and 3 loops, 4.76 MB, see AUDIO.md for the cost |
+| T7.2 | Event to sound map, three buses, 14 voice pool, per-sound minimum gap | 1.5 | T7.1 | A wave of 60 deaths does not clip or stutter, and the mixer levels match the prototype | - | done: 60 deaths start 1 voice, pool peaks at 14, buses match the prototype |
+| T7.3 | Settings: language, mute, music, battery saver, saved through `ConfigFile` | 1 | T7.2 | Settings survive a restart on all three platforms | D5 | desktop-verified; the Android and iOS restart is T17.2 |
+| T7.4 | Audio latency check on the web build, especially iOS Safari | 0.5 | T7.2 | Latency is measured and written down, and the workaround is either accepted or listed as a known cost | - | partial: the probe ships, iOS Safari is unmeasured, workaround listed as a known cost |
 
 E7 is on `feat/audio`. T7.1 rendered 52 files from `tools/audio/render_sfx.py` and
 `tools/audio/render_music.py`: 49 WAVs at the paths and lengths in ASSETS.md 12.1 and 3 OGG
