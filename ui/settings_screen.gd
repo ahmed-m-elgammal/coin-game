@@ -19,6 +19,15 @@ var _haptics: Button = null
 var _battery: Button = null
 var _shake: Button = null
 var _flashing: Button = null
+var _panel: PanelContainer = null
+var _scroll: ScrollContainer = null
+var _grid: GridContainer = null
+
+const MARGIN := 12
+## Height the title, the Back button and the board's padding take, in px.
+const CHROME_HEIGHT := 110.0
+const PANEL_MAX_WIDTH := 900.0
+const COLUMN_MIN_WIDTH := 200.0
 
 
 func _ready() -> void:
@@ -57,43 +66,89 @@ func _build() -> void:
 	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.full_rect(self, backdrop, false)
 
-	var center := CenterContainer.new()
+	var center := MarginContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right", "top", "bottom"]:
+		center.add_theme_constant_override("margin_" + side, MARGIN)
 	UiKit.full_rect(self, center, false)
 
-	var panel := UiKit.panel(UiKit.INK, 20)
-	panel.custom_minimum_size = Vector2(420.0, 0.0)
-	center.add_child(panel)
+	# A gold-edged board, the same look as the lobby's tiles, sized to the window.
+	_panel = UiKit.panel(UiKit.INK, 22)
+	var box := _panel.get_theme_stylebox("panel") as StyleBoxFlat
+	if box != null:
+		box.border_color = UiKit.GOLD
+		box.set_border_width_all(3)
+	_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	center.add_child(_panel)
 
-	var column := UiKit.vbox(14)
-	panel.add_child(column)
-	column.add_child(UiKit.key_label("settings.title", UiKit.SIZE_HEAD, UiKit.GOLD))
+	var column := UiKit.vbox(12)
+	_panel.add_child(column)
+	var header := UiKit.hbox(12)
+	column.add_child(header)
+	var title := UiKit.key_label("settings.title", UiKit.SIZE_HEAD, UiKit.GOLD)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(_scroll)
+	_grid = GridContainer.new()
+	_grid.add_theme_constant_override("h_separation", 18)
+	_grid.add_theme_constant_override("v_separation", 10)
+	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_grid)
 
 	_language = UiKit.button("settings.language.en", false, UiKit.SIZE_BODY)
 	_language.name = "Language"
 	_language.custom_minimum_size = Vector2(0.0, UiKit.TOUCH)
 	_language.pressed.connect(_on_language)
-	column.add_child(_row("settings.language", _language))
+	_grid.add_child(_row("settings.language", _language))
 
 	_sound = _switch("Sound", _on_sound)
-	column.add_child(_row("settings.sound", _sound))
+	_grid.add_child(_row("settings.sound", _sound))
 	_music = _switch("Music", _on_music)
-	column.add_child(_row("settings.music", _music))
+	_grid.add_child(_row("settings.music", _music))
 	_haptics = _switch("Haptics", _on_haptics)
-	column.add_child(_row("settings.haptics", _haptics))
+	_grid.add_child(_row("settings.haptics", _haptics))
 	_battery = _switch("Battery", _on_battery)
-	column.add_child(_row("settings.battery", _battery))
+	_grid.add_child(_row("settings.battery", _battery))
 	_shake = _switch("Shake", _on_shake)
-	column.add_child(_row("settings.shake", _shake))
+	_grid.add_child(_row("settings.shake", _shake))
 	_flashing = _switch("Flashing", _on_flashing)
-	column.add_child(_row("settings.flashing", _flashing))
+	_grid.add_child(_row("settings.flashing", _flashing))
 
 	var back := UiKit.button("settings.back", true, UiKit.SIZE_BODY)
 	back.name = "Back"
-	back.custom_minimum_size = Vector2(0.0, UiKit.TOUCH + 8.0)
+	back.custom_minimum_size = Vector2(150.0, UiKit.TOUCH)
 	back.pressed.connect(_on_back)
-	column.add_child(back)
+	header.add_child(back)
+	resized.connect(_fit)
+	_fit()
+	_fit.call_deferred()
 	refresh()
+
+
+## Two columns when the window is wide, one when it is narrow; the board never passes the
+## window, and the list scrolls if even that is too small.
+func _fit() -> void:
+	if _panel == null or _grid == null:
+		return
+	var avail := size - Vector2(MARGIN * 2.0, MARGIN * 2.0)
+	# As many columns as the height needs to show every row without scrolling, as many as
+	# the width allows (a column is never narrower than COLUMN_MIN_WIDTH).
+	var rows_fit := maxi(1, int((avail.y - CHROME_HEIGHT) / (UiKit.TOUCH + 10.0)))
+	var need := ceili(float(_grid.get_child_count()) / float(rows_fit))
+	var room := maxi(1, int(avail.x / COLUMN_MIN_WIDTH))
+	_grid.columns = clampi(need, 1, mini(room, 3))
+	var width := minf(avail.x, PANEL_MAX_WIDTH)
+	_panel.custom_minimum_size = Vector2(maxf(width, 0.0), 0.0)
+	_panel.size = Vector2(width, 0.0)
+	# The list asks for its full height, but never more than the window leaves after the title
+	# and the Back button; past that it scrolls.
+	var want := _grid.get_combined_minimum_size().y
+	_scroll.custom_minimum_size.y = clampf(want, 0.0, maxf(avail.y - CHROME_HEIGHT, 80.0))
 
 
 ## A labelled row: the setting's name on the left, its control on the right.
@@ -101,6 +156,7 @@ func _row(label_key: String, control: Control) -> HBoxContainer:
 	var row := UiKit.hbox(12)
 	var label := UiKit.key_label(label_key, UiKit.SIZE_BODY, UiKit.PAPER)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)
 	row.add_child(control)
 	return row
