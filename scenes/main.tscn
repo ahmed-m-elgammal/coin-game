@@ -1,0 +1,111 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://render/spike.gd" id="1_spike"]
+[ext_resource type="Script" path="res://render/camera_rig.gd" id="2_rig"]
+[ext_resource type="PackedScene" path="res://scenes/units/character.tscn" id="3_character"]
+[ext_resource type="Script" path="res://ui/touch_stick.gd" id="4_stick"]
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 1
+background_color = Color(0.184314, 0.372549, 0.164706, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.87451, 0.945098, 1, 1)
+ambient_light_energy = 0.25
+
+[sub_resource type="StandardMaterial3D" id="Material_forest_floor"]
+albedo_color = Color(0.266667, 0.498039, 0.219608, 1)
+metallic = 0.0
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Material_meadow"]
+albedo_color = Color(0.360784, 0.619608, 0.294118, 1)
+metallic = 0.0
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Material_dirt"]
+albedo_color = Color(0.560784, 0.478431, 0.309804, 1)
+metallic = 0.0
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Material_clearing"]
+albedo_color = Color(0.768627, 0.682353, 0.486275, 1)
+metallic = 0.0
+roughness = 1.0
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ground"]
+size = Vector2(200, 200)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_meadow"]
+top_radius = 18.5
+bottom_radius = 18.5
+height = 0.004
+radial_segments = 96
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_dirt"]
+top_radius = 6.45
+bottom_radius = 6.45
+height = 0.004
+radial_segments = 64
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_clearing"]
+top_radius = 6.2
+bottom_radius = 6.2
+height = 0.004
+radial_segments = 64
+rings = 1
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_spike")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("2_rig")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+
+[node name="Sun" type="DirectionalLight3D" parent="CameraRig"]
+light_color = Color(1, 0.945098, 0.839216, 1)
+light_energy = 0.62
+shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 40.0
+
+[node name="World" type="Node3D" parent="."]
+
+[node name="Ground" type="MeshInstance3D" parent="World"]
+mesh = SubResource("PlaneMesh_ground")
+material_override = SubResource("Material_forest_floor")
+
+[node name="Meadow" type="MeshInstance3D" parent="World"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.002, 0)
+mesh = SubResource("CylinderMesh_meadow")
+material_override = SubResource("Material_meadow")
+
+[node name="Dirt" type="MeshInstance3D" parent="World"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.006, 0)
+mesh = SubResource("CylinderMesh_dirt")
+material_override = SubResource("Material_dirt")
+
+[node name="Clearing" type="MeshInstance3D" parent="World"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+mesh = SubResource("CylinderMesh_clearing")
+material_override = SubResource("Material_clearing")
+
+[node name="Units" type="Node3D" parent="."]
+
+[node name="Character" parent="Units" instance=ExtResource("3_character")]
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="TouchStick" type="Control" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4_stick")

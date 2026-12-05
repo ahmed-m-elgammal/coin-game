@@ -76,6 +76,8 @@ it so the bench can run with no world.
 project.godot
 export_presets.cfg              # preset named "Web", plus Android and iOS
 agents.md  README.md
+autoload/                       # the four autoloads of section 2, in order
+  data.gd game.gd services.gd sfx.gd
 docs/
   ARCHITECTURE.md  TASKS.md  ASSETS.md  DECISIONS.md
   plans/                        # the three source documents, unchanged
@@ -104,9 +106,10 @@ sim/
   card_mods.gd pads.gd tools.gd stats.gd autopilot.gd rng.gd
 render/
   world.gd scenery.gd units.gd labels.gd coins.gd camera_rig.gd debug_draw.gd
+  spike.gd                      # M0 only: the E1 harness, replaced by world.gd at E2
 ui/
   hud.gd card_sheet.gd title.gd run_end.gd threat_select.gd collection.gd
-  deck_builder.gd board.gd news.gd safe_area.gd
+  deck_builder.gd board.gd news.gd safe_area.gd touch_stick.gd
 services/
   save.gd settings.gd leaderboard.gd telemetry.gd
 scenes/
@@ -123,7 +126,7 @@ assets/
 tools/
   bench_runner.gd check_data.gd merge_static.gd
 tests/
-  test_determinism.gd test_card_mods.gd test_waves.gd
+  test_determinism.gd test_card_mods.gd test_waves.gd test_camera_input.gd
   bench/cases/<content_id>.json
 config/
   supabase.cfg
