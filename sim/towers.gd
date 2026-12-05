@@ -28,6 +28,10 @@ static func update_buildings(st: SimState, dt: float) -> void:
 		# else does: recompute only when one of them moved
 		if b.stats_dirty:
 			BalanceMath.tower_stats_into(st, b, st.tower_mult)
+		# a hexed tower is off: its clock does not run and it picks no target
+		if b.disabled_t > 0.0:
+			b.disabled_t = maxf(0.0, b.disabled_t - dt)
+			continue
 		b.cd -= dt
 		if b.cd > 0.0:
 			continue

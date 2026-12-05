@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_check_slow_immune()
 	_check_submerge()
 	_check_tower_hunters()
+	_check_hex()
 	print("test_behaviours: %d checks, %d failures" % [checks, failures])
 	print("test_behaviours: RESULT: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)
@@ -221,3 +222,44 @@ func _check_tower_hunters() -> void:
 	pe.atk = 0.0
 	Enemies.update_enemies(plain, 0.05)
 	_expect(near(pb.hp, plain.bal.tower_hp), "a plain enemy hit a tower")
+
+
+## Hexer: every `interval` it switches off the nearest tower for `duration`, and a switched-off
+## tower does not fire.
+func _check_hex() -> void:
+	var st: SimState = _run_with(&"hexTest", [_row(Behaviour.Kind.DISABLE_TOWER, 1.0, 10.0, 3.0)])
+	var b: SimState.BuildingState = _with_tower(st)
+	var e: SimState.EnemyState = Waves.spawn_enemy(st, &"hexTest")
+	e.hp = 1000000.0
+	e.max_hp = 1000000.0
+	e.speed = 0.0
+	e.x = b.x - 5.0
+	e.y = b.y
+	for i in range(99):
+		Enemies.update_enemies(st, 0.1)
+	_expect(b.disabled_t == 0.0, "the hex fired before its interval")
+	Enemies.update_enemies(st, 0.1)
+	Enemies.update_enemies(st, 0.1)
+	_expect(near(b.disabled_t, 3.0), "the tower is off for %s s, expected 3" % b.disabled_t)
+	# off means it does not shoot: an enemy in range and a ready tower, and no shot
+	var prey: SimState.EnemyState = Waves.spawn_enemy(st, &"hexTest")
+	prey.x = b.x + 1.0
+	prey.y = b.y
+	prey.speed = 0.0
+	prey.dis_every = 0.0
+	b.cd = 0.0
+	var shots: int = st.shots.size()
+	Towers.update_buildings(st, 0.1)
+	_expect(st.shots.size() == shots, "a hexed tower fired")
+	for i in range(31):
+		Towers.update_buildings(st, 0.1)
+	_expect(b.disabled_t == 0.0, "the hex did not wear off")
+	# a hex cast with no tower in reach waits for one
+	var s2: SimState = _run_with(&"hexTest", [_row(Behaviour.Kind.DISABLE_TOWER, 1.0, 1.0, 3.0)])
+	var h: SimState.EnemyState = Waves.spawn_enemy(s2, &"hexTest")
+	h.speed = 0.0
+	for i in range(30):
+		Enemies.update_enemies(s2, 0.1)
+	var late: SimState.BuildingState = _with_tower(s2)
+	Enemies.update_enemies(s2, 0.1)
+	_expect(late.disabled_t > 0.0, "a waiting hex did not land on the tower that appeared")

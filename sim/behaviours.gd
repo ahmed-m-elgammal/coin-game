@@ -13,6 +13,7 @@ extends RefCounted
 ## | `submerge` | | `sub_every` (interval), `sub_for` (duration), `sub_t` | `Behaviours.burrow_tick` |
 ## | `dive_tower` | | `hunts_tower` | `Enemies.update_enemies` and `Behaviours.hit_tower` |
 ## | (target `tower`) | | `hunts_tower` | the same: a sapper walks, a harpy flies |
+## | `disable_tower` | towers per cast (0 reads as 1) | `dis_every` (interval), `dis_for` (duration), `dis_range` (radius, 0 is the whole field), `dis_n`, `dis_t` | `Behaviours.hex_tick` |
 ## | `slow_immune` | the speed factor slows cannot cut it below | `slow_floor` | `Enemies.update_enemies`, in the walk |
 
 
@@ -27,6 +28,12 @@ static func dress(e: SimState.EnemyState, def: EnemyDef) -> void:
 				e.leech = b.value
 			Behaviour.Kind.SLOW_IMMUNE:
 				e.slow_floor = b.value
+			Behaviour.Kind.DISABLE_TOWER:
+				e.dis_every = b.interval
+				e.dis_for = b.duration
+				e.dis_n = maxi(1, int(b.value))
+				e.dis_range = b.radius
+				e.dis_t = b.interval
 			Behaviour.Kind.DIVE_TOWER:
 				e.hunts_tower = true
 			Behaviour.Kind.SUBMERGE:
@@ -82,3 +89,36 @@ static func hit_tower(st: SimState, b: SimState.BuildingState, dmg: float) -> vo
 	st.events.append({"type": &"tower_destroyed", "id": b.id, "x": b.x, "y": b.y})
 	SimState.add_text(st, b.x, b.y, &"float.tower_lost", {"tower": b.type}, &"bad")
 	SimState.add_sfx(st, &"base_hit", b.x, b.y)
+
+
+## The hex: on its clock it switches off the `dis_n` nearest towers inside its reach for
+## `dis_for` seconds. With no tower to hit the cast waits and goes off the moment one is in
+## reach. A tower already switched off is not picked again, so a cast always costs the
+## defence a tower it still had.
+static func hex_tick(st: SimState, e: SimState.EnemyState, dt: float) -> void:
+	if e.dis_every <= 0.0:
+		return
+	e.dis_t -= dt
+	if e.dis_t > 0.0:
+		return
+	var cast: bool = false
+	for i in range(e.dis_n):
+		var pick: SimState.BuildingState = null
+		var bd: float = INF
+		for b in st.buildings:
+			if b.disabled_t > 0.0:
+				continue
+			var d: float = SimCollision.dist(b.x, b.y, e.x, e.y)
+			if e.dis_range > 0.0 and d > e.dis_range:
+				continue
+			if d < bd:
+				bd = d
+				pick = b
+		if pick == null:
+			break
+		pick.disabled_t = e.dis_for
+		cast = true
+	if cast:
+		e.dis_t = e.dis_every
+		e.lunge = st.bal.enemy_lunge_cast
+		SimState.add_sfx(st, &"hex_disable", e.x, e.y)

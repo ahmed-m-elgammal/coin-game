@@ -308,6 +308,13 @@ class EnemyState extends RefCounted:
 	var slow_floor: float = 0.0
 	## True when the enemy walks (or flies) to the nearest building and hits that, not the castle.
 	var hunts_tower: bool = false
+	## disable_tower: how often it casts, how long a tower stays off, how many towers, how far it
+	## reaches (0 is the whole field), and the clock to the next cast. Period 0 is no hex.
+	var dis_every: float = 0.0
+	var dis_for: float = 0.0
+	var dis_n: int = 0
+	var dis_range: float = 0.0
+	var dis_t: float = 0.0
 	## The burrow cycle (submerge): the period, the seconds under, and the clock to the next
 	## change. A period of 0 is no cycle, which is also what a revealed burrower is left with.
 	var sub_every: float = 0.0
@@ -355,6 +362,11 @@ class EnemyState extends RefCounted:
 		leech = 0.0
 		slow_floor = 0.0
 		hunts_tower = false
+		dis_every = 0.0
+		dis_for = 0.0
+		dis_n = 0
+		dis_range = 0.0
+		dis_t = 0.0
 		sub_every = 0.0
 		sub_for = 0.0
 		sub_t = 0.0
@@ -459,6 +471,8 @@ class BuildingState extends RefCounted:
 	var volley: int = 0
 	## What the building can take from an enemy that attacks buildings (Balance.tower_hp).
 	var hp: float = 0.0
+	## Seconds left switched off by a hex (disable_tower): a disabled tower does not fire.
+	var disabled_t: float = 0.0
 
 	# Effective stats, written by BalanceMath.tower_stats_into when the level, the deck or
 	# the forge multiplier change. Kept on the record so a step allocates nothing.

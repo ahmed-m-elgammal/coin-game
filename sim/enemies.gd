@@ -285,6 +285,8 @@ static func update_enemies(st: SimState, dt: float) -> void:
 			e.sub_every = 0.0
 			e.vuln = 1.0 + m.get_field(&"burrow_reveal")
 		Behaviours.burrow_tick(e, dt)
+		if not e.submerged:
+			Behaviours.hex_tick(st, e, dt)
 		if e.casts_heal and not e.submerged:
 			shaman_cast(st, e, dt)
 		# A sapper or a diving harpy goes for the nearest building while one stands, and for
