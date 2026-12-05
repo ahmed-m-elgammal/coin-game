@@ -17,6 +17,7 @@ func _initialize() -> void:
 	_check_submerge()
 	_check_tower_hunters()
 	_check_hex()
+	_check_raise_dead()
 	print("test_behaviours: %d checks, %d failures" % [checks, failures])
 	print("test_behaviours: RESULT: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)
@@ -263,3 +264,61 @@ func _check_hex() -> void:
 	var late: SimState.BuildingState = _with_tower(s2)
 	Enemies.update_enemies(s2, 0.1)
 	_expect(late.disabled_t > 0.0, "a waiting hex did not land on the tower that appeared")
+
+
+## Necromancer: raises the newest body within reach as half health, once per interval, up to
+## its cap, and a raised body leaves no corpse of its own.
+func _check_raise_dead() -> void:
+	var st: SimState = _run_with(&"necroTest", [_row(Behaviour.Kind.RAISE_DEAD, 0.5, 6.0, 0.0, 3.0, 2.0)])
+	st.wave = 7
+	var necro: SimState.EnemyState = Waves.spawn_enemy(st, &"necroTest")
+	necro.hp = 1000000.0
+	necro.max_hp = 1000000.0
+	necro.speed = 0.0
+	necro.x = st.bal.base_x + 20.0
+	necro.y = st.bal.base_y
+	# three bodies: two in reach, one far away
+	var kinds: Array = []
+	for off in [1.0, 2.0, 9.0]:
+		var v: SimState.EnemyState = Waves.spawn_enemy(st, &"necroTest")
+		v.x = necro.x + off
+		v.y = necro.y
+		v.speed = 0.0
+		v.rs_every = 0.0
+		Enemies.kill_enemy(st, v, null, "archer")
+		kinds.append(v.kind)
+	_expect(st.corpse_head == 3, "the field remembers %d deaths, expected 3" % st.corpse_head)
+	var count0: int = st.enemies.size()
+	for i in range(59):
+		Enemies.update_enemies(st, 0.1)
+	var living: int = 0
+	for e in st.enemies:
+		if not e.dead and e.raised:
+			living += 1
+	_expect(living == 0, "a body was raised before the interval")
+	Enemies.update_enemies(st, 0.1)
+	Enemies.update_enemies(st, 0.1)
+	var raised: Array = []
+	for e in st.enemies:
+		if e.raised:
+			raised.append(e)
+	_expect(raised.size() == 1, "%d bodies raised at the first interval, expected 1" % raised.size())
+	if raised.size() == 1:
+		var r: SimState.EnemyState = raised[0]
+		_expect(absf(r.x - (necro.x + 2.0)) < 0.5, "the newest body in reach was not the one raised (x %s)" % r.x)
+		_expect(r.undead, "a raised body is not undead")
+		var full: SimState.EnemyState = Waves.spawn_enemy(st, &"necroTest")
+		_expect(r.hp <= full.hp * 0.5 + 1.0, "the raised stands up with %s health of %s" % [r.hp, full.hp])
+		full.dead = true
+	# the cap: two raises in all, the far body is out of reach
+	for i in range(300):
+		necro.x = st.bal.base_x + 20.0
+		necro.y = st.bal.base_y
+		Enemies.update_enemies(st, 0.1)
+	var total: int = 0
+	for e in st.enemies:
+		if e.raised:
+			total += 1
+	_expect(necro.rs_n == 2, "the necromancer raised %d, expected 2: two bodies in reach, then nothing in reach" % necro.rs_n)
+	_expect(total == 2, "%d raised bodies on the field, expected 2" % total)
+	_expect(st.corpse_head == 3, "a raised body left a corpse")

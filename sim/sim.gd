@@ -82,6 +82,10 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 	st.helper_levels = {"dog": 0, "peon": 0}
 	_apply_run(st, data)
 	st.threat = ThreatMods.from_def(st.threat_def)
+	st.corpse_x.resize(st.bal.corpse_memory)
+	st.corpse_y.resize(st.bal.corpse_memory)
+	st.corpse_kind.resize(st.bal.corpse_memory)
+	st.corpse_live.resize(st.bal.corpse_memory)
 
 	var p := SimState.PlayerState.new()
 	p.x = st.bal.player_start_x

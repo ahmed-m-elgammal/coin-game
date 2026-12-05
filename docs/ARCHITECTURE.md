@@ -672,6 +672,8 @@ a diff. `Data.ids()` is sorted at load because dictionary order is not part of t
 | 2 (no bump) | `EnemyState` gains `leech` and `slow_floor`, read from the `leech` and `slow_immune` behaviours at spawn (`Behaviours.dress`) | none: zero is neutral |
 | 2 (no bump) | `EnemyState` gains `sub_every`, `sub_for`, `sub_t` (the `submerge` cycle). A burrower now spawns surfaced and walks while under, where before the flag was set once at spawn and never cleared | none: no shipped kind carries `submerge` |
 | 2 (no bump) | `BuildingState.hp`, `Balance.tower_hp` (40) and `Balance.tower_contact` (0.9), `EnemyState.hunts_tower`. A building with no health left is removed with its upgrade plot, refunding nothing; events `tower_hit` and `tower_destroyed`, text `float.tower_lost` | none: nothing at tier 0 hits a building |
+| 2 (no bump) | `BuildingState.disabled_t` and the `disable_tower` fields on `EnemyState` (`dis_*`) | none: zero is neutral |
+| 2 (no bump) | `SimState.corpse_*` (a ring of the last deaths, `Balance.corpse_memory` 16), the `raise_dead` fields on `EnemyState` (`rs_*`, `raised`), `Waves.spawn_raised` | none: no shipped kind carries `raise_dead` |
 | 2 (no bump) | `Balance` gains `enemy_knockback` (tiles, default 0.0, V3 holds it to 0..0.6); `EnemyState` gains `kick`. Consumers: `enemies.gd:damage_enemy` queues the shove, `enemies.gd:update_enemies` delivers it over `enemy_hit_flash`. Bench: `tests/bench/cases/knockback.json` (UI and feel pass) | none: the default is no knockback, so every existing run and fixture is unchanged, and neither field is saved into a profile |
 | 2 (no bump) | `Balance` gains `run_camera_zoom` (default 1.0, V3 holds it to 0.8..2.5), read by `world.gd:attach` only; render only, so no bench case. `data/balance.tres` ships 1.4 (the UI and feel pass) and `enemy_knockback` 0.3 | none: the defaults are the old behaviour, and neither is saved into a profile |
 | 2 (no bump) | `Balance` gains `deck_size` (default 8, V3 holds it at or above `hand_size`). Consumer: `services/loadout.gd:check_deck`. Test: `tests/test_loadout.gd` (meta slice 3) | none: the default is the size of the starting deck, so every existing file and run is unchanged, and the field is not saved into a profile |
@@ -761,6 +763,9 @@ Six sites, and only these:
    guarantee is not a second roll: the hand is filled one card at a time and the first slot
    takes from the untaken pool when one is left, so the order of the remaining slots does not
    change the guarantee, only which cards follow it.
+
+A body raised by `raise_dead` (`Waves.spawn_raised`) draws site 4 through the ordinary spawn stats and no
+spawn angle, so it adds no site. `disable_tower`, `leech`, `dive_tower` and the sapper draw nothing.
 
 A seventh site is a documentation change in this section plus a bench case. A reroll draws
 again through site 6, so its price and the hand size are the only levers on how much a run's

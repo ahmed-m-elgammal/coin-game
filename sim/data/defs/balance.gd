@@ -90,6 +90,8 @@ extends Resource
 ## What a tower can take from the enemies that attack buildings (a sapper, a diving harpy),
 ## and how close one of them stands to hit it. Nothing at tier 0 attacks a building.
 @export var tower_hp: float = 40
+## How many recent deaths the field remembers for a raise_dead enemy to pick from.
+@export var corpse_memory: int = 16
 @export var tower_contact: float = 0.9
 @export var tower_start_level_mid_cost: float = 120
 @export var tower_start_level_high_cost: float = 850

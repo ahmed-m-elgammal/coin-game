@@ -30,6 +30,7 @@ static func kill_enemy(st: SimState, e: SimState.EnemyState, by_tower, source: S
 	if e.boss:
 		st.stats.bosses += 1
 	st.events.append({"type": &"enemy_died", "x": e.x, "y": e.y, "boss": e.boss, "kind": e.kind})
+	Behaviours.leave_corpse(st, e)
 	if e.final and not st.over:
 		st.stats.final_boss = true
 		st.over = true
@@ -287,6 +288,7 @@ static func update_enemies(st: SimState, dt: float) -> void:
 		Behaviours.burrow_tick(e, dt)
 		if not e.submerged:
 			Behaviours.hex_tick(st, e, dt)
+			Behaviours.raise_tick(st, e, dt)
 		if e.casts_heal and not e.submerged:
 			shaman_cast(st, e, dt)
 		# A sapper or a diving harpy goes for the nearest building while one stands, and for

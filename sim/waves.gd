@@ -35,6 +35,27 @@ static func spawn_enemy(st: SimState, kind: StringName = &"") -> SimState.EnemyS
 	return e
 
 
+## A body raised from the dead (raise_dead): the kind that died, where it fell, standing up with
+## `hp_share` of its health. It reads as undead (Grave Salt), is marked raised so it leaves no
+## corpse of its own, and is worth what a spawn of its kind is worth.
+static func spawn_raised(st: SimState, kind: StringName, x: float, y: float, hp_share: float) -> SimState.EnemyState:
+	st.stats.add_spawn(kind)
+	var e: SimState.EnemyState = st.acquire_enemy()
+	e.id = SimState.take_id(st)
+	e.kind = kind
+	e.boss = false
+	e.final = false
+	e.x = x
+	e.y = y
+	BalanceMath.enemy_stats_into(st, e, maxi(1, st.wave), false, kind, false)
+	e.hp = maxf(1.0, BalanceMath.js_round(e.hp * hp_share))
+	e.max_hp = e.hp
+	_dress(st, e, kind)
+	e.undead = true
+	e.raised = true
+	return e
+
+
 ## Spawns the tier's boss, as a mini boss (waves 5, 10, 15: x3 health, no mechanic) or as
 ## the final boss (the boss wave: the tier boss, which is the run's win condition).
 ##

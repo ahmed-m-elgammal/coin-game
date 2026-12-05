@@ -32,6 +32,13 @@ var m_t: float = 1.0
 ## Everything else the tier changes, resolved from the same ThreatDef at create (ThreatMods).
 ## Neutral until a tier states a modifier, so a run with none reads 1.0 and nothing moves.
 var threat: ThreatMods = null
+## The last deaths on the field, newest at `corpse_head - 1` (a ring): where, what kind, and
+## whether the body is still there to raise. Sized once at create from Balance.corpse_memory.
+var corpse_x: Array[float] = []
+var corpse_y: Array[float] = []
+var corpse_kind: Array[StringName] = []
+var corpse_live: Array[bool] = []
+var corpse_head: int = 0
 ## The loadout power index the run started with (sim/power_index.gd); `m_t` already carries it.
 var pi: float = 1.0
 ## The run's structure: the last wave, the waves a mini boss arrives on, the boss wave and
@@ -308,6 +315,16 @@ class EnemyState extends RefCounted:
 	var slow_floor: float = 0.0
 	## True when the enemy walks (or flies) to the nearest building and hits that, not the castle.
 	var hunts_tower: bool = false
+	## raise_dead: how often it raises, how far it reaches, the health share the raised stand
+	## up with, how many it may raise in all (0 is no limit), how many it has, and the clock.
+	## `raised` marks a body that was itself raised: it leaves no corpse, so a raise is not a loop.
+	var rs_every: float = 0.0
+	var rs_range: float = 0.0
+	var rs_hp: float = 1.0
+	var rs_cap: int = 0
+	var rs_n: int = 0
+	var rs_t: float = 0.0
+	var raised: bool = false
 	## disable_tower: how often it casts, how long a tower stays off, how many towers, how far it
 	## reaches (0 is the whole field), and the clock to the next cast. Period 0 is no hex.
 	var dis_every: float = 0.0
@@ -362,6 +379,13 @@ class EnemyState extends RefCounted:
 		leech = 0.0
 		slow_floor = 0.0
 		hunts_tower = false
+		rs_every = 0.0
+		rs_range = 0.0
+		rs_hp = 1.0
+		rs_cap = 0
+		rs_n = 0
+		rs_t = 0.0
+		raised = false
 		dis_every = 0.0
 		dis_for = 0.0
 		dis_n = 0
