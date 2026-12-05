@@ -253,6 +253,10 @@ extends Resource
 ## The Necromancer's raised skeletons: how fast they walk (T9.2). Their health and damage are
 ## the hero's signature.
 @export var skeleton_speed: float = 4.0
+## How much closer than touching an enemy has to be before it stops and swings at a helper that
+## fights (T9.3): the enemy's radius plus the helper's plus this pad. A skeleton walks at what it
+## fights, so contact is the normal case and the pad only decides who swings first.
+@export var enemy_helper_pad: float = 0.12
 ## Level-up gold: 1 to 2, 2 to 3, ... 6 to 7.
 @export var gold_steps: Array[int] = [10, 30, 80, 200, 500, 1000]
 ## Copies to level a card of each rarity; the sums are 92, 53 and 30.

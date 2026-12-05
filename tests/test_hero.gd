@@ -654,6 +654,36 @@ func _check_necromancer() -> void:
 	var before: float = prey.hp
 	Helpers.update_skeleton(st, sk, 1.0)
 	_near(before - prey.hp, 0.8, "a skeleton did not deal its damage", 0.001)
+	# T9.3: the enemy side swings back. An enemy standing on a skeleton hits it for its own
+	# damage on its own clock, and the skeleton leaves the array when its health is gone.
+	_clear(st)
+	var biter := _enemy(st, 0.2)
+	biter.dmg = 1.5
+	sk.hp = 4.0
+	sk.max_hp = 4.0
+	sk.x = biter.x
+	sk.y = biter.y
+	var hp0: float = sk.hp
+	_expect(Enemies.swing_at_helper(st, biter, 0.0), "an enemy next to a skeleton did not swing at it")
+	_near(hp0 - sk.hp, 1.5, "the enemy's hit did not land on the skeleton", 0.001)
+	var hp1: float = sk.hp
+	_expect(Enemies.swing_at_helper(st, biter, 0.0), "the enemy stopped swinging mid-swing")
+	_near(sk.hp, hp1, "the enemy hit twice on one swing", 0.001)
+	var guard: int = 0
+	while sk.hp > 0.0 and guard < 20:
+		Enemies.swing_at_helper(st, biter, biter.atk_rate)
+		guard += 1
+	_expect(sk.hp <= 0.0, "the skeleton never fell")
+	_expect(not st.helpers.has(sk), "a fallen skeleton stayed in the helpers array")
+	# only a helper with health is a target, so a dog is walked past
+	st.helpers.clear()
+	var hound := SimState.HelperState.new()
+	hound.id = SimState.take_id(st)
+	hound.kind = &"dog"
+	hound.x = biter.x
+	hound.y = biter.y
+	st.helpers.append(hound)
+	_expect(not Enemies.swing_at_helper(st, biter, biter.atk_rate), "an enemy swung at a dog")
 	# and no other hero raises one
 	var r := _sim(&"rogue", 7)
 	for i in range(40):

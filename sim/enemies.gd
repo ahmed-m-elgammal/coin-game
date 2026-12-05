@@ -201,6 +201,40 @@ static func castle_turret(st: SimState, dt: float) -> void:
 	damage_enemy(st, victim, turret, null, "castle")
 
 
+## The enemy side of the Necromancer's mechanic (T9.3). A raised skeleton is a body that fights,
+## so the enemy side has to be able to hit it: the nearest helper with health on its record inside
+## the enemy's own reach is the one it swings at, on the enemy's attack clock and for the enemy's
+## own damage, and the enemy stands still while it does. Only a helper with health is a target, so
+## a dog or a peon is still walked past, and the falcon is in the air and untouched.
+##
+## Returns true when the enemy spent its step swinging, so the caller does not also walk it.
+## The scan is O(helpers) per enemy, the same order as the helper pass and bounded by the
+## skeleton cap (docs/PERF.md).
+static func swing_at_helper(st: SimState, e: SimState.EnemyState, dt: float) -> bool:
+	var bal: Balance = st.bal
+	var reach: float = e.r + bal.helper_radius_peon + bal.enemy_helper_pad
+	var target: SimState.HelperState = null
+	var best: float = reach
+	for h in st.helpers:
+		if h.hp <= 0.0:
+			continue
+		var d: float = SimCollision.dist(e.x, e.y, h.x, h.y)
+		if d < best:
+			best = d
+			target = h
+	if target == null:
+		return false
+	e.atk -= dt
+	if e.atk > 0.0:
+		return true
+	e.atk = e.atk_rate
+	e.lunge = bal.enemy_lunge_attack
+	target.hp -= e.dmg
+	if target.hp <= 0.0:
+		Helpers.kill_helper(st, target)
+	return true
+
+
 static func update_enemies(st: SimState, dt: float) -> void:
 	# the Falconer's marks run out on the same step the enemies move
 	HeroPerks.marks_tick(st, dt)
@@ -276,6 +310,10 @@ static func update_enemies(st: SimState, dt: float) -> void:
 					SimState.add_sfx(st, &"game_over")
 			continue
 		e.attacking = false
+		# A helper that fights is a body an enemy swings at (T9.3): it stands and hits on the
+		# same clock it hits the castle with, and only walks on when the body falls.
+		if swing_at_helper(st, e, dt):
+			continue
 		# the moat card slows whatever comes close to the castle, and an archer hit slows what
 		# it lands on for a moment (Suppressing Fire)
 		var sp: float = e.speed

@@ -396,8 +396,8 @@ static func update_falcon(st: SimState, h: SimState.HelperState, dt: float) -> v
 
 
 ## A raised skeleton (T9.2): it walks at the nearest enemy and cuts it for its damage per
-## second. Its health is on its record for the day an enemy can swing back; today nothing on the
-## enemy side targets a helper, so it is a body that fights and not yet a body that is fought.
+## second. Since T9.3 the enemy side swings back (`Enemies.swing_at_helper`), so its health is a
+## budget the run spends: it soaks the hits an enemy would otherwise put on the castle.
 static func update_skeleton(st: SimState, h: SimState.HelperState, dt: float) -> void:
 	var dps: float = HeroPerks.skeleton_dps(st)
 	var target = null
@@ -428,3 +428,19 @@ static func update_skeleton(st: SimState, h: SimState.HelperState, dt: float) ->
 		h.target_id = target.id
 		if dps > 0.0:
 			Enemies.damage_enemy(st, target, dps * dt, null, "skeleton")
+
+
+## A helper that falls leaves the array where it stands, in place and in order: the survivor order
+## is part of the simulation, so nothing here is swapped or reallocated. What replaces it is a
+## later kill: `HeroPerks.skeleton_kill` raises one per `kills_per` kills, up to the same cap, so
+## the cap is still enforced in the one place a skeleton is created.
+static func kill_helper(st: SimState, h: SimState.HelperState) -> void:
+	var write: int = 0
+	for read in range(st.helpers.size()):
+		var other = st.helpers[read]
+		if other == h:
+			continue
+		if write != read:
+			st.helpers[write] = other
+		write += 1
+	st.helpers.resize(write)
