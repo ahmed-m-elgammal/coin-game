@@ -72,3 +72,48 @@ for one platform, and it is not taken here.
 2. Read the page title: `out=<ms> next=<ms> total=<ms> base=<ms> browser_out=<ms> rate=<hz>`.
 3. Fill the iOS Safari row above. If `total` is over about 100 ms, the first-tap workaround
    moves from "known cost" to "work item", and the row is the evidence for it.
+
+# The lobby bed's loop point
+
+The front end opens on a music bed rather than on a song, and a bed is the one place a loop
+point is heard: a phrase that ends, a kit hit on the first beat of bar 0, or a reverb tail that
+stops dead all say "the music just started again" to a player who is reading a menu.
+
+`music_menu.ogg` is therefore rendered differently from the two in-run loops, by
+`tools/audio/render_music.py`:
+
+- **No kit.** The drum and the shaker are out, so no bar line is marked by a hit.
+- **The pad and the bass are held across the bar line** (`BAR * 1.05`), and the harp sits under
+  them. The layer that does not restart when the bar does is the one that carries the seam.
+- **The loop is rendered as a circle.** The piece is played twice into one buffer and the second
+  pass ships, so the first bar starts on the first pass's reverb and the last bar ends at the
+  level every other bar ends at. Folding the tail on top as well (the obvious first attempt)
+  doubles the reverb at the head and produces exactly the bump this is meant to remove; it was
+  measured at 2.9x on the low band against 1.0x for a normal bar line, and it is not in the
+  renderer.
+
+## What it measures
+
+Ten-millisecond RMS either side of every bar line, 18 bars at 90 BPM, read off the decoded
+Ogg. A loop point that reads as a seam is a ratio outside the file's own bar lines; a loop
+point that reads as music is one more bar line.
+
+| File | Bar lines, full band | Loop point, full band | Bar lines, under 400 Hz | Loop point, under 400 Hz |
+|---|---|---|---|---|
+| `music_menu.ogg`, before | 8.74 to 16.29 | 10.75 | 12.27 to 20.35 | 12.49 |
+| `music_menu.ogg`, after | 2.02 to 3.82 | 4.07 | 0.47 to 1.50 | 1.91 |
+| `music_menu.ogg`, after, as rendered (PCM) | 2.02 to 3.82 | 2.53 | 0.58 to 1.52 | 1.18 |
+
+The "before" file is the intro-less variant of the run piece with the kit in, and every bar
+line in it was a 9 to 20x step, which is what a drum does. In the rendered bed the loop point
+sits inside the bar-line range in both bands, so it is one more bar line. The decoded Ogg adds
+the one thing the renderer cannot fix: libvorbis ramps the last ~20 ms of a stream, which lifts
+the measured loop step from 2.53 to 4.07 and from 1.18 to 1.91. That ramp is the last 20 ms of
+a 48 s file, at about -45 dBFS.
+
+Peak 0.082 and 0.0185 RMS, against 0.143 and 0.0244 for the old menu track: about 2.4 dB
+quieter, which is what "a bed under the UI" means.
+
+`music_run.ogg` and `music_boss.ogg` are re-rendered by the same code, so the tool still
+reproduces every file it ships. They keep their kit, so their bar lines stay accented; their
+seams gain the same circular treatment.

@@ -10,6 +10,13 @@ manifest's 64 / 48 / 32 s at a whole number of bars. 90 BPM puts 24 bars at exac
 18 at 48.0 s and 12 at 32.0 s, so every loop is a whole number of bars and the loop point is
 bar 0, as the manifest asks. The composition is unchanged; it is 2.3% faster.
 
+The loop is rendered as a circle, not as a clip that is cut at the end: the piece is played
+twice into one buffer and the second pass is the one that ships, so every note and reverb
+tail that ran off the end of the first pass has already sounded into the start of the
+second, and the file ends at the level every other bar ends at. The lobby bed (`music_menu`)
+also drops the kit and holds the pad and the bass across the bar line, so the loop point is
+not a downbeat. `docs/AUDIO.md` has the seam measurements.
+
     python3 tools/audio/render_music.py [--out DIR]
 """
 
@@ -34,6 +41,12 @@ BAR = EIGHTH * 8.0
 VOLUME = 0.42          # music.ts VOLUME, relative to the prototype's overall volume
 INTRO_BARS = 4
 FADE = 0.2
+# The lobby bed's balance. The kit is out, so the pad carries the bar line: it is the one
+# layer that does not restart when the bar does, which is what keeps the loop point from
+# being a downbeat. The harp and the flute sit under it rather than over it.
+BED_PAD_VOL = 0.045
+BED_HARP_VOL = 0.10
+BED_FLUTE_VOL = 0.055
 
 CH = {
     "Dm": {"bass": 38, "arp": [62, 65, 69]},
@@ -172,8 +185,13 @@ def shaker(t, vol):
 
 # --- the scheduler --------------------------------------------------------------------
 
-def bar_voices(index, t0, intro, transpose=0, boss=False):
-    """One bar of the piece, as music.ts `playBar` lays it out."""
+def bar_voices(index, t0, intro, transpose=0, boss=False, kit=True, bed=False):
+    """One bar of the piece, as music.ts `playBar` lays it out.
+
+    `bed` is the lobby arrangement: no kit, the melody and the harp back a few dB, and the
+    pad and the bass held past the end of the bar so the bar line carries across instead of
+    being marked by a hit.
+    """
     bar = SONG[index % len(SONG)]
     ch = CH[bar["chord"]]
     out = []
@@ -181,17 +199,26 @@ def bar_voices(index, t0, intro, transpose=0, boss=False):
         t = t0
         for note, length in bar["notes"]:
             if note >= 0:
-                out += flute(t, hz(note + transpose), length * EIGHTH * 0.95, 0.075)
+                vol = BED_FLUTE_VOL if bed else 0.075
+                out += flute(t, hz(note + transpose), length * EIGHTH * 0.95, vol)
             t += length * EIGHTH
     harp_notes = list(ch["arp"]) + [ch["arp"][0] + 12]
+    harp_vol = BED_HARP_VOL if bed else 0.16
     for i in range(8):
         accent = 1.0 if i in (0, 4) else 0.7
-        out += harp(t0 + i * EIGHTH, harp_notes[HARP_PATTERN[i]] + transpose, 0.16 * accent)
+        out += harp(t0 + i * EIGHTH, harp_notes[HARP_PATTERN[i]] + transpose, harp_vol * accent)
+    hold = BAR * 1.05 if bed else BAR
+    pad_vol = BED_PAD_VOL if bed else 0.022
     for note in ch["arp"]:
-        out += pad(t0, hz(note - 12 + transpose), BAR, 0.022)
-    out += cello(t0, hz(ch["bass"] + transpose), EIGHTH * 4, 0.1)
-    out += cello(t0 + EIGHTH * 4, hz(ch["bass"] + 7 + transpose), EIGHTH * 4, 0.08)
-    if not intro:
+        out += pad(t0, hz(note - 12 + transpose), hold, pad_vol)
+    if bed:
+        # one held root for the bar instead of two half bars: the floor under a bed does not
+        # rest on the bar line, and the release overlaps the next bar's attack
+        out += cello(t0, hz(ch["bass"] + transpose), hold, 0.1)
+    else:
+        out += cello(t0, hz(ch["bass"] + transpose), EIGHTH * 4, 0.1)
+        out += cello(t0 + EIGHTH * 4, hz(ch["bass"] + 7 + transpose), EIGHTH * 4, 0.08)
+    if kit and not intro:
         out += drum(t0, 0.3)
         out += drum(t0 + EIGHTH * 4, 0.18)
         if index % 4 == 3:
@@ -206,27 +233,34 @@ def bar_voices(index, t0, intro, transpose=0, boss=False):
     return out
 
 
-def render_track(bars, start_bar=0, intro=False, transpose=0, boss=False, gain=1.0, seed=7):
-    """`bars` bars from `start_bar`, tails folded back to the top so the loop is seamless."""
+def render_track(bars, start_bar=0, intro=False, transpose=0, boss=False, gain=1.0, seed=7,
+                 kit=True, bed=False):
+    """`bars` bars from `start_bar`, rendered as a circle so the loop has no seam.
+
+    The loop is played twice into one buffer and the second pass is the one that ships. By
+then every note and every reverb tail that ran off the end of the first pass has already
+sounded into the start of the second, so the second pass is what the loop sounds like after
+it has been running: its first bar starts on the first bar's reverb, and its last bar ends at
+the level every other bar ends at. Folding the tail back on top as well would double the
+reverb at the head, which is a level bump at the seam - the one thing a bed may not have.
+    """
     total = int(round(bars * BAR * SR))
     tail = int(round(3.0 * SR))
-    buf_l = np.zeros(total + tail)
-    buf_r = np.zeros(total + tail)
-    for b in range(bars):
+    buf_l = np.zeros(total * 2 + tail)
+    buf_r = np.zeros(total * 2 + tail)
+    for b in range(bars * 2):
         t0 = b * BAR
-        for (t, sig, pan) in bar_voices(start_bar + b, t0, intro and b < INTRO_BARS, transpose, boss):
+        for (t, sig, pan) in bar_voices(start_bar + b, t0, intro and b < INTRO_BARS, transpose,
+                                       boss, kit, bed):
             start = int(round(t * SR))
             if start >= buf_l.shape[0]:
                 continue
             take = min(sig.shape[0], buf_l.shape[0] - start)
             buf_l[start:start + take] += sig[:take] * (1.0 - max(pan, 0.0))
             buf_r[start:start + take] += sig[:take] * (1.0 + min(pan, 0.0))
-    # the tail of the last bar wraps around, so bar 0 follows the last bar with no gap
-    for buf in (buf_l, buf_r):
-        buf[:tail] += buf[total:]
-    out_l = dsp.reverb(buf_l[:total], seed=seed) * gain
-    out_r = dsp.reverb(buf_r[:total], seed=seed + 4) * gain
-    return out_l, out_r
+    out_l = dsp.reverb(buf_l, seed=seed)
+    out_r = dsp.reverb(buf_r, seed=seed + 4)
+    return out_l[total:total * 2] * gain, out_r[total:total * 2] * gain
 
 
 def write_ogg(path, left, right, quality=5):
@@ -249,14 +283,15 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
 
     tracks = [
-        # file, bars, start bar, intro, transpose, boss, gain, stated length
-        ("music_run", 24, 0, True, 0, False, 1.0, 64.0),
-        ("music_menu", 18, 4, False, 0, False, 0.8, 48.0),
-        ("music_boss", 12, 0, False, -2, True, 1.0, 32.0),
+        # file, bars, start bar, intro, transpose, boss, gain, stated length, kit, bed
+        ("music_run", 24, 0, True, 0, False, 1.0, 64.0, True, False),
+        # the lobby bed: the same piece with the kit out and the harmony held across the bar
+        ("music_menu", 18, 4, False, 0, False, 0.62, 48.0, False, True),
+        ("music_boss", 12, 0, False, -2, True, 1.0, 32.0, True, False),
     ]
     total = 0
-    for name, bars, start, intro, transpose, boss, gain, stated in tracks:
-        left, right = render_track(bars, start, intro, transpose, boss, gain * VOLUME)
+    for name, bars, start, intro, transpose, boss, gain, stated, kit, bed in tracks:
+        left, right = render_track(bars, start, intro, transpose, boss, gain * VOLUME, 7, kit, bed)
         path = os.path.join(out_dir, name + ".ogg")
         write_ogg(path, left, right)
         size = os.path.getsize(path)

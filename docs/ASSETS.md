@@ -583,7 +583,7 @@ alone is 2.06 MB of it; see the note under E7 in `docs/TASKS.md`.
 | File | Use | Length | Format | Source |
 |---|---|---|---|---|
 | `assets/audio/music/music_run.ogg` | A run, from wave 1 to the boss | 64 s loop | OGG Vorbis, stereo, 44.1 kHz | Rendered from the prototype's 16-bar scheduler |
-| `assets/audio/music/music_menu.ogg` | Title, collection, deck builder | 48 s loop | OGG Vorbis, stereo, 44.1 kHz | Same scheduler, intro-less variant, quieter mix |
+| `assets/audio/music/music_menu.ogg` | The lobby: title, collection, deck builder | 48 s loop | OGG Vorbis, stereo, 44.1 kHz | Same scheduler, rendered as a bed: kit out, pad and bass held across the bar line, loop rendered as a circle so the loop point is one more bar line |
 | `assets/audio/music/music_boss.ogg` | The final boss only, optional | 32 s loop | OGG Vorbis, stereo, 44.1 kHz | Same scheduler, transposed |
 
 Music is one `AudioStreamPlayer` per track, one stream at a time, loop points set in the

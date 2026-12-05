@@ -54,6 +54,10 @@ func _ready() -> void:
 	_build_pool()
 	_build_music()
 	_apply_levels()
+	# the game opens on the lobby, so the lobby has a bed from the first frame. `play_music`
+	# is a no-op when that context is already playing, so a screen that re-shows itself never
+	# restarts it.
+	play_music(&"menu")
 	# T7.4: a web build opened with ?latency=1 measures its own audio path and reports it, so
 	# the number comes from the shipped build on the device, not from a desk
 	if _latency_requested():
@@ -307,6 +311,10 @@ func _build_music() -> void:
 
 ## Start a music context (`menu`, `run`, `boss`) from the map. Already playing that context
 ## is a no-op, so a screen that re-shows itself does not restart the track.
+##
+## The lobby's context is the bed rendered as `music_menu`: no kit, the harmony held across
+## the bar line, and the loop rendered as a circle, so the loop point is one more bar line
+## and not a downbeat (docs/AUDIO.md has the measurements).
 func play_music(context: StringName) -> bool:
 	if map == null:
 		return false
