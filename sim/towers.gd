@@ -47,7 +47,8 @@ static func update_buildings(st: SimState, dt: float) -> void:
 		for e in st.enemies:
 			if e.fly != 0.0 and not b.s_hits_flyers:
 				continue
-			if e.submerged:
+			# a burrower is under the ground to every tower but the one that reveals it
+			if e.submerged and not b.s_reveal:
 				continue
 			var d: float = SimCollision.dist(b.x, b.y, e.x, e.y)
 			var db: float = SimCollision.hypot(e.x - bal.base_x, e.y - bal.base_y)

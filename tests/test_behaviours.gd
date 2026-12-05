@@ -19,6 +19,7 @@ func _initialize() -> void:
 	_check_hex()
 	_check_raise_dead()
 	_check_boss_mechanics()
+	_check_reveal_and_repair()
 	print("test_behaviours: %d checks, %d failures" % [checks, failures])
 	print("test_behaviours: RESULT: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)
@@ -476,3 +477,38 @@ func _check_boss_mechanics() -> void:
 	boss.hp = 100.0
 	Enemies.update_enemies(st, 0.016)
 	_expect(boss.phase == 1 and near(boss.dmg, base_dmg * 3.0), "a boss at 10%% is in phase %d" % boss.phase)
+
+
+## The Watchtower sees a burrower under the ground and shoots it; another tower does not.
+## The Tinker's pulse mends the hurt tower nearest to it.
+func _check_reveal_and_repair() -> void:
+	var st: SimState = _run_with(&"burrowTest", [_row(Behaviour.Kind.SUBMERGE, 0.0, 12.0, 3.0)])
+	var b: SimState.BuildingState = _with_tower(st)
+	var e: SimState.EnemyState = Waves.spawn_enemy(st, &"burrowTest")
+	e.x = b.x + 1.0
+	e.y = b.y
+	e.speed = 0.0
+	e.submerged = true
+	e.sub_every = 0.0
+	BalanceMath.tower_stats_into(st, b, st.tower_mult)
+	for reveals in [false, true]:
+		b.s_reveal = reveals
+		b.stats_dirty = false
+		b.cd = 0.0
+		var shots: int = st.shots.size()
+		Towers.update_buildings(st, 0.016)
+		_expect((st.shots.size() > shots) == reveals, "a tower with reveal %s fired at a burrower: %s" % [reveals, st.shots.size() > shots])
+	var t: SimState = Sim.create(2026, 0, [], null, &"normal", &"threat", null, {}, &"tinker", 1)
+	var tb: SimState.BuildingState = _with_tower(t)
+	_expect(tb != null, "no tower for the repair check")
+	if tb == null:
+		return
+	t.base_max = 100.0
+	t.base_hp = 100.0
+	tb.hp = 10.0
+	t.hero_timer = 0.0
+	for i in range(500):
+		Towers.update_buildings(t, 1.0 / 60.0)
+		if tb.hp > 10.0:
+			break
+	_expect(tb.hp > 10.0 and tb.hp <= t.bal.tower_hp, "the Tinker's pulse left the hurt tower at %s" % tb.hp)

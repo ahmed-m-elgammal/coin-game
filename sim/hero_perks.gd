@@ -103,10 +103,9 @@ static func repair_share(st: SimState) -> float:
 
 
 ## The Tinker's repair pulse: every interval seconds the castle gets back a share of its
-## maximum health. The bible asks for the nearest damaged tower; a tower has no health in this
-## build yet (sappers are T12), and the castle is the only thing in a run that takes damage, so
-## the pulse repairs the castle until a tower can be damaged. A run with nothing damaged does
-## nothing and does not restart the clock.
+## maximum health, and the damaged tower nearest the Tinker gets the same share of its own
+## (Balance.tower_hp). The castle half is the prototype's and the tower half is the bible's. A
+## run with nothing damaged does nothing and does not restart the clock.
 static func repair_tick(st: SimState, dt: float) -> void:
 	var sig: HeroPerk = of_kind(st, 1, HeroPerk.Kind.REPAIR_PULSE)
 	if sig == null:
@@ -118,10 +117,31 @@ static func repair_tick(st: SimState, dt: float) -> void:
 	if st.hero_timer < interval:
 		return
 	var share: float = repair_share(st)
-	if share <= 0.0 or st.base_max <= 0.0 or st.base_hp >= st.base_max:
+	if share <= 0.0 or st.base_max <= 0.0:
+		return
+	var castle_hurt: bool = st.base_hp < st.base_max
+	var tower_hurt: bool = false
+	for b in st.buildings:
+		if b.hp < st.bal.tower_hp:
+			tower_hurt = true
+			break
+	if not castle_hurt and not tower_hurt:
 		return
 	st.hero_timer = 0.0
-	st.base_hp = minf(st.base_max, st.base_hp + st.base_max * share)
+	if castle_hurt:
+		st.base_hp = minf(st.base_max, st.base_hp + st.base_max * share)
+	# the bible asks for the nearest damaged tower: the one closest to the Tinker gets the same
+	# share of its health back
+	var mend: SimState.BuildingState = null
+	var md: float = INF
+	for b in st.buildings:
+		if b.hp < st.bal.tower_hp:
+			var d: float = SimCollision.dist(b.x, b.y, st.player.x, st.player.y)
+			if d < md:
+				md = d
+				mend = b
+	if mend != null:
+		mend.hp = minf(st.bal.tower_hp, mend.hp + st.bal.tower_hp * share)
 
 
 # --- the Bannerlord ------------------------------------------------------------------------

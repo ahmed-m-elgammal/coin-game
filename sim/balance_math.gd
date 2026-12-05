@@ -146,6 +146,7 @@ static func tower_stats_into(st: SimState, b: SimState.BuildingState, tower_mult
 	b.s_muzzle = float(def.muzzle_count)
 	b.s_arc = def.arc
 	b.s_hits_flyers = def.hits_flyers
+	b.s_reveal = def.reveal_burrow
 	b.s_damage_mod = def.damage_mod
 	b.s_boss_mod = def.boss_mod
 	b.s_arrow_rain = def.arrow_rain

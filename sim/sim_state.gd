@@ -531,6 +531,7 @@ class BuildingState extends RefCounted:
 	var s_muzzle: float = 0.0
 	var s_arc: float = 0.0
 	var s_hits_flyers: bool = true
+	var s_reveal: bool = false
 	var s_damage_mod: StringName = &""
 	var s_boss_mod: StringName = &""
 	var s_arrow_rain: bool = false
