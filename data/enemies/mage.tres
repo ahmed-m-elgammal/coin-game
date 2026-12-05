@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/enemy_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mage"
+schema_version = 1
+name_key = "enemy.mage.name"
+icon_path = "res://assets/icons/enemies/enemy_mage.png"
+scene_path = "res://scenes/units/enemies/enemy_mage.tscn"
+tier = 0
+from_wave = 8
+hp_mult = 2.2
+speed_mult = 0.8
+value_mult = 3.0
+radius = 0.3
+damage = 1.0
+share_start = 0.05
+share_growth = 0.004
+share_max = 0.1
+flying = false
+fly_height = 0.0
+armour = 0
+target = 0
+casts_heal = true
+roll_rank = 1

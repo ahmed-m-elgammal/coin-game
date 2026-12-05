@@ -1,0 +1,11 @@
+key,en,es
+schema_version,1,1
+enemy.warrior.name,Warrior,Guerrero
+enemy.minion.name,Minion,Esbirro
+enemy.bat.name,Bat,Murciélago
+enemy.mage.name,Mage,Mago
+tower.archer.name,Archer Tower,Torre de arqueros
+tower.cannon.name,Cannon Tower,Torre de cañones
+error.data.title,This build cannot start,Esta versión no puede iniciar
+error.data.body,The game data failed {n} checks. Nothing runs until it is fixed.,Los datos del juego fallaron {n} comprobaciones. No se ejecutará nada hasta corregirlo.
+error.data.more,and {n} more problems,y {n} problemas más

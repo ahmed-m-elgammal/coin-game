@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="TowerDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/tower_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"archer"
+schema_version = 1
+name_key = "tower.archer.name"
+icon_path = "res://assets/icons/towers/tower_archer.png"
+unlock_tier = -1
+cost = 60
+range = 4.6
+min_range = 0.0
+cooldown = 0.7
+damage = 1.6
+splash = 0.0
+pierce = 0
+chain_count = 0
+max_levels = 7
+level_scenes = Array[String](["res://scenes/units/towers/archer_l1.tscn", "res://scenes/units/towers/archer_l2.tscn", "res://scenes/units/towers/archer_l3.tscn", "res://scenes/units/towers/archer_l4.tscn", "res://scenes/units/towers/archer_l5.tscn", "res://scenes/units/towers/archer_l6.tscn", "res://scenes/units/towers/archer_l7.tscn"])
+baked_meshes = Array[String](["res://assets/baked/tower_archer_1.res", "res://assets/baked/tower_archer_2.res", "res://assets/baked/tower_archer_3.res", "res://assets/baked/tower_archer_4.res", "res://assets/baked/tower_archer_5.res", "res://assets/baked/tower_archer_6.res", "res://assets/baked/tower_archer_7.res"])
+projectile_speed = 12.0
+muzzle_count = 2
+arc = 0.4
+sfx = &"arrow"
+hits_flyers = true
+rate_mod = &"archer_rate"
+splash_mod = &""
+damage_mod = &"archer_dmg"
+boss_mod = &""
+arrow_rain = true

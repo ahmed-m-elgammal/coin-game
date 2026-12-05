@@ -1,6 +1,211 @@
-[gd_resource type="Resource" script_class="Balance" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="Balance" load_steps=40 format=3]
 
 [ext_resource type="Script" path="res://sim/data/defs/balance.gd" id="1"]
+[ext_resource type="Script" path="res://sim/data/defs/caps.gd" id="2"]
+[ext_resource type="Script" path="res://sim/data/defs/perf.gd" id="3"]
+[ext_resource type="Script" path="res://sim/data/defs/difficulty.gd" id="4"]
+[ext_resource type="Script" path="res://sim/data/defs/prop_kind.gd" id="5"]
+[ext_resource type="Script" path="res://sim/data/defs/prop_solid.gd" id="6"]
+[ext_resource type="Script" path="res://sim/data/defs/prop_part.gd" id="7"]
+
+[sub_resource type="Resource" id="Caps_1"]
+script = ExtResource("2")
+damage_product = 3.5
+loot_mult = 1.6
+cost_floor = 0.25
+tool_spend_share = 0.08
+hero_level_mult = 1.6
+wolf_increment = 0.96
+last_stand_cap = 0.8
+enemy_count_mult = 1.8
+
+[sub_resource type="Resource" id="Perf_1"]
+script = ExtResource("3")
+scenery_sectors = 12
+species_per_sector = 3
+max_pooled_enemies = 120
+max_pooled_coins = 4000
+coin_visible_cap = 400
+label_max_distance = 18.0
+shadow_atlas_size = 1024
+max_fps = 60
+
+[sub_resource type="Resource" id="Difficulty_1"]
+script = ExtResource("4")
+id = &"normal"
+grow = 1.21
+mid = 1.2
+late = 1.22
+count = 1.4
+loot = 0.9
+clear_heal = 0.12
+
+[sub_resource type="Resource" id="Difficulty_2"]
+script = ExtResource("4")
+id = &"hard"
+grow = 1.22
+mid = 1.21
+late = 1.23
+count = 1.45
+loot = 0.85
+clear_heal = 0.08
+
+[sub_resource type="Resource" id="Difficulty_3"]
+script = ExtResource("4")
+id = &"nightmare"
+grow = 1.24
+mid = 1.23
+late = 1.25
+count = 1.6
+loot = 0.8
+clear_heal = 0.04
+
+[sub_resource type="Resource" id="PropKind_1"]
+script = ExtResource("5")
+models = Array[StringName]([&"tree_default", &"tree_oak", &"tree_fat", &"tree_cone"])
+count = 22
+r0 = 12.5
+r1 = 17.5
+s0 = 1.0
+s1 = 1.4
+
+[sub_resource type="Resource" id="PropKind_2"]
+script = ExtResource("5")
+models = Array[StringName]([&"rock_largeA", &"stone_largeA", &"rock_largeB", &"stone_largeC", &"rock_largeC", &"rock_smallA", &"rock_smallC"])
+count = 26
+r0 = 7.7
+r1 = 18.0
+s0 = 0.9
+s1 = 1.8
+
+[sub_resource type="Resource" id="PropKind_3"]
+script = ExtResource("5")
+models = Array[StringName]([&"stump_round", &"log"])
+count = 14
+r0 = 9.2
+r1 = 18.0
+s0 = 1.2
+s1 = 1.7
+
+[sub_resource type="Resource" id="PropSolid_1_Part_1"]
+script = ExtResource("7")
+r = 0.15
+half = 0.0
+
+[sub_resource type="Resource" id="PropSolid_1"]
+script = ExtResource("6")
+model = &"tree_default"
+parts = Array[ExtResource("7")]([SubResource("PropSolid_1_Part_1")])
+
+[sub_resource type="Resource" id="PropSolid_2_Part_1"]
+script = ExtResource("7")
+r = 0.2
+half = 0.0
+
+[sub_resource type="Resource" id="PropSolid_2"]
+script = ExtResource("6")
+model = &"tree_oak"
+parts = Array[ExtResource("7")]([SubResource("PropSolid_2_Part_1")])
+
+[sub_resource type="Resource" id="PropSolid_3_Part_1"]
+script = ExtResource("7")
+r = 0.36
+half = 0.0
+
+[sub_resource type="Resource" id="PropSolid_3"]
+script = ExtResource("6")
+model = &"tree_fat"
+parts = Array[ExtResource("7")]([SubResource("PropSolid_3_Part_1")])
+
+[sub_resource type="Resource" id="PropSolid_4_Part_1"]
+script = ExtResource("7")
+r = 0.12
+half = 0.0
+
+[sub_resource type="Resource" id="PropSolid_4"]
+script = ExtResource("6")
+model = &"tree_cone"
+parts = Array[ExtResource("7")]([SubResource("PropSolid_4_Part_1")])
+
+[sub_resource type="Resource" id="PropSolid_5_Part_1"]
+script = ExtResource("7")
+r = 0.46
+half = 0.0
+
+[sub_resource type="Resource" id="PropSolid_5"]
+script = ExtResource("6")
+model = &"rock_largeA"
+parts = Array[ExtResource("7")]([SubResource("PropSolid_5_Part_1")])
+
+[sub_resource type="Resource" id="PropSolid_6_Part_1"]
+script = ExtResource("7")
+r = 0.46
+half = 0.0
+
+[sub_resource type="Resource" id="PropSolid_6"]
+script = ExtResource("6")
+model = &"stone_largeA"
+parts = Array[ExtResource("7")]([SubResource("PropSolid_6_Part_1")])
+
+[sub_resource type="Resource" id="PropSolid_7_Part_1"]
+script = ExtResource("7")
+r = 0.46
+half = 0.0
+
+[sub_resource type="Resource" id="PropSolid_7"]
+script = ExtResource("6")
+model = &"rock_largeB"
+parts = Array[ExtResource("7")]([SubResource("PropSolid_7_Part_1")])
+
+[sub_resource type="Resource" id="PropSolid_8_Part_1"]
+script = ExtResource("7")
+r = 0.52
+half = 0.0
+
+[sub_resource type="Resource" id="PropSolid_8"]
+script = ExtResource("6")
+model = &"stone_largeC"
+parts = Array[ExtResource("7")]([SubResource("PropSolid_8_Part_1")])
+
+[sub_resource type="Resource" id="PropSolid_9_Part_1"]
+script = ExtResource("7")
+r = 0.52
+half = 0.0
+
+[sub_resource type="Resource" id="PropSolid_9"]
+script = ExtResource("6")
+model = &"rock_largeC"
+parts = Array[ExtResource("7")]([SubResource("PropSolid_9_Part_1")])
+
+[sub_resource type="Resource" id="PropSolid_10_Part_1"]
+script = ExtResource("7")
+r = 0.18
+half = 0.0
+
+[sub_resource type="Resource" id="PropSolid_10"]
+script = ExtResource("6")
+model = &"rock_smallA"
+parts = Array[ExtResource("7")]([SubResource("PropSolid_10_Part_1")])
+
+[sub_resource type="Resource" id="PropSolid_11_Part_1"]
+script = ExtResource("7")
+r = 0.18
+half = 0.0
+
+[sub_resource type="Resource" id="PropSolid_11"]
+script = ExtResource("6")
+model = &"stump_round"
+parts = Array[ExtResource("7")]([SubResource("PropSolid_11_Part_1")])
+
+[sub_resource type="Resource" id="PropSolid_12_Part_1"]
+script = ExtResource("7")
+r = 0.12
+half = 0.23
+
+[sub_resource type="Resource" id="PropSolid_12"]
+script = ExtResource("6")
+model = &"log"
+parts = Array[ExtResource("7")]([SubResource("PropSolid_12_Part_1")])
 
 [resource]
 script = ExtResource("1")
@@ -39,8 +244,8 @@ wave_interval = 40
 wave_break_time = 8
 boss_every = 5
 boss_hp_mult = 6
-wave_count_base = 4
-wave_count_per_wave = 2
+count_base = 4
+count_per_wave = 2
 wave_spawn_window = 13
 wave_spawn_min_gap = 0.25
 shaman_every = 3.2
@@ -69,7 +274,7 @@ loot_flat_after = 25
 loot_exponent = 0.8
 min_value = 2
 tower_castle_margin = 1.5
-tower_upgrade_max_level = 7
+tower_max_level = 7
 tower_start_level_mid_cost = 120
 tower_start_level_high_cost = 850
 tower_upgrade_cost_base = 0.6
@@ -201,9 +406,41 @@ tower_upgrade_pad_base_margin = 0.75
 hand_size = 3
 reroll_base = 5
 reroll_mult = 1.5
-enemy_kinds = [{"kind": "zombie", "hp": 1, "speed": 1, "value": 1, "r": 0.3, "dmg": 1, "from_wave": 1, "share": 1, "grow": 0, "share_max": 1, "fly": 0, "casts_heal": false, "roll_rank": 0}, {"kind": "runner", "hp": 0.5, "speed": 1.75, "value": 0.8, "r": 0.27, "dmg": 1, "from_wave": 3, "share": 0.2, "grow": 0.01, "share_max": 0.35, "fly": 0, "casts_heal": false, "roll_rank": 3}, {"kind": "bat", "hp": 0.55, "speed": 1.3, "value": 1, "r": 0.28, "dmg": 1, "from_wave": 6, "share": 0.15, "grow": 0.01, "share_max": 0.25, "fly": 0.95, "casts_heal": false, "roll_rank": 2}, {"kind": "shaman", "hp": 2.2, "speed": 0.8, "value": 3, "r": 0.3, "dmg": 1, "from_wave": 8, "share": 0.05, "grow": 0.004, "share_max": 0.1, "fly": 0, "casts_heal": true, "roll_rank": 1}]
-difficulties = [{"name": "normal", "grow": 1.21, "mid": 1.2, "late": 1.22, "count": 1.4, "loot": 0.9, "clear_heal": 0.12}, {"name": "hard", "grow": 1.22, "mid": 1.21, "late": 1.23, "count": 1.45, "loot": 0.85, "clear_heal": 0.08}, {"name": "nightmare", "grow": 1.24, "mid": 1.23, "late": 1.25, "count": 1.6, "loot": 0.8, "clear_heal": 0.04}]
-tower_stats = [{"type": "archer", "range": 4.6, "cd": 0.7, "dmg": 1.6, "speed": 12, "splash": 0, "muzzle": 2, "arc": 0.4, "sfx": "arrow", "hits_flyers": true, "rate_mod": "archer_rate", "splash_mod": "", "damage_mod": "archer_dmg", "boss_mod": "", "arrow_rain": true}, {"type": "cannon", "range": 3.8, "cd": 2, "dmg": 6, "speed": 7, "splash": 1.3, "muzzle": 1, "arc": 1.6, "sfx": "cannon", "hits_flyers": false, "rate_mod": "", "splash_mod": "cannon_splash", "damage_mod": "", "boss_mod": "cannon_boss", "arrow_rain": false}]
-pads = [{"index": 0, "kind": "build", "x": 55.8, "y": 60, "cost": 10, "unlock": 0, "repeat": false, "tower_type": "archer", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 1, "kind": "power", "x": 63.64, "y": 63.64, "cost": 15, "unlock": 1, "repeat": true, "tower_type": "", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 2, "kind": "build", "x": 64.2, "y": 60, "cost": 25, "unlock": 1, "repeat": false, "tower_type": "archer", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 3, "kind": "build", "x": 60, "y": 55.8, "cost": 40, "unlock": 2, "repeat": false, "tower_type": "archer", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 4, "kind": "kennel", "x": 66.16, "y": 63.92, "cost": 30, "unlock": 2, "repeat": true, "tower_type": "", "helper_kind": "dog", "repeat_cost_mult": 1.7}, {"index": 5, "kind": "peon", "x": 53.84, "y": 56.64, "cost": 150, "unlock": 3, "repeat": true, "tower_type": "", "helper_kind": "peon", "repeat_cost_mult": 1.7}, {"index": 6, "kind": "repair", "x": 56.36, "y": 63.64, "cost": 20, "unlock": 2, "repeat": true, "tower_type": "", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 7, "kind": "forge", "x": 63.64, "y": 56.36, "cost": 50, "unlock": 3, "repeat": true, "tower_type": "", "helper_kind": "", "repeat_cost_mult": 1.5}, {"index": 8, "kind": "build", "x": 60, "y": 64.76, "cost": 80, "unlock": 3, "repeat": false, "tower_type": "cannon", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 9, "kind": "build", "x": 55.8, "y": 55.8, "cost": 90, "unlock": 4, "repeat": false, "tower_type": "archer", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 10, "kind": "build", "x": 52.3, "y": 60, "cost": 120, "unlock": 5, "repeat": false, "tower_type": "cannon", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 11, "kind": "build", "x": 67.7, "y": 60, "cost": 150, "unlock": 6, "repeat": false, "tower_type": "archer", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 12, "kind": "build", "x": 60, "y": 52.3, "cost": 220, "unlock": 7, "repeat": false, "tower_type": "cannon", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 13, "kind": "build", "x": 60, "y": 68.4, "cost": 280, "unlock": 8, "repeat": false, "tower_type": "archer", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 14, "kind": "build", "x": 67.7, "y": 67.7, "cost": 380, "unlock": 9, "repeat": false, "tower_type": "cannon", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 15, "kind": "build", "x": 52.3, "y": 52.3, "cost": 450, "unlock": 10, "repeat": false, "tower_type": "archer", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 16, "kind": "build", "x": 67.7, "y": 52.3, "cost": 600, "unlock": 11, "repeat": false, "tower_type": "cannon", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 17, "kind": "build", "x": 52.3, "y": 67.7, "cost": 700, "unlock": 12, "repeat": false, "tower_type": "archer", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 18, "kind": "build", "x": 71.2, "y": 64.62, "cost": 850, "unlock": 13, "repeat": false, "tower_type": "cannon", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 19, "kind": "build", "x": 48.8, "y": 55.38, "cost": 1000, "unlock": 14, "repeat": false, "tower_type": "archer", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 20, "kind": "build", "x": 64.62, "y": 71.2, "cost": 1200, "unlock": 15, "repeat": false, "tower_type": "archer", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 21, "kind": "build", "x": 55.38, "y": 48.8, "cost": 1400, "unlock": 16, "repeat": false, "tower_type": "cannon", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 22, "kind": "build", "x": 71.2, "y": 55.38, "cost": 1650, "unlock": 17, "repeat": false, "tower_type": "archer", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 23, "kind": "build", "x": 48.8, "y": 64.62, "cost": 1900, "unlock": 18, "repeat": false, "tower_type": "cannon", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 24, "kind": "build", "x": 64.62, "y": 48.8, "cost": 2200, "unlock": 19, "repeat": false, "tower_type": "cannon", "helper_kind": "", "repeat_cost_mult": 1.7}, {"index": 25, "kind": "build", "x": 55.38, "y": 71.2, "cost": 2600, "unlock": 20, "repeat": false, "tower_type": "archer", "helper_kind": "", "repeat_cost_mult": 1.7}]
-prop_kinds = [{"models": ["tree_default", "tree_oak", "tree_fat", "tree_cone"], "count": 22, "r0": 12.5, "r1": 17.5, "s0": 1, "s1": 1.4}, {"models": ["rock_largeA", "stone_largeA", "rock_largeB", "stone_largeC", "rock_largeC", "rock_smallA", "rock_smallC"], "count": 26, "r0": 7.7, "r1": 18, "s0": 0.9, "s1": 1.8}, {"models": ["stump_round", "log"], "count": 14, "r0": 9.2, "r1": 18, "s0": 1.2, "s1": 1.7}]
-prop_solids = [{"model": "tree_default", "parts": [{"r": 0.15, "half": 0}]}, {"model": "tree_oak", "parts": [{"r": 0.2, "half": 0}]}, {"model": "tree_fat", "parts": [{"r": 0.36, "half": 0}]}, {"model": "tree_cone", "parts": [{"r": 0.12, "half": 0}]}, {"model": "rock_largeA", "parts": [{"r": 0.46, "half": 0}]}, {"model": "stone_largeA", "parts": [{"r": 0.46, "half": 0}]}, {"model": "rock_largeB", "parts": [{"r": 0.46, "half": 0}]}, {"model": "stone_largeC", "parts": [{"r": 0.52, "half": 0}]}, {"model": "rock_largeC", "parts": [{"r": 0.52, "half": 0}]}, {"model": "rock_smallA", "parts": [{"r": 0.18, "half": 0}]}, {"model": "stump_round", "parts": [{"r": 0.18, "half": 0}]}, {"model": "log", "parts": [{"r": 0.12, "half": 0.23}]}]
+
+mini_boss_waves = Array[int]([5, 10, 15])
+boss_wave = 20
+mini_boss_hp_mult = 3.0
+offer_waves = Array[int]([3, 6, 9, 12, 15, 18])
+hp_growth = 1.21
+count_mult = 1.4
+loot_mult_tier0 = 0.9
+loot_mult_tiered = 0.81
+rarity_weight = {"common": 55, "rare": 35, "epic": 10}
+level_max = 7
+level_step = 0.1
+level4_draw_weight = 1.5
+hero_passive_level = 4
+hero_active_level = 7
+active_cooldown = 20.0
+gold_steps = Array[int]([10, 30, 80, 200, 500, 1000])
+copies_common = Array[int]([2, 4, 8, 14, 24, 40])
+copies_rare = Array[int]([1, 2, 4, 8, 14, 24])
+copies_epic = Array[int]([1, 1, 2, 4, 8, 14])
+gold_per_wave = 8
+gold_tier_step = 0.15
+gold_boss = 60
+gold_first_clear = 40
+copies_base = 4
+copies_per_wave = 0.75
+copies_boss = 6
+deck_copy_share = 0.6
+loss_gold_bonus = 1.5
+max_stacks_by_rarity = Array[int]([3, 2, 1])
+tool_price_share_min = 0.035
+tool_price_share_max = 0.07
+
+caps = SubResource("Caps_1")
+perf = SubResource("Perf_1")
+difficulties = Array[ExtResource("4")]([SubResource("Difficulty_1"), SubResource("Difficulty_2"), SubResource("Difficulty_3")])
+prop_kinds = Array[ExtResource("5")]([SubResource("PropKind_1"), SubResource("PropKind_2"), SubResource("PropKind_3")])
+prop_solids = Array[ExtResource("6")]([SubResource("PropSolid_1"), SubResource("PropSolid_2"), SubResource("PropSolid_3"), SubResource("PropSolid_4"), SubResource("PropSolid_5"), SubResource("PropSolid_6"), SubResource("PropSolid_7"), SubResource("PropSolid_8"), SubResource("PropSolid_9"), SubResource("PropSolid_10"), SubResource("PropSolid_11"), SubResource("PropSolid_12")])
