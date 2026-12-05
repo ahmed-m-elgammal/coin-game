@@ -113,6 +113,12 @@ long pole; see `docs/ASSETS.md` for the count.
 | T5.5 | `Label3D` layer and health bars with the write-on-change guard | 1 | T5.4 | Pad costs, damage numbers and health bars read correctly at every zoom, and the label update count per frame is bounded | - |
 | T5.6 | Draw call and frame time pass against the `Perf` budget | 1 | T5.3, T5.4 | Draw calls are at or under the prototype's 120 to 600 and the frame holds 16.6 ms on the device floor | D10 |
 
+The baseline T5.6 works against is measured and in `docs/PERF.md`: 14 draw calls per character
+(seven mesh parts, colour and shadow pass), 12.3 us of CPU per animated character per frame, and
+an 8 ms hitch to bring 90 pooled characters on screen. A merged character mesh takes the draw
+call count to 2 per character, measured at 206 against 1,274 for 90, which is why D10 decides
+whether T5.3's bake moves earlier.
+
 ## E6. UI and mobile input (8 days)
 
 | ID | Task | Days | Deps | Done when | Gate |

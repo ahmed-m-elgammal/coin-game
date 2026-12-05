@@ -1,0 +1,291 @@
+# Performance
+
+What the M0 spike costs, what that says about the frame budget on a mid-range phone, what was
+fixed, and what is deliberately still open. Every number here came out of
+`tools/perf_probe.gd` on the machine described in section 2. Where a number is an estimate the
+line says so and gives the method.
+
+## 1. What this covers
+
+The repository today is an E0 scaffold and the E1 spike: an orthographic camera rig, one GLB
+character, a drag-anywhere stick, and a harness scene (`scenes/main.tscn`, `render/spike.gd`)
+that moves one unit. There is no simulation, no world, no HUD and no audio. So this is not a
+report on a game's frame time. It is three things that are true now and stay true:
+
+1. What the spike itself does every frame, measured rather than asserted.
+2. What the renderer will cost per entity once the world arrives, measured on the real hero
+   model and on 90 of them on screen at once.
+3. The per entity costs that E5 inherits, so a wave is designed against numbers instead of
+   against a hope.
+
+Anything that needs the world, the HUD, the audio mixer or a real phone is in section 6 with
+the decision it is waiting on.
+
+## 2. How the numbers were taken
+
+- Godot 4.7.2.stable.official.ed1daf0bf, the version the project pins.
+- A single vCPU Linux container, 1 GB of RAM. No GPU. Rendering goes through Mesa 23.2
+  llvmpipe (OpenGL 4.5, Compatibility backend), a CPU rasteriser, under Xvfb.
+- `tools/perf_probe.gd`, three modes, all in this document's tables:
+
+```
+godot --headless --script tools/perf_probe.gd                       # CPU, per call costs
+godot --headless --script tools/perf_probe.gd -- --loop --units 89 --frames 200
+xvfb-run -a godot --rendering-driver opengl3 --resolution 1280x720 \
+    --script tools/perf_probe.gd -- --render --units 89 --frames 20 --shot /tmp/x.png
+```
+
+What carries over from this box to a phone and what does not:
+
+- Draw calls, render objects and primitives are issued by the engine, not by the rasteriser.
+  These counts are what a phone would issue for the same scene. They are the numbers to trust.
+- Per frame CPU time in headless mode is real GDScript and engine work: node processing,
+  animation, transform propagation. The absolute number is inflated by this box being slow and
+  single core; the per entity delta is the useful part.
+- Frame time under llvmpipe is a CPU rasteriser number. It is used here only to compare two
+  configurations of the same scene, never as a prediction of phone frame time.
+- Anything about thermals, fill rate at phone resolutions, or driver behaviour needs the device
+  floor in D10. It is not measured here.
+- Each figure was run three times and the spread is under 5 percent, with one exception: the
+  first run after a fresh import has a cold page cache, which inflated the one character figure
+  from 30 us to 158 us and the 90 character build from 8.5 ms to 12.3 ms. Run the probe once to
+  warm it, then take the second run.
+
+## 3. The frame budget
+
+`docs/ARCHITECTURE.md` section 12 sets the target: 16.6 ms at 60 fps on a mid-range Android
+phone, 120 to 600 draw calls, 60 to 90 animated enemies on screen, a 1024 shadow atlas with one
+split, and a simulation step under 2 ms at wave 20.
+
+Filling that 16.6 ms with what has actually been measured, and leaving the rest open:
+
+| Slice | Measured or budgeted | Source |
+|---|---|---|
+| 90 animated characters, CPU (node processing + animation) | 1.1 ms | measured, 12.3 us per character |
+| Scene, camera rig, HUD, one unit, CPU | 1.1 ms | measured on this box, so an upper bound |
+| Simulation step at wave 20 | 2.0 ms | budget, ARCHITECTURE 12, not measurable until E2 |
+| Audio, 14 pooled voices | not measured | E7 |
+| Rendering, 90 enemies | 1,260 draw calls today, 180 after the bake in 6.1 | measured |
+| Everything else (render, fill, driver) | the remainder | needs the device floor |
+
+The two CPU rows and the simulation budget come to about 4.2 ms of a 16.6 ms frame, which
+leaves roughly 12 ms for the GPU side on a phone. That is comfortable, and it stays comfortable
+only if the per entity costs below do not grow.
+
+## 4. Baseline: what the spike did on main at 9668ca3
+
+Rendered, `--frames 20`, one unit (the scene's own):
+
+| | 1280x720 | 375x812 |
+|---|---|---|
+| Draw calls | 32 | 32 |
+| Render objects | 204 | 202 |
+| Primitives | 8,536 | 8,026 |
+| Video memory | 20.2 MB | 15.5 MB |
+| Frame time, llvmpipe | 147.1 ms | 71.9 ms |
+
+With 89 extra characters, 90 on screen:
+
+| | 1280x720 | 375x812 |
+|---|---|---|
+| Draw calls | 1,278 | 1,264 |
+| Render objects | 1,450 | 1,434 |
+| Primitives | 444,992 | 395,050 |
+| Video memory | 35.8 MB | 31.1 MB |
+| Frame time, llvmpipe | 385.0 ms | 277.7 ms |
+
+The hero model is seven mesh parts on one material, so each character is 14 draw calls: seven
+in the colour pass and seven in the shadow pass. 90 characters is 1,260 draw calls on its own,
+twice the ceiling in ARCHITECTURE 12, before a single tower, coin, tree or label.
+
+CPU, headless, frame cap 60, 200 frames, user plus system time divided by frames:
+
+| Scene | CPU per frame |
+|---|---|
+| Spike as shipped | 1.14 ms |
+| Spike plus 89 characters | 2.23 ms |
+| Per animated character | 12.3 us |
+
+Per call cost of the per frame functions, 2,000 calls each, headless:
+
+| Function | Per call |
+|---|---|
+| `spike._process` with the debug readout | 5.25 us |
+| `spike._process` with `show_debug` off | 0.30 us |
+| `spike._physics_process` while walking | 2.48 us |
+| `CameraRig._process` | 0.63 us |
+
+Bringing characters on screen:
+
+| | Before |
+|---|---|
+| `character.tscn` instantiate | 69 us |
+| `_ready`, which is the scale and the clip library | 838 us |
+| 90 characters built | 84.1 ms, +8.85 MB static memory, 1,171 nodes |
+| 90 characters freed | 5.8 ms |
+
+838 us of `_ready` against 69 us of instantiate is the clip library: `UnitView._build_clips`
+instantiated both animation GLB scenes and duplicated four Animation resources for every unit.
+Both animation libraries also carry six skinned meshes each (6,916 triangles), so that work
+built and threw away a full character twice per unit.
+
+## 5. What changed, and what each one was worth
+
+### 5.1 One clip library per unit kind, not per unit
+
+`render/units.gd` builds the AnimationLibrary once per clip source set and shares it. Each
+unit's AnimationPlayer still owns its playhead and its own `root_node`, which is what makes
+sharing correct; `tests/test_unit_view.gd` asserts exactly that (one library object, two
+advancing clocks, a skeleton pose that changes, a clip switch that does not restart).
+
+| | Before | After |
+|---|---|---|
+| `_ready` per character | 838 us | 29.6 us |
+| 90 characters built | 84.1 ms | 8.3 ms |
+| Static memory, 90 characters | +8.85 MB | +5.03 MB |
+| Nodes per character | 14 | 14 |
+
+A wave of 90 now costs 8 ms of hitch instead of 84 ms, and 3.8 MB less static memory. The
+remaining 5 MB is 56 KB per character of skeleton and skinning data, which is the floor for a
+pooled skinned scene and is what `Perf.max_pooled_enemies` has to be sized against.
+
+### 5.2 The debug readout runs at 10 Hz
+
+`render/spike.gd` rebuilt a formatted string and set `Label.text` every frame. That is 4.95 us
+of script time per frame for a debug overlay, and a text reshape and canvas redraw on top of it.
+
+| | Before | After |
+|---|---|---|
+| `spike._process` per call | 5.25 us | 1.07 us |
+| Work done per second at 60 fps | 60 rebuilds | 10 rebuilds |
+
+The render side of it is visible too: at 1280x720 with 90 characters, hiding the readout and the
+grid took the software frame from 385.0 ms to 377.8 ms. Small in a CPU rasteriser and not a
+phone number, but it is the same class of waste that T5.5 exists to prevent at 200 labels.
+
+### 5.3 Shadow pass trimmed, frame rate capped
+
+`project.godot` now sets `rendering/lights_and_shadows/directional_shadow/size=1024` and
+`application/run/max_fps=60`; the four ground meshes in `scenes/main.tscn` no longer cast
+shadows. The atlas was at the engine default of 4096, sixteen times the budget in
+ARCHITECTURE 12 and 67 MB of shadow map per frame if it is ever fully used.
+
+| 1280x720, spike only | Draw calls | Primitives | Frame time, llvmpipe |
+|---|---|---|---|
+| Atlas 4096, ground casting | 32 | 8,536 | 138.6 to 147.1 ms |
+| Atlas 1024, ground casting | 32 | 8,536 | 117.3 ms |
+| Atlas 1024, ground not casting | 28 | 7,190 | 116.4 ms |
+
+| 375x812, spike only | Draw calls | Frame time |
+|---|---|---|
+| Before | 32 | 71.9 ms |
+| After | 28 | 46.7 ms |
+
+Run to run spread on this box is about 5 percent, so read the atlas change as 15 to 20 percent
+of a software rasterised frame and the ground change as 4 draw calls and 1,346 primitives, not
+as a millisecond figure. On a phone the atlas change is the interesting one: a 4096 shadow map
+is 16 times the shadow fill per frame, and shadow fill is bandwidth.
+
+Video memory did not move (20.2 MB before and after), so this is a fill and bandwidth saving,
+not a memory saving, on this renderer.
+
+The frame cap is a battery number, not a frame time number. Measured as CPU seconds per wall
+second with 90 characters, headless: uncapped 0.257 of a core, capped at 60 0.124. Same work
+per frame, half the frames, half the power.
+
+## 6. Deliberately deferred, with the decision each one needs
+
+### 6.1 Merge each character's seven mesh parts into one. Needs D10.
+
+The hero is seven mesh parts on one material with one skeleton, so a bake that merges them
+gives one surface: 2 draw calls per character instead of 14. Measured by hiding six of the
+seven parts on each of 89 spawned characters, which is what the merged mesh would cost:
+
+| 90 characters, 1280x720 | Draw calls | Primitives | Frame time, llvmpipe |
+|---|---|---|---|
+| Today, seven parts | 1,274 | 443,646 | 354.0 ms |
+| One part per character | 206 | 50,978 | 147.0 ms |
+
+That is 6.2 times fewer draw calls and 2.4 times less frame time in a CPU rasteriser. The
+primitive count is not comparable, because hiding parts hides triangles.
+
+The work is a `merge_static.gd`-style bake for skinned meshes, which is T5.3's tooling and
+T5.4's pooling, and it needs a provenance row in `docs/ASSETS.md` section 3.2 like every other
+baked asset. It is not done here because a half built bake in the render path is worse than a
+measured number and a named task.
+
+What it needs from Ahmed: the device floor, D10. Under option A, a 2019 mid-range Android, 1,260
+draw calls for enemies alone is over the ceiling before anything else is drawn, so the bake is
+mandatory before M2 and should move into T5.3's scope now. Under option B there is room to ship
+without it and treat it as a T5.6 optimisation.
+
+### 6.2 Render resolution. Needs a decision on look against battery.
+
+`display/window/stretch/mode` is `disabled`, so on a 1080x2400 phone the 3D viewport is the full
+2.6 megapixels. The spike's fill cost scales with pixels: 0.30 megapixels at 375x812 took 46.7 ms
+in llvmpipe against 116.4 ms at 0.92 megapixels, about 1.9 times the time for 3.0 times the
+pixels, so the fixed per frame cost is significant and the fill part is real. Rendering at a
+720p class viewport and upscaling with `stretch/mode=canvas_items` is the single biggest lever a
+phone game has, and it is a visual decision (a slightly softer image for a much cheaper frame),
+not an engineering one. T6.4 owns the layout pass and should settle it, with the battery saver
+profile in T7.3 as the fallback for the low end.
+
+`display/window/handheld/orientation` is also still the engine default of landscape while the
+port plan locks portrait. That is T6.4's, noted here only because it changes the viewport the
+budget above is computed for.
+
+### 6.3 The animation libraries ship a duplicate character each.
+
+`anim_rig_medium_general.glb` and `anim_rig_medium_movement.glb` are 1.52 MB of the 2.0 MB
+`assets/models`, and each one contains six skinned meshes (6,916 triangles) that nothing renders:
+the clips are the point, the geometry is a copy of the rig. After 5.1 they are no longer
+instantiated per unit, but they are still imported, still in the pck, and still 605 KB of the
+823 KB the three models take in the import cache. Stripping the meshes at export and keeping only
+the animation tracks is an asset pipeline change, needs a re-export of two third party files and
+its own `docs/ASSETS.md` provenance line, so it is not done here. The models are inside the 9 MB
+budget either way (2.0 MB of 9), which is why this is a pck size item for T16.1 and not a frame
+time item.
+
+### 6.4 Physics bodies. A rule, not a task.
+
+The spike has no physics body at all, and an enemy costs 12.3 us per frame as a plain scene
+node. A `CharacterBody3D` or an `Area3D` per enemy adds a physics server object, a shape and a
+broadphase entry on top of that, and buys nothing, because collision is a simulation rule and
+the simulation owns it (`docs/ARCHITECTURE.md` section 3). Keep enemies out of the physics
+server. The only physics objects in a run should be the ones a human clicks, if any. If a future
+task wants a body per enemy, it should bring a measurement of what the body adds, not a guess.
+
+### 6.5 The simulation step budget is unmeasured.
+
+ARCHITECTURE 12 says under 2 ms per step at wave 20. There is no `Sim.step` yet, so nothing here
+touches it. `tools/perf_probe.gd` should grow a `--sim` mode that runs a scripted 20-wave timeline
+and reports step time when E2 lands; until then the 2 ms is a target with no instrument.
+
+### 6.6 Shadow filter quality and the battery saver profile. Needs T7.3.
+
+`rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality` is still the engine
+default of 2. The port plan asks for one split and a 1024 atlas, both now set, and nothing about
+the filter. Whether the filter drops for the battery saver profile is a look decision, and it
+cannot be measured without the device floor.
+
+## 7. Reproducing all of it
+
+```
+# CPU: per call costs, one character, 90 characters
+godot --headless --script tools/perf_probe.gd
+
+# CPU per frame with 90 characters, capped and uncapped
+godot --headless --script tools/perf_probe.gd -- --loop --units 89 --frames 200 --max-fps 60
+
+# draw calls and frame time, both reference viewports
+xvfb-run -a godot --rendering-driver opengl3 --resolution 1280x720 \
+    --script tools/perf_probe.gd -- --render --units 89 --frames 20 --shot /tmp/wave.png
+
+# the merged mesh ceiling from 6.1
+xvfb-run -a godot --rendering-driver opengl3 --resolution 1280x720 \
+    --script tools/perf_probe.gd -- --render --units 89 --parts 1 --frames 10
+```
+
+The probe measures and prints; it does not fail a build. It should become a CI step with a
+budget assertion when the workflow in T0.2 exists and the device floor in D10 is decided, so the
+draw call ceiling has something enforcing it other than a document.

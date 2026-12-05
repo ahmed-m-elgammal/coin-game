@@ -765,7 +765,7 @@ URLs and headers of the prototype; `telemetry.gd` keeps the row shape and uses
 | Frame time, mid range Android | 16.6 ms at 60 fps | `Engine.max_fps = 60`, measured on device |
 | Draw calls | at or under the prototype's 120 to 600 | `Performance` monitor, P2 acceptance |
 | Enemies on screen | 60 to 90 animated, culled off screen | `Perf.max_pooled_enemies` |
-| Shadow atlas | 1024, one split | `Perf.shadow_atlas_size` |
+| Shadow atlas | 1024, one split | `Perf.shadow_atlas_size`, and `project.godot` until E3 lands |
 | Audio voices | 14 pooled, 8 ms minimum gap per sound | `Sfx` |
 | Web pck | under 14 MB after Brotli | CI reports the size on every deploy |
 
@@ -785,6 +785,10 @@ step time alongside the wave log.
 | `tests/test_waves.gd` | curve values at waves 1, 10, 20 match the bible's tables | CI |
 | `tests/bench/cases/*.json` | each content item does something measurable | bench, before merge |
 | Export smoke test | the web build boots to the title screen | CI after export |
+| `tools/perf_probe.gd` | draw calls per entity, per frame CPU, the load hitch, frame time at both reference viewports | manual, before a perf change and on the device floor |
+
+The numbers in `docs/PERF.md` are what the probe printed on the day it was written. A change to
+the spike, the world or the pools updates them in the same PR.
 
 ---
 
