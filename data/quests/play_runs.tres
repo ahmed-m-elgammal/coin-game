@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="QuestDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/quest_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"playRuns"
+schema_version = 1
+name_key = "quest.play_runs.name"
+kind = 0
+target = 3
+min_tier = 0
+gold = 60
+copies = 0

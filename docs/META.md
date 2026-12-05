@@ -145,3 +145,20 @@ Each patch is a `git am` series on the current main tip; I tell you the base bef
 - Levelling without slice 4 makes tier 0 trivial. Slices 2 and 4 ship together, or 2 ships with the
   level cap set to what the bench shows is safe.
 - Progression has no content past tier 1 until tiers are authored (section 4).
+
+## 8. Quests (slice 6, landed)
+
+`QuestDef` in `data/quests/`: a kind (play runs, win runs, waves cleared, boss kills, enemies
+killed), a target, an optional minimum threat tier, and a payout in gold and copies. Eight ship.
+`Quests.pick(reg, day)` takes `Balance.daily_quest_count` of them from the sorted pool,
+shuffled by a generator seeded from the date string, so one date always offers the same set.
+
+- **The day is the device's local date.** Set the clock back and a day replays, set it forward
+  and the quests re-roll. This is accepted: single player, offline, ordinary rewards, and a
+  daily quest is never a purchase. Nothing server-side to cheat.
+- **Progress** moves in `Services.bank_run`, once per run key, after the day is rolled, so a run
+  that ends after midnight counts for the new day. Progress stops at the target.
+- **Claiming** is a button (`Services.claim_quest`): gold at once, copies split by
+  `Rewards.split_copies` with a seed from the date and the quest id. A second press pays nothing.
+- **Screen:** the lobby's Daily tile opens `MetaScreen` in `Mode.QUESTS`. Opening it rolls the day.
+- **Old saves** load with no quests and roll on first look. No schema bump.

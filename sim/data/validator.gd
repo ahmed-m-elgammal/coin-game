@@ -55,6 +55,7 @@ static func validate(reg: DataRegistry) -> Dictionary:
 	_check_v22_threat_modifiers(reg, problems)
 	_check_v23_boss_mechanics(reg, problems)
 	_check_v24_wild_offer(reg, problems)
+	_check_v25_quests(reg, problems)
 	return {"problems": problems, "warnings": warnings}
 
 
@@ -164,6 +165,8 @@ static func _check_balance(reg: DataRegistry, problems: Array[String], warnings:
 		_problem(problems, rel, "V3", "pi_exponent %.2f is outside 0..1" % bal.pi_exponent)
 	if bal.deck_size < maxi(1, bal.hand_size):
 		_problem(problems, rel, "V3", "deck_size %d is smaller than hand_size %d, so a hand could not be drawn" % [bal.deck_size, bal.hand_size])
+	if bal.daily_quest_count < 1:
+		_problem(problems, rel, "V3", "daily_quest_count %d is below 1" % bal.daily_quest_count)
 	if bal.enemy_knockback < 0.0 or bal.enemy_knockback > 0.6:
 		_problem(problems, rel, "V3", "enemy_knockback %.2f is outside 0..0.6 tiles" % bal.enemy_knockback)
 	if bal.run_camera_zoom < 0.8 or bal.run_camera_zoom > 2.5:
@@ -1097,3 +1100,26 @@ static func _check_v24_wild_offer(reg: DataRegistry, problems: Array[String]) ->
 			offers = reg.balance.offer_waves.size()
 		if run.wild_offer < 0 or run.wild_offer > offers:
 			_problem(problems, str(e["path"]), "V24", "wild_offer %d is not 0 or one of the run's %d offers" % [run.wild_offer, offers])
+
+
+# --- V25 ------------------------------------------------------------------------------
+
+## The quest pool: every quest counts something, asks for at least one, pays something, and
+## names a tier a run can be played at; the pool holds at least a day's worth.
+static func _check_v25_quests(reg: DataRegistry, problems: Array[String]) -> void:
+	var rows: Array = _entries(reg, "quests")
+	for e in rows:
+		var quest := e["def"] as QuestDef
+		if quest == null:
+			continue
+		var path := String(e["path"])
+		if int(quest.kind) < 0 or int(quest.kind) >= QuestDef.Kind.size():
+			_problem(problems, path, "V25", "kind %d is not a quest kind" % int(quest.kind))
+		if quest.target < 1:
+			_problem(problems, path, "V25", "target %d is below 1" % quest.target)
+		if quest.gold < 0 or quest.copies < 0 or quest.gold + quest.copies <= 0:
+			_problem(problems, path, "V25", "a quest pays gold or copies, and never a negative amount")
+		if quest.min_tier < 0:
+			_problem(problems, path, "V25", "min_tier %d is negative" % quest.min_tier)
+	if reg.balance != null and not rows.is_empty() and rows.size() < reg.balance.daily_quest_count:
+		_problem(problems, "data/quests", "V25", "the pool holds %d quests and a day offers %d" % [rows.size(), reg.balance.daily_quest_count])

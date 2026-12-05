@@ -168,9 +168,48 @@ func bank_run(summary: Dictionary) -> Profile.Payout:
 	var total: int = Rewards.copies(bal, waves, boss)
 	var split: Dictionary = Rewards.split_copies(bal, total, summary.get("deck", []), summary.get("owned", []), int(summary.get("seed", 0)))
 	var payout := profile.bank(key, gold_paid, split, won, tier, first_clear, bonus)
+	# the run counts toward the day it ended on; a run that crossed midnight rolls first
+	var reg: DataRegistry = Sim.catalog()
+	if reg != null:
+		refresh_quests()
+		Quests.apply_run(profile, reg, summary)
 	save_profile()
 	profile_changed.emit()
 	return payout
+
+
+## Put the profile on today's quests, rolling them when the date changed. `day` is the device's
+## local date unless a test names one. Returns true when it rolled.
+func refresh_quests(day: String = "") -> bool:
+	var reg: DataRegistry = Sim.catalog()
+	if profile == null or reg == null:
+		return false
+	if day == "":
+		day = Time.get_date_string_from_system(false)
+	if not Quests.roll(profile, reg, day):
+		return false
+	save_profile()
+	profile_changed.emit()
+	return true
+
+
+## Pay one finished quest. Returns "" when it paid, else the translation key of the reason.
+func claim_quest(id: StringName) -> String:
+	var reg: DataRegistry = Sim.catalog()
+	if profile == null or reg == null:
+		return "quest.err.unknown"
+	var why := Quests.check_claim(profile, reg, id)
+	if why != "":
+		return why
+	var def := reg.quests[id] as QuestDef
+	var split: Dictionary = {}
+	if def.copies > 0:
+		var deck: Array = profile.deck if not profile.deck.is_empty() else Array(Cards.starter_deck(reg.cards))
+		split = Rewards.split_copies(reg.balance, def.copies, deck, Loadout.owned_ids(reg, profile.cleared_tier), (profile.quest_day + String(id)).hash())
+	profile.claim_quest(id, def.gold, split)
+	save_profile()
+	profile_changed.emit()
+	return ""
 
 
 ## A headless process is a test or the bench, never a player, so it gets its own file and a run

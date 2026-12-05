@@ -245,6 +245,8 @@ extends Resource
 @export var hand_size: int = 3
 ## Cards in a saved deck (docs/META.md 4). Read by `Loadout.check_deck` only.
 @export var deck_size: int = 8
+## Quests a day offers (docs/META.md 7). Read by `Quests.pick` only.
+@export var daily_quest_count: int = 3
 @export var reroll_base: int = 5
 @export var reroll_mult: float = 1.5
 ## How long the card sheet waits before it takes the left card for the player (T6.2). The

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="QuestDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sim/data/defs/quest_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fellBoss"
+schema_version = 1
+name_key = "quest.fell_boss.name"
+kind = 3
+target = 1
+min_tier = 0
+gold = 90
+copies = 5

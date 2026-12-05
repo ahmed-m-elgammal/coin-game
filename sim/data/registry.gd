@@ -31,6 +31,8 @@ var tools: Dictionary = {}
 var threats: Dictionary = {}
 var runs: Dictionary = {}
 var pads: Dictionary = {}
+## The daily quest pool (docs/META.md 7), keyed by id.
+var quests: Dictionary = {}
 ## The one audio map (T7.2), keyed by its id.
 var audio: Dictionary = {}
 
@@ -170,11 +172,12 @@ func _publish() -> void:
 	tools = _dict_of("tools")
 	runs = _dict_of("runs")
 	pads = _dict_of("pads")
+	quests = _dict_of("quests")
 	audio = _dict_of("audio")
 	threats = _threats_by_tier()
 	for key in DataSchema.keys():
 		_ids[key] = _sorted_ids(key)
-	for d in [cards, heroes, enemies, bosses, towers, tools, threats, runs, pads, audio]:
+	for d in [cards, heroes, enemies, bosses, towers, tools, threats, runs, pads, quests, audio]:
 		(d as Dictionary).make_read_only()
 	for key in _ids.keys():
 		(_ids[key] as Array).make_read_only()

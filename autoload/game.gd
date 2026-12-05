@@ -188,6 +188,7 @@ func _bank_run() -> Profile.Payout:
 		"waves_cleared": cleared,
 		"boss_died": state.stats.final_boss,
 		"seed": state.seed_value,
+		"kills": _kills_of(state),
 		"deck": state.deck.duplicate(),
 		"owned": Loadout.owned_ids(reg, cleared_before),
 	})
@@ -200,3 +201,11 @@ func _bank_run() -> Profile.Payout:
 			if not before.has(id):
 				payout.unlocked.append(id)
 	return payout
+
+
+## Enemies killed this run, whatever killed them, for the quests (docs/META.md 7).
+func _kills_of(run: SimState) -> int:
+	var total := 0.0
+	for source in run.stats.kills:
+		total += float(run.stats.kills[source])
+	return int(total)

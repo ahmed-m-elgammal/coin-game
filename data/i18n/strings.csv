@@ -302,3 +302,21 @@ meta.hero.pick,Pick,Elegir
 meta.hero.picked,Picked,Elegido
 meta.save.newer,This save is from a newer version of the game. Progress will not be kept until you update.,Esta partida es de una versión más nueva del juego. El progreso no se guardará hasta que actualices.
 meta.save.bad,Your save was damaged and set aside. You are starting fresh.,Tu partida estaba dañada y se apartó. Empiezas de cero.
+quest.play_runs.name,Play {n} runs,Juega {n} partidas
+quest.win_run.name,Win a run,Gana una partida
+quest.win_hard.name,Win a run at threat {tier} or higher,Gana una partida en amenaza {tier} o más
+quest.clear_waves.name,Clear {n} waves across your runs,Supera {n} oleadas entre tus partidas
+quest.clear_many_waves.name,Clear {n} waves across your runs,Supera {n} oleadas entre tus partidas
+quest.fell_boss.name,Defeat a final boss,Derrota a un jefe final
+quest.slay_swarm.name,Defeat {n} enemies,Derrota a {n} enemigos
+quest.slay_horde.name,Defeat {n} enemies,Derrota a {n} enemigos
+quest.title,Daily quests,Misiones diarias
+quest.progress,{n} / {target},{n} / {target}
+quest.claim,Claim,Reclamar
+quest.claimed,Claimed,Reclamada
+quest.reward,{gold} gold and {copies} copies,{gold} de oro y {copies} copias
+quest.reward.gold,{gold} gold,{gold} de oro
+quest.reset,New quests come with the next day on this device.,Las misiones nuevas llegan al día siguiente en este dispositivo.
+quest.empty,No quests today.,No hay misiones hoy.
+quest.err.unknown,That quest is not one of today's.,Esa misión no es de hoy.
+quest.err.unfinished,Not finished yet.,Aún no está terminada.

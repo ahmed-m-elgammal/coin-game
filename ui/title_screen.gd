@@ -84,7 +84,10 @@ func _build() -> void:
 	_side.add_theme_constant_override("separation", 10)
 	_side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_side.add_child(MenuTile.make("title.tile.rewards", MenuTile.Icon.GIFT, true))
-	_side.add_child(MenuTile.make("title.tile.daily", MenuTile.Icon.CALENDAR, true))
+	# Daily is real: it opens the quests (docs/META.md 7)
+	var daily := MenuTile.make("title.tile.daily", MenuTile.Icon.CALENDAR, false)
+	daily.pressed.connect(_on_meta.bind(MetaScreen.Mode.QUESTS))
+	_side.add_child(daily)
 	_side.add_child(MenuTile.make("title.tile.achievements", MenuTile.Icon.TROPHY, true))
 	add_child(_side)
 

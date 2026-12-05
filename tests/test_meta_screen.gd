@@ -72,10 +72,10 @@ func _run() -> void:
 	if meta == null:
 		return
 	# the tiles
-	for tile_name in ["Collection", "Upgrade", "Heroes"]:
+	for tile_name in ["Collection", "Upgrade", "Heroes", "Daily"]:
 		var tile := _find(world, tile_name) as MenuTile
 		_check(tile != null and not tile.locked and not tile.disabled, "the %s tile is live" % tile_name)
-	for tile_name in ["Shop", "Rewards", "Daily", "Achievements"]:
+	for tile_name in ["Shop", "Rewards", "Achievements"]:
 		var tile := _find(world, tile_name) as MenuTile
 		_check(tile != null and tile.locked and tile.disabled, "the %s tile is still locked: no system behind it yet" % tile_name)
 	var reg: DataRegistry = Sim.catalog()
@@ -133,6 +133,21 @@ func _run() -> void:
 	_check(pick != null and not pick.disabled, "after the first clear the Tinker can be picked")
 	pick.pressed.emit()
 	_check(services.profile.hero == &"tinker", "picking a hero saves it")
+
+	# quests: the day's three, a finished one can be claimed from the screen, once
+	meta.show_mode(MetaScreen.Mode.QUESTS)
+	_check(services.profile.quest_ids.size() == reg.balance.daily_quest_count, "opening the quests rolls the day's quests")
+	for qid in services.profile.quest_ids:
+		_check(_find(meta, "Claim_%s" % qid) != null and (_find(meta, "Claim_%s" % qid) as Button).disabled, "an unfinished quest's Claim is off")
+	var done_id: StringName = services.profile.quest_ids[0]
+	services.profile.quest_progress[String(done_id)] = (reg.quests[done_id] as QuestDef).target
+	meta.refresh()
+	var claim := _find(meta, "Claim_%s" % done_id) as Button
+	_check(claim != null and not claim.disabled, "a finished quest's Claim is on")
+	var gold_q: int = services.profile.gold
+	claim.pressed.emit()
+	_check(services.profile.gold == gold_q + (reg.quests[done_id] as QuestDef).gold, "pressing Claim pays, through Services")
+	_check((_find(meta, "Claim_%s" % done_id) as Button).disabled, "a claimed quest cannot be claimed again")
 
 	# a newer save: the notice, and nothing is written
 	services.profile_status = ProfileStore.Status.NEWER

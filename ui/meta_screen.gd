@@ -8,7 +8,7 @@ extends Control
 ## say no with a reason the screen shows. Nothing here is a number a player can feel: the prices,
 ## the deck size and the levels all come from data.
 
-enum Mode { COLLECTION, UPGRADE, HEROES }
+enum Mode { COLLECTION, UPGRADE, HEROES, QUESTS }
 
 ## The player closed the screen, so whoever opened it can come back.
 signal closed
@@ -29,7 +29,7 @@ const MARGIN := 12
 const PANEL_MAX_WIDTH := 760.0
 const ICON_PX := 40
 const ROW_GAP := 8
-const TITLE_KEYS := ["meta.collection.title", "meta.upgrade.title", "meta.heroes.title"]
+const TITLE_KEYS := ["meta.collection.title", "meta.upgrade.title", "meta.heroes.title", "quest.title"]
 
 
 func _ready() -> void:
@@ -44,6 +44,11 @@ func _ready() -> void:
 
 func show_mode(which: int) -> void:
 	mode = which
+	if mode == Mode.QUESTS:
+		# opening the screen is what starts a new day's quests
+		var services := get_node_or_null("/root/Services")
+		if services != null:
+			services.refresh_quests()
 	_draft = _starting_draft()
 	_draft_reason = ""
 	visible = true
@@ -144,6 +149,8 @@ func refresh() -> void:
 			_fill_upgrade(profile, reg)
 		Mode.HEROES:
 			_fill_heroes(profile, reg)
+		Mode.QUESTS:
+			_fill_quests(profile, reg)
 
 
 func _notice_text(status: int) -> String:
@@ -245,6 +252,36 @@ func _fill_heroes(profile: Profile, reg: DataRegistry) -> void:
 		_list.add_child(row)
 
 
+func _fill_quests(profile: Profile, reg: DataRegistry) -> void:
+	if profile.quest_ids.is_empty():
+		_list.add_child(UiKit.key_label("quest.empty", UiKit.SIZE_BODY, UiKit.DIM))
+	for id in profile.quest_ids:
+		var def := reg.quests.get(id) as QuestDef
+		if def == null:
+			continue
+		var done: bool = Quests.is_done(profile, def)
+		var claimed: bool = Quests.is_claimed(profile, id)
+		var row := UiKit.hbox(10)
+		row.name = "Quest_%s" % id
+		var text := UiKit.vbox(2)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var title := UiKit.key_label(def.name_key, UiKit.SIZE_BODY, UiKit.DIM if claimed else UiKit.PAPER, {"n": Loc.num(def.target), "tier": def.min_tier})
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text.add_child(title)
+		text.add_child(UiKit.key_label("quest.progress", UiKit.SIZE_SMALL, UiKit.GOLD, {"n": Loc.num(Quests.progress_of(profile, id)), "target": Loc.num(def.target)}))
+		var pay_key := "quest.reward" if def.copies > 0 else "quest.reward.gold"
+		text.add_child(UiKit.key_label(pay_key, UiKit.SIZE_SMALL, UiKit.DIM, {"gold": Loc.num(def.gold), "copies": Loc.num(def.copies)}))
+		row.add_child(text)
+		var claim := UiKit.button("quest.claimed" if claimed else "quest.claim", done and not claimed, UiKit.SIZE_SMALL)
+		claim.name = "Claim_%s" % id
+		claim.custom_minimum_size = Vector2(120.0, UiKit.TOUCH)
+		claim.disabled = claimed or not done
+		claim.pressed.connect(_on_claim.bind(id))
+		row.add_child(claim)
+		_list.add_child(row)
+	_footer.add_child(UiKit.key_label("quest.reset", UiKit.SIZE_SMALL, UiKit.DIM))
+
+
 ## One row: the icon, the name with its level and copies, or the reason it is locked. The caller
 ## adds the row's button.
 func _row(icon_path: String, name_key: String, id: StringName, profile: Profile, open: bool, rarity: int) -> HBoxContainer:
@@ -312,6 +349,12 @@ func _on_level(id: StringName) -> void:
 	var services := get_node_or_null("/root/Services")
 	if services != null:
 		services.level_up(id)
+
+
+func _on_claim(id: StringName) -> void:
+	var services := get_node_or_null("/root/Services")
+	if services != null:
+		services.claim_quest(id)
 
 
 func _on_pick(id: StringName) -> void:

@@ -50,6 +50,7 @@ const CONTENT_DIRS := {
 	"threats": "res://sim/data/defs/threat_def.gd",
 	"runs": "res://sim/data/defs/run_def.gd",
 	"pads": "res://sim/data/defs/pad_def.gd",
+	"quests": "res://sim/data/defs/quest_def.gd",
 	"audio": "res://sim/data/defs/audio_def.gd",
 }
 ## single-file categories at the root of data/
@@ -70,6 +71,7 @@ const REQUIRED_STRINGS := {
 	"threats": ["name_key"],
 	"runs": ["name_key"],
 	"pads": [],
+	"quests": ["name_key"],
 	"audio": [],
 	"balance": [],
 }

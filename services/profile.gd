@@ -23,6 +23,12 @@ var cleared_tier: int = -1
 var loss_bonus: bool = false
 ## Run keys already banked, oldest first.
 var banked: Array = []
+## Today's quests (docs/META.md 7): the local date they were rolled for, their ids, the count
+## each has reached, and the ones already paid. All empty until the first roll.
+var quest_day: String = ""
+var quest_ids: Array = []
+var quest_progress: Dictionary = {}
+var quest_claimed: Array = []
 ## True when the file did not exist or had to be replaced: nothing to save yet.
 var pristine: bool = true
 
@@ -98,6 +104,16 @@ func bank(run_key: String, gold_paid: int, copy_split: Dictionary, won: bool, ti
 	return payout
 
 
+## Pay a finished quest: the gold and the split copies, once. The caller has checked
+## (`Quests.check_claim`).
+func claim_quest(id: StringName, gold_paid: int, copy_split: Dictionary) -> void:
+	quest_claimed.append(String(id))
+	gold += gold_paid
+	for cid in copy_split:
+		copies[String(cid)] = copies_of(cid) + int(copy_split[cid])
+	pristine = false
+
+
 ## Pay for one level of `id`: take the gold and the copies and raise the level. The caller has
 ## already checked (`Leveling.check`); this refuses, and changes nothing, if the wallet is short.
 func level_up(id: StringName, gold_cost: int, copy_cost: int) -> bool:
@@ -121,6 +137,10 @@ func to_dict() -> Dictionary:
 		"cleared_tier": cleared_tier,
 		"loss_bonus": loss_bonus,
 		"banked": banked,
+		"quest_day": quest_day,
+		"quest_ids": quest_ids,
+		"quest_progress": quest_progress,
+		"quest_claimed": quest_claimed,
 	}
 
 
@@ -147,5 +167,18 @@ static func from_dict(d: Dictionary) -> Profile:
 	if banked_src is Array:
 		for k in banked_src:
 			p.banked.append(String(k))
+	p.quest_day = String(d.get("quest_day", ""))
+	for key in ["quest_ids", "quest_claimed"]:
+		var list_src: Variant = d.get(key, [])
+		if list_src is Array:
+			for id in list_src:
+				if key == "quest_ids":
+					p.quest_ids.append(StringName(String(id)))
+				else:
+					p.quest_claimed.append(String(id))
+	var prog_src: Variant = d.get("quest_progress", {})
+	if prog_src is Dictionary:
+		for id in prog_src:
+			p.quest_progress[String(id)] = maxi(0, int(prog_src[id]))
 	p.pristine = false
 	return p
