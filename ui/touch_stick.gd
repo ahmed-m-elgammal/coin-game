@@ -41,6 +41,13 @@ const IDLE_ALPHA := 0.0
 const PROTOTYPE_SCALE := 540.0 / 375.0
 const KNOB_SCALE := 0.4
 
+## Keyboard steering for a desktop build: arrows and WASD, as physical keys so any layout works.
+## It feeds the same `dir` and `moved` signal as a drag, and a drag in progress wins.
+const KEYS_LEFT: Array[Key] = [KEY_LEFT, KEY_A]
+const KEYS_RIGHT: Array[Key] = [KEY_RIGHT, KEY_D]
+const KEYS_UP: Array[Key] = [KEY_UP, KEY_W]
+const KEYS_DOWN: Array[Key] = [KEY_DOWN, KEY_S]
+
 @export var radius := 50.0 * PROTOTYPE_SCALE
 @export var ring_width := 3.0 * PROTOTYPE_SCALE
 @export var base_color := Color(0.0, 0.0, 0.0, 0.12)
@@ -51,6 +58,7 @@ const KNOB_SCALE := 0.4
 var dir := Vector2.ZERO
 
 var _touch_index := -1
+var _keys_held := false
 var _active := false
 ## Has a thumb ever landed? Until one has, the ring has nothing to mark and is not drawn.
 var _seen := false
@@ -80,11 +88,38 @@ func _process(delta: float) -> void:
 		_touch_index = -1
 		_set_dir(Vector2.ZERO)
 		_reset_rest()
+	_apply_keys()
 	var want: float = 1.0 if _active or _seen else IDLE_ALPHA
 	if is_equal_approx(_alpha, want):
 		return
 	_alpha = lerpf(_alpha, want, minf(1.0, delta * FADE_RATE))
 	queue_redraw()
+
+
+## The arrow and WASD vector, x right and y down like a drag, length at most 1.
+func keys_vector() -> Vector2:
+	var v := Vector2(
+		float(_any_down(KEYS_RIGHT)) - float(_any_down(KEYS_LEFT)),
+		float(_any_down(KEYS_DOWN)) - float(_any_down(KEYS_UP)))
+	return v.normalized() if v != Vector2.ZERO else v
+
+
+func _any_down(keys: Array[Key]) -> bool:
+	for key in keys:
+		if Input.is_physical_key_pressed(key):
+			return true
+	return false
+
+
+## Steers from the keyboard when no finger or mouse drag is steering. The stick is only live
+## on the board, and a held key is dropped to zero the moment a screen covers it.
+func _apply_keys() -> void:
+	if _active or UiState.modal_open:
+		return
+	var v := keys_vector()
+	if v != Vector2.ZERO or _keys_held:
+		_keys_held = v != Vector2.ZERO
+		_set_dir(v)
 
 
 func _unhandled_input(event: InputEvent) -> void:

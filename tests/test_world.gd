@@ -187,11 +187,42 @@ func _check_steering_and_props() -> void:
 	_check(world._dir == Vector2(1.0, 0.0), "a stick vector reaches the world's steering")
 	stick.released.emit()
 	_check(world._dir == Vector2.ZERO, "releasing the stick stops the hero")
+	# keyboard: arrows and WASD steer through the same stick path, and letting go stops the hero.
+	# The scene boots with the title up (a screen over the board), so it is cleared for the check
+	# and a covered board is checked to ignore keys.
+	var was_modal := UiState.modal_open
+	UiState.modal_open = true
+	_key(KEY_D, true)
+	stick._apply_keys()
+	_check(world._dir == Vector2.ZERO, "a screen over the board ignores the keyboard")
+	UiState.modal_open = false
+	stick._apply_keys()
+	_check(world._dir == Vector2(1.0, 0.0), "D steers right")
+	_key(KEY_W, true)
+	stick._apply_keys()
+	_check(world._dir.is_equal_approx(Vector2(1.0, -1.0).normalized()), "D and W steer up and right at unit length")
+	_key(KEY_D, false)
+	_key(KEY_W, false)
+	_key(KEY_LEFT, true)
+	stick._apply_keys()
+	_check(world._dir == Vector2(-1.0, 0.0), "the left arrow steers left")
+	_key(KEY_LEFT, false)
+	stick._apply_keys()
+	_check(world._dir == Vector2.ZERO, "releasing the keys stops the hero")
+	UiState.modal_open = was_modal
 	var hands := 0
 	for holder in world._player.find_children("*", "BoneAttachment3D", true, false):
 		if holder.get_child_count() > 0:
 			hands += 1
 	_check(hands == 2, "the hero holds two weapons in its hands (%d)" % hands)
+
+
+func _key(code: Key, down: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = code
+	ev.pressed = down
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
 
 
 func _check_hit_flash() -> void:
