@@ -1,9 +1,21 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=6 format=3]
 
-[ext_resource type="PackedScene" path="res://scenes/units/character.tscn" id="1_hero"]
-[ext_resource type="PackedScene" path="res://assets/models/kenney/town/banner-green.glb" id="2_banner"]
+[ext_resource type="Script" path="res://render/units.gd" id="1_units"]
+[ext_resource type="PackedScene" path="res://assets/models/heroes/hero_bannerlord.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://assets/models/heroes/anim_rig_medium_movement.glb" id="3_movement"]
+[ext_resource type="PackedScene" path="res://assets/models/heroes/anim_rig_medium_general.glb" id="4_general"]
+[ext_resource type="PackedScene" path="res://assets/models/kenney/town/banner-green.glb" id="5_banner"]
 
-[node name="Hero_bannerlord" instance=ExtResource("1_hero")]
+[node name="Hero_bannerlord" type="Node3D" node_paths=PackedStringArray("model", "animation_player")]
+script = ExtResource("1_units")
+unit_id = &"knight"
+model = NodePath("Model")
+animation_player = NodePath("AnimationPlayer")
+clip_sources = Array[PackedScene]([ExtResource("3_movement"), ExtResource("4_general")])
 
-[node name="Banner" parent="." instance=ExtResource("2_banner")]
-transform = Transform3D(0.6, 0, 0, 0, 0.6, 0, 0, 0, 0.6, -0.12, 0.0, -0.28)
+[node name="Model" parent="." instance=ExtResource("2_model")]
+
+[node name="Banner" parent="." instance=ExtResource("5_banner")]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 0.95, 0.34, 0.0, -0.3)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
