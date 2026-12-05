@@ -170,6 +170,9 @@ func _layout() -> void:
 	_bottom.visible = wide
 	_side.visible = wide
 	if wide:
+		# the button never draws narrower or shorter than its own minimum, so size to that or it pokes out
+		var play_min := _play.get_combined_minimum_size()
+		play_size = Vector2(maxf(play_size.x, play_min.x), maxf(play_size.y, play_min.y))
 		_set_box(_play, Vector2(w - play_size.x, h - play_size.y), play_size)
 	else:
 		_set_box(_tabs, Vector2(0.0, h - tabs_h), Vector2(w, tabs_h))
@@ -178,7 +181,17 @@ func _layout() -> void:
 	var row_w := 5.0 * MenuTile.TILE + 4.0 * gap
 	if wide:
 		_bottom.vertical = false
-		_set_box(_bottom, Vector2(MenuTile.TILE + 3.0 * gap, h - tile_h), Vector2(row_w, tile_h))
+		# the row starts right of the side column and ends clear of Play: on a short, narrow
+		# landscape screen it starts closer to the column and the tiles sit closer together
+		var row_x := MenuTile.TILE + 3.0 * gap
+		var tgap := gap
+		var room := _play.position.x - 6.0
+		if row_x + row_w > room:
+			row_x = MenuTile.TILE + 6.0
+			tgap = clampf((room - row_x - 5.0 * MenuTile.TILE) / 4.0, 3.0, gap)
+			row_w = 5.0 * MenuTile.TILE + 4.0 * tgap
+		_bottom.add_theme_constant_override("separation", int(tgap))
+		_set_box(_bottom, Vector2(row_x, h - tile_h), Vector2(row_w, tile_h))
 	else:
 		_set_box(_bottom, Vector2(0.0, h - play_size.y - gap - tile_h), Vector2(row_w, tile_h))
 	# the side menu
