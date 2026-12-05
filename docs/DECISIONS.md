@@ -21,6 +21,7 @@ Recorded here so they are not relitigated in review.
 | S7 | Towers are not levelled in the meta | They already have seven levels inside every run |
 | S8 | Web, Android and iOS are all launch targets | Ahmed asked for a mobile game on both stores plus a Pages build |
 | S9 | No tech tree at launch | It is a fourth multiplier on a pile the prototype's notes already call unstable |
+| S10 | A plot and the stick are drawn the way the prototype draws them | Ahmed asked for the circles to match the live build (5 December 2026). A plot is the prototype's white dashed frame with a gold edge fill, one frame for every kind, so the per-kind pad palette is gone; the stick is its 100 px circle at the prototype's opacities. The stick's base still stays where it was learned, and is not drawn until a thumb has landed on it |
 
 ---
 
