@@ -78,7 +78,7 @@ func _build_bar() -> void:
 
 	var coins := UiKit.hbox(4)
 	coins.add_child(UiKit.chip(UiKit.GOLD, 22))
-	_coins = UiKit.label("0", UiKit.SIZE_HEAD, UiKit.GOLD)
+	_coins = UiKit.label(Loc.num(0.0), UiKit.SIZE_HEAD, UiKit.GOLD)
 	coins.add_child(_coins)
 	top.add_child(coins)
 
