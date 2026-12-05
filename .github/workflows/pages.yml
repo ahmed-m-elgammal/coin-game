@@ -143,6 +143,11 @@ jobs:
           echo "Largest files:"
           find "$EXPORT_DIR" -maxdepth 1 -type f -printf '%10s  %f\n' | sort -nr | head -10
 
+      - name: Content-hash the build and write its service worker
+        run: |
+          set -euo pipefail
+          python3 tools/web_pack.py --dir "$EXPORT_DIR"
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
