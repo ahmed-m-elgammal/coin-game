@@ -111,9 +111,14 @@ func _check_table() -> void:
 		if seen.has(key):
 			_check(false, "%s:%d: \"%s\" is a duplicate of row %d" % [STRINGS_CSV, rows, key, seen[key]])
 		seen[key] = rows
-		for i in range(1, fields.size()):
+		# D5 ships English first, so only the source column has to be filled: a translation
+		# that has not been written yet is empty, and that is not a defect. A cell that is
+		# filled still has to carry the same placeholders as the source.
+		if fields[1].is_empty():
+			_check(false, "%s:%d: \"%s\" has an empty %s column" % [STRINGS_CSV, rows, key, header[1]])
+		for i in range(2, fields.size()):
 			if fields[i].is_empty():
-				_check(false, "%s:%d: \"%s\" has an empty %s column" % [STRINGS_CSV, rows, key, header[i]])
+				continue
 			if not _same_placeholders(fields[1], fields[i]):
 				_check(false, "%s:%d: \"%s\" uses different {placeholders} in %s than in %s" % [STRINGS_CSV, rows, key, header[i], header[1]])
 	csv.close()
