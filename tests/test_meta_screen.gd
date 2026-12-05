@@ -112,13 +112,28 @@ func _run() -> void:
 	var card_id: StringName = starter[0]
 	var go := _find(meta, "Level_%s" % card_id) as Button
 	_check(go != null and go.disabled, "with nothing in the wallet the level button is off")
-	_check(_has_label(meta, Loc.key("leveling.gold", {"n": Loc.num(10)})), "the row says how much gold is missing")
+	var gold_text := Loc.key("leveling.gold", {"n": Loc.num(10)})
+	var says_gold := false
+	for l in _labels(meta):
+		if String(l).begins_with(gold_text):
+			says_gold = true
+	_check(says_gold, "the row says how much gold is missing")
+	_check(go.theme_type_variation == &"BtnLocked", "a level that cannot be bought is not an orange button")
 	services.profile.gold = 100
 	services.profile.copies[String(card_id)] = 10
 	services.profile.pristine = false
 	meta.refresh()
 	go = _find(meta, "Level_%s" % card_id) as Button
 	_check(go != null and not go.disabled, "with the price in the wallet the level button is on")
+	# the affordable row is listed before every row that is not
+	var seen_blocked := false
+	var order_ok := true
+	for btn in meta.find_children("Level_*", "Button", true, false):
+		if (btn as Button).disabled:
+			seen_blocked = true
+		elif seen_blocked:
+			order_ok = false
+	_check(order_ok, "what can be bought is listed before what cannot")
 	go.pressed.emit()
 	_check(services.profile.level_of(card_id) == 2 and services.profile.gold == 90, "pressing it pays and levels, through Services")
 	_check(_has_label(meta, Loc.key("meta.wallet", {"n": Loc.num(90)})), "the wallet on the screen follows the payment")

@@ -81,6 +81,33 @@ func _meta_screens() -> void:
 		if back != null:
 			back.pressed.emit()
 		await _frames(6)
+	# the Upgrade list as a new player meets it: a first run's payout (24 gold, 6 copies over two
+	# starter cards) on a fresh profile, cleared_tier -1. Restored afterwards.
+	var services := root.get_node_or_null("Services")
+	if services != null and services.profile != null and meta.has_method("show_mode"):
+		var prof = services.profile
+		var keep := {"gold": prof.gold, "copies": prof.copies.duplicate(), "levels": prof.levels.duplicate(), "tier": prof.cleared_tier}
+		prof.gold = 24
+		prof.levels = {}
+		prof.cleared_tier = -1
+		prof.copies = {}
+		var reg: DataRegistry = Sim.catalog()
+		var starters: Array = Array(Cards.starter_deck(reg.cards))
+		for i in range(mini(2, starters.size())):
+			prof.copies[String(starters[i])] = 3
+		_screen("Title").hide_screen()
+		meta.show_mode(MetaScreen.Mode.UPGRADE)
+		await _frames(8)
+		await super._shot("meta-upgrade-fresh")
+		_audit("meta-upgrade-fresh")
+		var back2 := meta.find_child("Back", true, false) as Button
+		if back2 != null:
+			back2.pressed.emit()
+		await _frames(6)
+		prof.gold = keep["gold"]
+		prof.copies = keep["copies"]
+		prof.levels = keep["levels"]
+		prof.cleared_tier = keep["tier"]
 	# the More modal (upright nav) must sit above the whole title and inside the safe area
 	var title := _screen("Title")
 	if title.has_method("_show_more"):

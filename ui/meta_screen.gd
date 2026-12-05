@@ -279,30 +279,86 @@ func _fill_collection(profile: Profile, reg: DataRegistry) -> void:
 
 
 func _fill_upgrade(profile: Profile, reg: DataRegistry) -> void:
+	# what can be bought now comes first, then what is close, then what is at the top level
+	var entries: Array = []
 	for table in [reg.heroes, reg.cards]:
 		for id in _sorted_ids(table, profile):
 			var def: Resource = table[id]
-			var open: bool = Loadout.is_unlocked(def.unlock_tier, profile.cleared_tier)
-			if not open:
+			if not Loadout.is_unlocked(def.unlock_tier, profile.cleared_tier):
 				continue
-			var rarity: int = def.rarity if def is CardDef else CardDef.Rarity.RARE
-			var go := UiKit.button("meta.upgrade.go", true, UiKit.SIZE_SMALL)
-			go.name = "Level_%s" % id
-			go.custom_minimum_size = Vector2(_btn_w(), 48.0)
 			var reasons := Leveling.check(profile, id, reg)
-			go.disabled = not reasons.is_empty()
-			go.pressed.connect(_on_level.bind(id))
-			var price := Leveling.cost(reg.balance, def, profile.level_of(id))
-			var note := UiKit.label(_upgrade_note(price, reasons), UiKit.SIZE_SMALL, UiKit.DIM if reasons.is_empty() else UiKit.BLOOD)
-			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			var row := _row(def.icon_path, def.name_key, id, profile, true, rarity, note)
-			row.add_child(go)
-			_list.add_child(row)
+			var group := 0
+			if not reasons.is_empty():
+				group = 2 if String(reasons[0]["key"]) == Leveling.REASON_MAX else 1
+			entries.append({"id": id, "def": def, "reasons": reasons, "group": group, "short": reasons.size(), "i": entries.size()})
+	entries.sort_custom(func(a, b) -> bool:
+		if a["group"] != b["group"]:
+			return a["group"] < b["group"]
+		if a["short"] != b["short"]:
+			return a["short"] < b["short"]
+		return a["i"] < b["i"])
+	for e in entries:
+		_list.add_child(_upgrade_row(e, profile, reg))
 
 
-func _upgrade_note(price: Dictionary, reasons: Array[Dictionary]) -> String:
+func _upgrade_row(e: Dictionary, profile: Profile, reg: DataRegistry) -> Control:
+	var id: StringName = e["id"]
+	var def: Resource = e["def"]
+	var reasons: Array = e["reasons"]
+	var rarity: int = def.rarity if def is CardDef else CardDef.Rarity.RARE
+	var can: bool = reasons.is_empty()
+	var maxed: bool = e["group"] == 2
+	var lines := UiKit.vbox(2)
+	var delta := _level_delta(def, profile.level_of(id), reg.balance)
+	if delta != "" and not maxed:
+		lines.add_child(UiKit.label(delta, UiKit.SIZE_SMALL, UiKit.LEAF if can else UiKit.DIM))
+	var price := Leveling.cost(reg.balance, def, profile.level_of(id))
+	var note := UiKit.label(_upgrade_note(price, reasons), UiKit.SIZE_SMALL, UiKit.DIM if can else UiKit.BLOOD)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lines.add_child(note)
+	var row := _row(def.icon_path, def.name_key, id, profile, true, rarity, lines)
+	if not maxed:
+		var go := UiKit.button("meta.upgrade.go", can, UiKit.SIZE_SMALL)
+		go.name = "Level_%s" % id
+		go.custom_minimum_size = Vector2(_btn_w(), 48.0)
+		if not can:
+			# cannot be bought: dimmed and flat, with the shortage on the row, never an orange button
+			for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+				go.remove_theme_stylebox_override(st)
+			go.theme_type_variation = &"BtnLocked"
+		go.disabled = not can
+		go.pressed.connect(_on_level.bind(id))
+		row.add_child(go)
+	return row
+
+
+## What the next level adds, from the level curve (`Balance.level_step`). Empty for a card whose
+## levels are written by hand, since nothing here says what they add.
+func _level_delta(def: Resource, level: int, bal: Balance) -> String:
+	if level < 1 or level >= bal.level_max:
+		return ""
+	if def is CardDef and (def as CardDef).level_scaling != CardDef.LevelScaling.STANDARD:
+		return ""
+	var now: float = 1.0 + bal.level_step * float(level - 1)
+	var next: float = 1.0 + bal.level_step * float(level)
+	if def is HeroDef:
+		now = PlayerSim.level_mult(bal, level)
+		next = PlayerSim.level_mult(bal, level + 1)
+	var pct := int(roundf((next / now - 1.0) * 100.0))
+	if pct <= 0:
+		return ""
+	var key := "meta.upgrade.delta.hero" if def is HeroDef else "meta.upgrade.delta"
+	UiKit.used_keys.append(key)
+	return Loc.key(key, {"n": pct})
+
+
+func _upgrade_note(price: Dictionary, reasons: Array) -> String:
 	if not reasons.is_empty():
-		return Loc.plural(String(reasons[0]["key"]), int(reasons[0]["n"]), {"n": Loc.num(float(reasons[0]["n"]))})
+		# every shortage on the row, so "Needs 120 more gold, Needs 3 more copies" is one glance
+		var parts: Array[String] = []
+		for r in reasons:
+			parts.append(Loc.plural(String(r["key"]), int(r["n"]), {"n": Loc.num(float(r["n"]))}))
+		return ", ".join(parts)
 	return Loc.plural("meta.upgrade.price", int(price["copies"]), {"gold": Loc.num(float(price["gold"])), "copies": Loc.num(float(price["copies"]))})
 
 
@@ -437,7 +493,7 @@ func _fill_quests(profile: Profile, reg: DataRegistry) -> void:
 
 ## One row: the icon, the name with its level and copies, or the reason it is locked. The caller
 ## adds the row's button.
-func _row(icon_path: String, name_key: String, id: StringName, profile: Profile, open: bool, rarity: int, note: Label = null) -> HBoxContainer:
+func _row(icon_path: String, name_key: String, id: StringName, profile: Profile, open: bool, rarity: int, note: Control = null) -> HBoxContainer:
 	var row := UiKit.hbox(10)
 	row.name = "Row_%s" % id
 	var mark: Control

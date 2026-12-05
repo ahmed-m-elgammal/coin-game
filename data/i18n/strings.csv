@@ -316,6 +316,8 @@ meta.deck.count,Deck {n} of {size},Mazo {n} de {size}
 meta.deck.save,Save deck,Guardar mazo
 meta.deck.saved,Deck saved,Mazo guardado
 meta.upgrade.go,Level up,Subir
+meta.upgrade.delta,+{n}% effect,+{n}% de efecto
+meta.upgrade.delta.hero,+{n}% weapon damage,+{n}% de daño del arma
 meta.upgrade.price,{gold} gold and {copies} copies,{gold} de oro y {copies} copias
 meta.hero.pick,Pick,Elegir
 meta.hero.picked,Picked,Elegido
