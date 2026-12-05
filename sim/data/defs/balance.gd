@@ -1,11 +1,16 @@
 class_name Balance
 extends Resource
-## The balance and content numbers of one run, as data (agents.md section 1).
+## The curves, caps and layout numbers of one run, as data (agents.md section 1).
 ##
-## Generated from the prototype's config.ts by tools/reference/gen_balance.ts so no value in
-## data/balance.tres is retyped by hand; edit the generator or the .tres, never a copy here.
-## E2 carries the prototype's tables (pads, enemy kinds, towers, props, helpers) in this one
-## file; T3.1 moves each into its own Def class and T4.1 moves the pad ring into data/pads/.
+## Generated from the prototype's config.ts by tools/reference/gen_balance.ts, so no value
+## here is retyped by hand; edit the generator or data/balance.tres, never a copy. The first
+## block is the port's field set, which the systems already read. The second block is the
+## schema fields of docs/ARCHITECTURE.md 5.1 that E4 to E13 will read, kept here now so the
+## schema is complete and a designer sees the whole balance in one inspector.
+##
+## Content is not in this file: enemies, towers, pads, cards, heroes, bosses, tools, threats
+## and runs are their own resources under data/. The typed tables at the bottom are the
+## clearing's scenery and the difficulty curves, which are balance, not content.
 
 @export var schema_version: int = 1
 @export var sim_hz: int = 60
@@ -42,8 +47,8 @@ extends Resource
 @export var wave_break_time: float = 8
 @export var boss_every: int = 5
 @export var boss_hp_mult: float = 6
-@export var wave_count_base: float = 4
-@export var wave_count_per_wave: float = 2
+@export var count_base: float = 4
+@export var count_per_wave: float = 2
 @export var wave_spawn_window: float = 13
 @export var wave_spawn_min_gap: float = 0.25
 @export var shaman_every: float = 3.2
@@ -72,7 +77,7 @@ extends Resource
 @export var loot_exponent: float = 0.8
 @export var min_value: int = 2
 @export var tower_castle_margin: float = 1.5
-@export var tower_upgrade_max_level: int = 7
+@export var tower_max_level: int = 7
 @export var tower_start_level_mid_cost: float = 120
 @export var tower_start_level_high_cost: float = 850
 @export var tower_upgrade_cost_base: float = 0.6
@@ -205,15 +210,65 @@ extends Resource
 @export var reroll_base: int = 5
 @export var reroll_mult: float = 1.5
 
-## Table: 4 entries.
-@export var enemy_kinds: Array = []
-## Table: 3 entries.
-@export var difficulties: Array = []
-## Table: 2 entries.
-@export var tower_stats: Array = []
-## Table: 26 entries.
-@export var pads: Array = []
-## Table: 3 entries.
-@export var prop_kinds: Array = []
-## Table: 12 entries.
-@export var prop_solids: Array = []
+# --- schema fields (docs/ARCHITECTURE.md 5.1) ------------------------------------------
+## A run always starts at wave 1; these are the waves the run structure cares about.
+@export var mini_boss_waves: Array[int] = [5, 10, 15]
+@export var boss_wave: int = 20
+@export var mini_boss_hp_mult: float = 3.0
+## Card offers: six per run.
+@export var offer_waves: Array[int] = [3, 6, 9, 12, 15, 18]
+## The single-exponent growth of 5.1. The sim reads the per-difficulty Difficulty rows below
+## instead, because the prototype splits the curve into three segments; this is the normal
+## difficulty's first segment, kept so the documented formula still resolves.
+@export var hp_growth: float = 1.21
+## The normal difficulty's wave-count multiplier, for the same reason.
+@export var count_mult: float = 1.4
+@export var loot_mult_tier0: float = 0.9
+## Tiers 1 and up (bible 5.1).
+@export var loot_mult_tiered: float = 0.81
+## {common: 55, rare: 35, epic: 10}, the draw weights.
+@export var rarity_weight: Dictionary = {"common": 55, "rare": 35, "epic": 10}
+## Card levels: m(l) = 1 + level_step * (l - 1), so level 7 is x1.6.
+@export var level_max: int = 7
+@export var level_step: float = 0.10
+## A level 4 card draws this much more often.
+@export var level4_draw_weight: float = 1.5
+@export var hero_passive_level: int = 4
+@export var hero_active_level: int = 7
+## Seconds; the only combat button.
+@export var active_cooldown: float = 20.0
+## Level-up gold: 1 to 2, 2 to 3, ... 6 to 7.
+@export var gold_steps: Array[int] = [10, 30, 80, 200, 500, 1000]
+## Copies to level a card of each rarity; the sums are 92, 53 and 30.
+@export var copies_common: Array[int] = [2, 4, 8, 14, 24, 40]
+@export var copies_rare: Array[int] = [1, 2, 4, 8, 14, 24]
+@export var copies_epic: Array[int] = [1, 1, 2, 4, 8, 14]
+@export var gold_per_wave: int = 8
+@export var gold_tier_step: float = 0.15
+@export var gold_boss: int = 60
+@export var gold_first_clear: int = 40
+@export var copies_base: int = 4
+@export var copies_per_wave: float = 0.75
+@export var copies_boss: int = 6
+## Share of the run's copies that go to the deck; the rest are random owned cards.
+@export var deck_copy_share: float = 0.6
+## Next run's gold after a loss.
+@export var loss_gold_bonus: float = 1.5
+## The stack allowance by rarity: common, rare, epic (bible 3.2, checked by V6).
+@export var max_stacks_by_rarity: Array[int] = [3, 2, 1]
+## The band a tool's charges together must land in, as a share of a tier 0 run's income
+## (ARCHITECTURE 5.9, checked by V13 and asserted by the bench).
+@export var tool_price_share_min: float = 0.035
+@export var tool_price_share_max: float = 0.07
+
+# --- typed tables (docs/ARCHITECTURE.md 5.1, 5.2, 5.11) --------------------------------
+## The multiplicative pile's ceilings.
+@export var caps: Caps = null
+## The mobile budget. Data applies max_fps and shadow_atlas_size at boot.
+@export var perf: Perf = null
+## One row per difficulty, keyed by id.
+@export var difficulties: Array[Difficulty] = []
+## The clearing's scenery groups.
+@export var prop_kinds: Array[PropKind] = []
+## The solids each scenery model occupies.
+@export var prop_solids: Array[PropSolid] = []
