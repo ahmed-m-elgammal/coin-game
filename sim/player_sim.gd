@@ -308,6 +308,7 @@ static func complete_pad(st: SimState, pad: SimState.PadState) -> void:
 		b.level = start
 		b.start_level = start
 		b.base_cost = pad.cost
+		b.hp = bal.tower_hp
 		st.buildings.append(b)
 		st.built += 1
 		st.events.append({"type": &"built", "id": b.id})

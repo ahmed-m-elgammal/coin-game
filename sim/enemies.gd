@@ -287,11 +287,24 @@ static func update_enemies(st: SimState, dt: float) -> void:
 		Behaviours.burrow_tick(e, dt)
 		if e.casts_heal and not e.submerged:
 			shaman_cast(st, e, dt)
-		var dx: float = bal.base_x - e.x
-		var dy: float = bal.base_y - e.y
+		# A sapper or a diving harpy goes for the nearest building while one stands, and for
+		# the castle after that
+		var prey: SimState.BuildingState = Behaviours.nearest_tower(st, e.x, e.y) if e.hunts_tower else null
+		var dx: float = (prey.x if prey != null else bal.base_x) - e.x
+		var dy: float = (prey.y if prey != null else bal.base_y) - e.y
 		var d: float = SimCollision.hypot(dx, dy)
 		var box: float = maxf(absf(dx), absf(dy))
-		if box < bal.castle_half + e.r + bal.enemy_castle_pad:
+		if prey != null and d < bal.tower_contact + e.r:
+			if e.submerged:
+				continue
+			e.attacking = true
+			e.atk -= dt
+			if e.atk <= 0.0:
+				e.atk = e.atk_rate
+				e.lunge = bal.enemy_lunge_attack
+				Behaviours.hit_tower(st, prey, e.dmg)
+			continue
+		if prey == null and box < bal.castle_half + e.r + bal.enemy_castle_pad:
 			# a burrower at the wall waits under the ground; it hits only once it is up
 			if e.submerged:
 				continue
@@ -355,7 +368,7 @@ static func update_enemies(st: SimState, dt: float) -> void:
 		if e.freeze_t > 0.0:
 			e.freeze_t = maxf(0.0, e.freeze_t - dt)
 			sp = 0.0
-		if box < bal.castle_half + bal.enemy_moat_radius_add:
+		if prey == null and box < bal.castle_half + bal.enemy_moat_radius_add:
 			# castle_slow is an amount of slow, not a factor (ARCHITECTURE 5.4)
 			sp *= maxf(0.0, 1.0 - st.mods.get_field(&"castle_slow"))
 		if e.slow_t > 0.0:

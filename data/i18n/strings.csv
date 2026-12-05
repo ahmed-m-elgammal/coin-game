@@ -20,6 +20,7 @@ float.castle_heal,Castle +{n},Castillo +{n}
 float.new_pad,New plot,Nueva parcela
 float.built,{tower} built,{tower} construida
 float.built_level,{tower} at level {n},{tower} al nivel {n}
+float.tower_lost,{tower} destroyed,{tower} destruida
 float.tower_level,Level {n},Nivel {n}
 float.power,Sword {sword}   bow {bow},Espada {sword}   arco {bow}
 float.repaired,Repaired,Reparado

@@ -15,6 +15,7 @@ func _initialize() -> void:
 	_check_leech()
 	_check_slow_immune()
 	_check_submerge()
+	_check_tower_hunters()
 	print("test_behaviours: %d checks, %d failures" % [checks, failures])
 	print("test_behaviours: RESULT: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)
@@ -159,3 +160,64 @@ func _check_submerge() -> void:
 	c.atk = 0.0
 	Enemies.update_enemies(s2, 0.016)
 	_expect(s2.base_hp < hp0, "a surfaced burrower did not hit the castle")
+
+
+## A tower standing in a fresh run: the first build plot, paid for and completed.
+func _with_tower(st: SimState) -> SimState.BuildingState:
+	for pad in st.pads:
+		if pad.kind == &"build":
+			pad.tower_type = st.tower_defs.keys()[0]
+			PlayerSim.complete_pad(st, pad)
+			break
+	return st.buildings[0] if not st.buildings.is_empty() else null
+
+
+## Sapper and Harpy: they go for the nearest building, not the castle, and hit it until it
+## falls. The upgrade plot goes with it, nothing is refunded, and once no tower stands they
+## turn on the castle.
+func _check_tower_hunters() -> void:
+	for pair in [[EnemyDef.Target.TOWER, [], false], [EnemyDef.Target.CASTLE, [_row(Behaviour.Kind.DIVE_TOWER)], true]]:
+		var tweak := func(def: EnemyDef) -> void:
+			def.target = pair[0]
+			def.flying = pair[2]
+		var st: SimState = _run_with(&"hunterTest", pair[1], tweak)
+		var b: SimState.BuildingState = _with_tower(st)
+		_expect(b != null and near(b.hp, st.bal.tower_hp), "a new tower has %s health" % (b.hp if b != null else -1.0))
+		if b == null:
+			continue
+		var upgrade_pads: int = 0
+		for p in st.pads:
+			if p.building_id == b.id:
+				upgrade_pads += 1
+		_expect(upgrade_pads == 1, "the tower has %d upgrade plots before the hit" % upgrade_pads)
+		var coins: float = st.player.coins
+		var e: SimState.EnemyState = Waves.spawn_enemy(st, &"hunterTest")
+		e.hp = 1000000.0
+		e.max_hp = 1000000.0
+		e.x = b.x - 6.0
+		e.y = b.y
+		var castle0: float = st.base_hp
+		for i in range(2400):
+			Enemies.update_enemies(st, 0.05)
+			if st.buildings.is_empty():
+				break
+		_expect(st.buildings.is_empty(), "the hunter did not bring the tower down")
+		_expect(st.base_hp == castle0, "the hunter hit the castle while a tower stood")
+		for p in st.pads:
+			_expect(p.building_id != b.id, "the upgrade plot outlived its tower")
+		_expect(st.player.coins == coins, "destroying a tower refunded coins")
+		# with no tower left it turns on the castle
+		e.atk = 0.0
+		e.x = st.bal.base_x
+		e.y = st.bal.base_y
+		Enemies.update_enemies(st, 0.05)
+		_expect(st.base_hp < castle0, "with no tower left the hunter did not turn on the castle")
+	# a plain enemy ignores towers
+	var plain: SimState = _run_with(&"plainTest", [])
+	var pb: SimState.BuildingState = _with_tower(plain)
+	var pe: SimState.EnemyState = Waves.spawn_enemy(plain, &"plainTest")
+	pe.x = pb.x + 0.2
+	pe.y = pb.y
+	pe.atk = 0.0
+	Enemies.update_enemies(plain, 0.05)
+	_expect(near(pb.hp, plain.bal.tower_hp), "a plain enemy hit a tower")

@@ -87,6 +87,10 @@ extends Resource
 @export var min_value: int = 2
 @export var tower_castle_margin: float = 1.5
 @export var tower_max_level: int = 7
+## What a tower can take from the enemies that attack buildings (a sapper, a diving harpy),
+## and how close one of them stands to hit it. Nothing at tier 0 attacks a building.
+@export var tower_hp: float = 40
+@export var tower_contact: float = 0.9
 @export var tower_start_level_mid_cost: float = 120
 @export var tower_start_level_high_cost: float = 850
 @export var tower_upgrade_cost_base: float = 0.6

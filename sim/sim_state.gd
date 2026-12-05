@@ -306,6 +306,8 @@ class EnemyState extends RefCounted:
 	## factor a slow cannot take it below (slow_immune).
 	var leech: float = 0.0
 	var slow_floor: float = 0.0
+	## True when the enemy walks (or flies) to the nearest building and hits that, not the castle.
+	var hunts_tower: bool = false
 	## The burrow cycle (submerge): the period, the seconds under, and the clock to the next
 	## change. A period of 0 is no cycle, which is also what a revealed burrower is left with.
 	var sub_every: float = 0.0
@@ -352,6 +354,7 @@ class EnemyState extends RefCounted:
 		elite = false
 		leech = 0.0
 		slow_floor = 0.0
+		hunts_tower = false
 		sub_every = 0.0
 		sub_for = 0.0
 		sub_t = 0.0
@@ -454,6 +457,8 @@ class BuildingState extends RefCounted:
 	var base_cost: float = 0.0
 	var start_level: int = 0
 	var volley: int = 0
+	## What the building can take from an enemy that attacks buildings (Balance.tower_hp).
+	var hp: float = 0.0
 
 	# Effective stats, written by BalanceMath.tower_stats_into when the level, the deck or
 	# the forge multiplier change. Kept on the record so a step allocates nothing.
