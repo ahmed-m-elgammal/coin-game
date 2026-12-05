@@ -23,6 +23,10 @@ const SWAY := 0.07
 var _banners: Array[Node3D] = []
 var _t := 0.0
 var _centre := Vector3.ZERO
+## Every static piece, grouped by mesh: Mesh -> Array[Transform3D]. `_flush` turns each group
+## into one MultiMesh, so hundreds of trees, fences and rocks cost a handful of draw calls
+## instead of one node and one draw call each. Only the swaying banners stay as nodes.
+var _batches: Dictionary = {}
 
 
 func _process(delta: float) -> void:
@@ -38,6 +42,7 @@ func build(centre: Vector3, seed_value: int) -> void:
 	for child in get_children():
 		child.free()
 	_banners.clear()
+	_batches.clear()
 	_centre = centre
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
@@ -51,13 +56,17 @@ func build(centre: Vector3, seed_value: int) -> void:
 	_pond(rng)
 	_lanterns()
 	_wild(rng)
+	_flush()
 
 
-func _piece(path: String, at: Vector3, yaw: float, scale_by: float = 1.0) -> Node3D:
+func _piece(path: String, at: Vector3, yaw: float, scale_by: float = 1.0, batch: bool = true) -> Node3D:
 	var packed := load(path) as PackedScene
 	if packed == null:
 		return null
 	var node := packed.instantiate() as Node3D
+	if batch and _absorb(node, Transform3D(Basis.from_euler(Vector3(0.0, yaw, 0.0)).scaled(Vector3.ONE * scale_by), _centre + at)):
+		node.free()
+		return null
 	node.position = _centre + at
 	node.rotation.y = yaw
 	node.scale = Vector3.ONE * scale_by
@@ -70,12 +79,58 @@ func _nature(model: StringName, at: Vector3, yaw: float, scale_by: float) -> voi
 	var mesh := StandIns.prop_mesh(0, model)
 	if mesh == null:
 		return
-	var m := MeshInstance3D.new()
-	m.mesh = mesh
-	m.position = _centre + at
-	m.rotation.y = yaw
-	m.scale = Vector3.ONE * scale_by
-	add_child(m)
+	_batch(mesh, Transform3D(Basis.from_euler(Vector3(0.0, yaw, 0.0)).scaled(Vector3.ONE * scale_by), _centre + at))
+
+
+func _batch(mesh: Mesh, xf: Transform3D) -> void:
+	if not _batches.has(mesh):
+		_batches[mesh] = []
+	(_batches[mesh] as Array).append(xf)
+
+
+## Move every mesh of a loaded piece into the batches, placed by `root_xf`. Returns false (and
+## takes nothing) when the piece is not plain meshes: a material override, or any other kind of
+## node that draws, has to stay a real node.
+func _absorb(root: Node3D, root_xf: Transform3D) -> bool:
+	var found: Array = []
+	if not _collect(root, Transform3D.IDENTITY, found):
+		return false
+	for entry in found:
+		_batch(entry[0] as Mesh, root_xf * (entry[1] as Transform3D))
+	return not found.is_empty()
+
+
+func _collect(node: Node, local: Transform3D, out: Array) -> bool:
+	var here := local
+	if node is Node3D:
+		here = local * (node as Node3D).transform
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.material_override != null or mi.mesh == null:
+			return false
+		out.append([mi.mesh, here])
+	elif node is GeometryInstance3D or node is AnimationPlayer or node is Skeleton3D:
+		return false
+	for child in node.get_children():
+		if not _collect(child, here, out):
+			return false
+	return true
+
+
+## One MultiMeshInstance3D per mesh.
+func _flush() -> void:
+	for mesh: Mesh in _batches:
+		var xfs: Array = _batches[mesh]
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.mesh = mesh
+		multi.instance_count = xfs.size()
+		for i in xfs.size():
+			multi.set_instance_transform(i, xfs[i])
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = multi
+		add_child(node)
+	_batches.clear()
 
 
 func _ring(radius: float, angle: float, y: float = 0.0) -> Vector3:
@@ -135,7 +190,7 @@ func _stalls() -> void:
 func _banner_poles() -> void:
 	for i in 8:
 		var a := TAU * (i + 0.5) / 8.0
-		var pole := _piece(CASTLE + "flag-banner-long.glb", _ring(FENCE_RADIUS - 0.5, a), -a, 1.0)
+		var pole := _piece(CASTLE + "flag-banner-long.glb", _ring(FENCE_RADIUS - 0.5, a), -a, 1.0, false)
 		if pole != null:
 			_banners.append(pole)
 
@@ -154,7 +209,7 @@ func _huts() -> void:
 	var levels := ["hut_l2.tscn", "hut_l3.tscn", "hut_l1.tscn", "hut_l4.tscn", "hut_l2.tscn"]
 	for i in levels.size():
 		var a := 0.7 + TAU * i / levels.size() + (0.2 if i % 2 == 0 else 0.0)
-		_piece(HUTS + levels[i], _ring(FENCE_RADIUS + 5.2 + (i % 2) * 1.2, a), -a + PI, 1.5)
+		_piece(HUTS + levels[i], _ring(FENCE_RADIUS + 5.2 + (i % 2) * 1.2, a), -a + PI, 1.5, false)
 
 
 func _pond(rng: RandomNumberGenerator) -> void:
