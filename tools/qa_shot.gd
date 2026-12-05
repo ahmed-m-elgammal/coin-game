@@ -21,6 +21,7 @@ func _shot(name: String) -> void:
 	await super._shot(name)
 	_audit(name)
 	if name == "title":
+		await _more_modal()
 		await _meta_screens()
 	if name == "sheet":
 		await _worst_sheets()
@@ -52,6 +53,23 @@ func _worst_sheets() -> void:
 		await _frames(40)
 		await super._shot(key)
 		_audit(key)
+
+
+## The More modal: the upright lobby's fifth tab and the locked systems behind it. It is a
+## modal rather than a screen, but it covers the title and clips its own body, so it is
+## captured and audited like one.
+func _more_modal() -> void:
+	var title := _screen("Title")
+	if title == null or not title.has_method("_show_more"):
+		return
+	title._show_more()
+	await _frames(8)
+	await super._shot("more")
+	_audit("more")
+	var modal := title.get_child(title.get_child_count() - 1)
+	if modal != null and modal.has_method("close"):
+		modal.close()
+	await _frames(6)
 
 
 ## The meta screens (Heroes, Cards, Upgrade, Daily quests), opened by the title tiles and

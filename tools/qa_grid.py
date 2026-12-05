@@ -4,7 +4,7 @@ import json, os, sys
 from PIL import Image, ImageDraw
 
 out, sizes = sys.argv[1], sys.argv[2:]
-SCREENS = ["title", "meta-daily", "meta-collection", "meta-upgrade", "meta-heroes", "settings", "hud", "pause", "pause-quit", "sheet", "sheet-worst-desc", "sheet-worst-name", "sheet-worst-walls", "end", "end-chest"]
+SCREENS = ["title", "meta-daily", "meta-collection", "meta-upgrade", "meta-heroes", "meta-bestiary", "more", "settings", "hud", "pause", "pause-quit", "sheet", "sheet-worst-desc", "sheet-worst-name", "sheet-worst-walls", "end", "end-chest"]
 CELL = 360  # cell height for landscape-ish grids
 
 
