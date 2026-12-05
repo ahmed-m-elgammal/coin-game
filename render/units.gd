@@ -81,12 +81,45 @@ func _play(clip: StringName) -> void:
 		animation_player.play(clip)
 
 
-## Copies the clips this unit needs out of the animation library GLBs into one library on the
-## unit's own AnimationPlayer, looping. Track paths in the library are relative to the library
-## scene root ("Skeleton3D:bone"), so the player's root_node is pointed at this unit's model.
+## The one AnimationLibrary per clip source set, shared by every instance of that unit kind.
+##
+## Building the library per unit meant instantiating both animation GLBs and duplicating four
+## Animation resources for every character: 838 us of _ready per unit, 84 ms to bring a wave
+## of 90 on screen, and 8.85 MB of static memory (docs/PERF.md). The clips are read only at
+## playback, so one copy per kind serves every instance, and the unit's own AnimationPlayer
+## still owns its playhead and its root_node.
+static var _libraries: Dictionary = {}
+
+
+## Copies the clips this unit needs out of the animation library GLBs into one library, once
+## per clip source set, and hands the shared copy to this unit's AnimationPlayer. Track paths
+## in the library are relative to the library scene root ("Skeleton3D:bone"), so the player's
+## root_node is pointed at this unit's model.
 func _build_clips() -> void:
 	if animation_player == null:
 		return
+	var key := _library_key()
+	var library: AnimationLibrary = _libraries.get(key)
+	if library == null:
+		library = _build_library()
+		if library == null:
+			return
+		_libraries[key] = library
+	animation_player.add_animation_library(&"", library)
+	if model != null:
+		animation_player.root_node = animation_player.get_path_to(model)
+
+
+## Identifies the clip source set. Two units built from the same GLBs share a library; a unit
+## with no clip sources gets none.
+func _library_key() -> String:
+	var paths: PackedStringArray = []
+	for source in clip_sources:
+		paths.append(source.resource_path if source != null else "")
+	return "|".join(paths)
+
+
+func _build_library() -> AnimationLibrary:
 	var library := AnimationLibrary.new()
 	for source in clip_sources:
 		if source == null:
@@ -107,7 +140,5 @@ func _build_clips() -> void:
 		holder.free()
 	if library.get_animation_list().is_empty():
 		push_error("UnitView: no clips found in the configured clip_sources")
-		return
-	animation_player.add_animation_library(&"", library)
-	if model != null:
-		animation_player.root_node = animation_player.get_path_to(model)
+		return null
+	return library
