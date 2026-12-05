@@ -160,17 +160,22 @@ static func damage_enemy(st: SimState, e: SimState.EnemyState, dmg: float, tower
 		e.kick = st.bal.enemy_knockback
 
 
-## The mage: every few seconds it heals the enemies near it, itself included.
+## The mage: every few seconds it heals the enemies near it, itself included. The share of
+## maximum health it heals is the balance's, unless the tier states its own (Modifier.MAGE,
+## the Veteran Mages tier), which is the one place that number is read.
 static func shaman_cast(st: SimState, e: SimState.EnemyState, dt: float) -> void:
 	e.cast -= dt
 	if e.cast > 0.0:
 		return
 	e.cast = st.bal.shaman_every
+	var pct: float = st.bal.shaman_pct
+	if st.threat.mage_heal > 0.0:
+		pct = st.threat.mage_heal
 	var any: bool = false
 	for o in st.enemies:
 		if o.dead or o.hp >= o.max_hp or SimCollision.dist(o.x, o.y, e.x, e.y) > st.bal.shaman_range:
 			continue
-		o.hp = minf(o.max_hp, o.hp + ceil(o.max_hp * st.bal.shaman_pct * st.mods.get_field(&"heal_mult")))
+		o.hp = minf(o.max_hp, o.hp + ceil(o.max_hp * pct * st.mods.get_field(&"heal_mult")))
 		o.healed = st.bal.enemy_heal_flash
 		any = true
 	if any:

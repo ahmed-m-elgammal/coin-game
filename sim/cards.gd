@@ -61,9 +61,10 @@ static func open(st: SimState) -> bool:
 
 
 ## What the next reroll of the open hand costs: `reroll_base + wave`, times `reroll_mult` for
-## every reroll already taken on this hand (ARCHITECTURE 5.1, BalanceMath.reroll_cost).
+## every reroll already taken on this hand (ARCHITECTURE 5.1, BalanceMath.reroll_cost), times
+## the tier's own multiplier (Modifier.OFFERS, the Meager Offers tier).
 static func reroll_price(st: SimState) -> float:
-	return BalanceMath.reroll_cost(st.bal, st.offer_wave, st.offer_rerolls)
+	return BalanceMath.js_round(BalanceMath.reroll_cost(st.bal, st.offer_wave, st.offer_rerolls) * st.threat.offer_reroll)
 
 
 ## Pay for and draw a new hand. The price comes out of the run's coins, not the profile's
@@ -107,10 +108,11 @@ static func pick(st: SimState, index: int) -> bool:
 
 
 ## Fill `st.offer_cards` with this hand: `Balance.hand_size` cards out of the deck, one of them
-## a card the run has not picked yet, and no card twice.
+## a card the run has not picked yet, and no card twice. A tier that states its own hand size
+## (Modifier.OFFERS, the Meager Offers tier) fills that many instead.
 static func draw(st: SimState) -> void:
 	st.offer_cards.clear()
-	var hand: int = st.bal.hand_size
+	var hand: int = st.threat.offer_hand if st.threat.offer_hand > 0 else st.bal.hand_size
 	if hand <= 0:
 		return
 	var pool: Array[StringName] = _eligible(st)

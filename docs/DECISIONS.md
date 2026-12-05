@@ -291,3 +291,13 @@ outside 0..0.6.
 **Recommendation:** B at 0.3 once tier 9 and 10 are benched and the recorded-run tests
 (`test_determinism`, `test_sim_timeline`) have been re-run with it, since I have not run them at 0.3. Until then the field
 ships at 0.0 and the render-only shove on a kill is the visible part.
+
+## Threat modifiers get a consumer (ThreatMods)
+
+`Modifier` was data nothing read. `ThreatMods` (sim/threat_mods.gd) resolves a tier's modifiers once at
+`Sim.create`; every field is neutral by default, so tier 0 is unchanged. It touches more than three
+simulation functions (`enemy_stats_into`, `pick_enemy_kind`, `count_mult`, `spawn_elite`, `cost_of`,
+`draw`, `reroll_price`, `shaman_cast`, `_apply_castle_cards`), so this entry is the required record.
+`tests/test_threat_mods.gd` pins each kind; V22 validates the data. No shipped balance number changed.
+Open: bible secondary effects with no kind (clear heal halved, castle damage +10%, Swarm health -8%
+via a second `hp` row).

@@ -52,6 +52,7 @@ static func validate(reg: DataRegistry) -> Dictionary:
 	_check_v19_m_t(reg, problems)
 	_check_v20_schema_version(reg, strings, problems)
 	_check_v21_audio(reg, problems, warnings)
+	_check_v22_threat_modifiers(reg, problems)
 	return {"problems": problems, "warnings": warnings}
 
 
@@ -889,3 +890,60 @@ static func _check_v21_audio(reg: DataRegistry, problems: Array[String], warning
 			var path := "res://assets/audio/sfx/%s" % f
 			if not used.has(path):
 				_warn(warnings, path, "V21", "no cue plays this file; it ships and never sounds")
+
+
+# --- V22 ------------------------------------------------------------------------------
+
+## The threat tier's modifiers (ARCHITECTURE 5.10). Every row has a consumer in the simulation,
+## so a row that would make its consumer nonsense is a boot failure instead of a tier that
+## quietly plays like the one below it.
+static func _check_v22_threat_modifiers(reg: DataRegistry, problems: Array[String]) -> void:
+	var hand: int = int(_num(reg.balance, "hand_size"))
+	var waves: int = int(_num(reg.balance, "waves_per_run"))
+	for e in _entries(reg, "threats"):
+		var threat := e["def"] as ThreatDef
+		if threat == null:
+			continue
+		var rel := String(e["path"])
+		if threat.modifier != null:
+			_check_modifier(reg, problems, rel, threat.modifier, hand, waves)
+		for row in threat.modifiers:
+			if row == null:
+				_problem(problems, rel, "V22", "a null row in modifiers changes nothing")
+				continue
+			_check_modifier(reg, problems, rel, row, hand, waves)
+
+
+static func _check_modifier(reg: DataRegistry, problems: Array[String], rel: String,
+		row: Modifier, hand: int, waves: int) -> void:
+	var kind := String(Modifier.Kind.keys()[int(row.kind)]).to_lower()
+	match row.kind:
+		Modifier.Kind.LOOT, Modifier.Kind.HP, Modifier.Kind.COUNT, Modifier.Kind.SPEED:
+			_positive_modifier(problems, rel, kind, row.value)
+		Modifier.Kind.CASTLE, Modifier.Kind.COST, Modifier.Kind.BOSS:
+			_positive_modifier(problems, rel, kind, row.value)
+		Modifier.Kind.MAGE:
+			_positive_modifier(problems, rel, kind, row.value)
+			if row.target == &"" or not reg.has("enemies", row.target):
+				_problem(problems, rel, "V22", "mage modifier names \"%s\", which is not an enemy kind" % row.target)
+			if row.value2 < 0.0 or row.value2 > 1.0:
+				_problem(problems, rel, "V22", "mage heal %s is outside 0..1 of maximum health" % row.value2)
+		Modifier.Kind.ELITE:
+			_positive_modifier(problems, rel, kind, row.value)
+			if row.target != &"" and not reg.has("enemies", row.target):
+				_problem(problems, rel, "V22", "elite modifier names \"%s\", which is not an enemy kind" % row.target)
+			if row.at_waves.is_empty():
+				_problem(problems, rel, "V22", "elite modifier states no waves, so no escort ever arrives")
+			for w in row.at_waves:
+				if w < 1 or (waves > 0 and w > waves):
+					_problem(problems, rel, "V22", "elite modifier lands on wave %d, outside 1..%d" % [w, waves])
+		Modifier.Kind.OFFERS:
+			if row.value > 0.0 and (float(int(row.value)) != row.value or int(row.value) > hand):
+				_problem(problems, rel, "V22", "offers modifier states a hand of %s; it is a whole number of cards up to %d" % [row.value, hand])
+			if row.value2 < 0.0:
+				_problem(problems, rel, "V22", "offers modifier states a negative reroll multiplier %s" % row.value2)
+
+
+static func _positive_modifier(problems: Array[String], rel: String, kind: String, value: float) -> void:
+	if value <= 0.0:
+		_problem(problems, rel, "V22", "%s modifier needs a value above 0, got %s" % [kind, value])

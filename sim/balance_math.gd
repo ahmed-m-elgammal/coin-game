@@ -71,17 +71,21 @@ static func wave_count(bal: Balance, wave: int, difficulty: StringName) -> int:
 static func enemy_stats_into(st: SimState, e: SimState.EnemyState, wave: int, boss: bool, kind: StringName, final_boss: bool = false) -> void:
 	var bal: Balance = st.bal
 	var w: int = maxi(1, wave)
-	var base_hp: float = hp_for_wave(bal, w, st.difficulty, st.m_t)
+	# the tier's own numbers land first: Thick Hides raises every spawn's health, Lean Pockets
+	# cuts what a kill is worth, Fast March speeds everything up and Warlord's Wrath makes its
+	# boss heavier. ThreatMods is the one record they live on, and 1.0 is neutral.
+	var base_hp: float = hp_for_wave(bal, w, st.difficulty, st.m_t) * st.threat.hp
 	var hp: float = base_hp
 	if boss:
 		hp *= bal.boss_hp_mult * boss_def_mult(st) if final_boss else bal.mini_boss_hp_mult
-	var base_value: float = value_for_wave(bal, w, st.difficulty)
+		hp *= st.threat.boss_hp
+	var base_value: float = value_for_wave(bal, w, st.difficulty) * st.threat.loot
 	var def: EnemyDef = enemy_def(st, default_enemy_kind(st) if boss else kind)
 	e.hp = maxf(1.0, js_round(hp * def.hp_mult))
 	e.max_hp = e.hp
 	var speed_base: float = bal.enemy_speed_base + minf(bal.enemy_speed_wave_cap, float(w) * bal.enemy_speed_per_wave)
 	var jitter: float = bal.boss_speed_mult if boss else bal.enemy_speed_jitter_base + st.rng.next_float() * bal.enemy_speed_jitter
-	e.speed = speed_base * jitter * def.speed_mult
+	e.speed = speed_base * jitter * def.speed_mult * st.threat.speed
 	if boss:
 		e.value = maxf(1.0, js_round(base_value * bal.boss_value_mult))
 		e.dmg = bal.boss_damage
@@ -106,6 +110,10 @@ static func pick_enemy_kind(st: SimState, rng: SimRng, wave: int) -> StringName:
 		if wave < def.from_wave:
 			continue
 		var share: float = minf(def.share_max, def.share_start + def.share_growth * float(wave - def.from_wave))
+		# Veteran Mages doubles one kind's share, and the kind is named by the modifier's own
+		# target, so this stays a field read and never a branch on an id
+		if st.threat.mage_target != &"" and def.id == st.threat.mage_target:
+			share = minf(1.0, share * st.threat.mage_share)
 		if roll < share:
 			return def.id
 		roll -= share

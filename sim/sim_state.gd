@@ -29,6 +29,9 @@ var threat_def: ThreatDef = null
 var boss_def: BossDef = null
 ## The threat tier's health-equivalent multiplier, copied from its ThreatDef (M_t).
 var m_t: float = 1.0
+## Everything else the tier changes, resolved from the same ThreatDef at create (ThreatMods).
+## Neutral until a tier states a modifier, so a run with none reads 1.0 and nothing moves.
+var threat: ThreatMods = null
 ## The run's structure: the last wave, the waves a mini boss arrives on, the boss wave and
 ## the waves a card offer follows. Copied from the RunDef at create.
 var waves_total: int = 0
@@ -284,6 +287,9 @@ class EnemyState extends RefCounted:
 	var submerged: bool = false
 	## The kind's own marker, so `undead_dmg` reads a field instead of a kind id.
 	var undead: bool = false
+	## True for the tier's elite escort (Modifier.ELITE): a body on the field that is worth
+	## nothing extra to the run's rules and reads as elite to the renderer.
+	var elite: bool = false
 
 	## Back to blank, for a record coming out of the free list.
 	func reset() -> void:
@@ -322,6 +328,7 @@ class EnemyState extends RefCounted:
 		vuln = 1.0
 		submerged = false
 		undead = false
+		elite = false
 
 
 ## A coin on the ground.

@@ -12,10 +12,12 @@ extends RefCounted
 ## not only on the first one. That is why a plot keeps its list price as well as its price.
 
 ## The price of a plot whose undiscounted price is `list_cost`. An upgrade plot takes the
-## `upgrade_cost` field, everything else takes `pad_cost`.
+## `upgrade_cost` field, everything else takes `pad_cost`; the tier's own price multiplier
+## (Modifier.COST, the Tax Collector tier) lands on the same number, and the floor is measured
+## against the undiscounted price.
 static func cost_of(st: SimState, list_cost: float, upgrade: bool = false) -> float:
 	var field: StringName = &"upgrade_cost" if upgrade else &"pad_cost"
-	var price: float = list_cost * st.mods.get_field(field) * HeroPerks.pad_cost_mult(st)
+	var price: float = list_cost * st.mods.get_field(field) * HeroPerks.pad_cost_mult(st) * st.threat.cost
 	if st.bal == null or st.bal.caps == null:
 		return price
 	return maxf(price, list_cost * st.bal.caps.cost_floor)

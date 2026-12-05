@@ -56,6 +56,23 @@ static func spawn_boss(st: SimState, final_boss: bool) -> SimState.EnemyState:
 	return e
 
 
+## The tier's elite escort (Modifier.ELITE, the Elite Escorts tier): one extra body of the kind
+## the tier names, at `elite_hp` times its own health, on each of the waves the modifier names.
+## It arrives through the ordinary spawn path, so it draws the same two numbers an ordinary
+## spawn draws (sites 3 and 4 of ARCHITECTURE 7.3) and a run stays a pure function of its seed.
+## A tier that names no kind fields the kind it introduces, and then the wave's own roll.
+static func spawn_elite(st: SimState) -> void:
+	var kind: StringName = st.threat.elite_target
+	if kind == &"" and st.threat_def != null:
+		kind = st.threat_def.new_enemy
+	var e: SimState.EnemyState = spawn_enemy(st, kind)
+	if e == null:
+		return
+	e.hp = maxf(1.0, BalanceMath.js_round(e.hp * st.threat.elite_hp))
+	e.max_hp = e.hp
+	e.elite = true
+
+
 ## The part of a spawn that is the same for a boss and for an ordinary enemy: the loot card's
 ## multiplier and the behaviour the record reads from its data row.
 static func _dress(st: SimState, e: SimState.EnemyState, k: StringName) -> void:
@@ -124,6 +141,8 @@ static func update_waves(st: SimState, dt: float) -> void:
 			SimState.add_text(st, st.player.x, st.player.y, &"float.boss_wave", {}, &"bad")
 		else:
 			SimState.add_text(st, st.player.x, st.player.y, &"float.wave", {"n": st.wave}, &"gold")
+		if st.threat.elite_waves.has(st.wave):
+			spawn_elite(st)
 	if st.spawn_left > 0:
 		st.spawn_timer -= dt
 		if st.spawn_timer <= 0.0:
@@ -167,9 +186,10 @@ static func update_unlocks(st: SimState) -> void:
 				SimState.add_text(st, pad.x, pad.y, &"float.new_pad", {}, &"cyan")
 
 
-## The deck's enemy-count multiplier, under its cap (agents.md 1.5). The cap is data, and it
-## is applied here because this is the one function that owns the wave count.
+## The multiplier on a wave's size: the deck's own, already under its cap (agents.md 1.5), and
+## then the tier's (Modifier.COUNT, the Swarm tier). The cap holds the deck's pile; a tier is
+## content, so it multiplies on top of the capped number instead of inside it.
 static func count_mult(st: SimState) -> float:
 	# CardMods holds the multiplier already under its cap (T8.1); the wave count is still this
 	# function's to apply, because this is the one place a wave's size is worked out
-	return st.mods.enemy_count()
+	return st.mods.enemy_count() * st.threat.count

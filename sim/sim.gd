@@ -81,6 +81,7 @@ static func create(seed_value: int, threat_tier: int = 0, deck: Array = [], bal:
 	st.mods = CardMods.from_counts(st.card_counts, st.card_levels, data.cards, st.bal)
 	st.helper_levels = {"dog": 0, "peon": 0}
 	_apply_run(st, data)
+	st.threat = ThreatMods.from_def(st.threat_def)
 
 	var p := SimState.PlayerState.new()
 	p.x = st.bal.player_start_x
@@ -177,9 +178,13 @@ static func _apply_hero(st: SimState, p: SimState.PlayerState, hero: HeroDef) ->
 		p.bow_cd = hero.alt.cooldown
 
 
-## The two castle cards a run applies once, at create (T8.1): `castle_max_hp` raises the
-## castle's ceiling and `castle_heal` fills a share of it. Both are read here and nowhere else.
+## The castle's own numbers, applied once at create: the tier's ceiling (Modifier.CASTLE, the
+## Brittle Wall tier) and then the two castle cards (T8.1), `castle_max_hp` raises the castle's
+## ceiling and `castle_heal` fills a share of it. All three are read here and nowhere else.
 static func _apply_castle_cards(st: SimState) -> void:
+	if st.threat.castle != 1.0:
+		st.base_max = st.base_hp * st.threat.castle
+		st.base_hp = st.base_max
 	var extra: float = st.mods.get_field(&"castle_max_hp")
 	var heal: float = st.mods.get_field(&"castle_heal")
 	if extra == 0.0 and heal == 0.0:

@@ -605,6 +605,7 @@ can override them without a code change.
 | V19 | `m_t` is non-decreasing with tier |
 | V20 | schema version in `strings.csv` and each resource's `schema_version` match `SCHEMA_VERSION` |
 | V21 | the audio map: one `AudioDef`, every cue and music track points at a file that exists with the right extension, every level is in `(0, 1]`, every structured event names a cue, and no WAV in `assets/audio/sfx/` is orphaned |
+| V22 | a threat tier's modifiers: every kind is known, every multiplier positive, `value2` and `at_waves` present where the kind needs them |
 
 ### 6.3 What failure looks like
 
@@ -653,6 +654,7 @@ a diff. `Data.ids()` is sorted at load because dictionary order is not part of t
 | 2 (no bump) | `AudioDef` gains `ui_press`, the cue every button plays, and `button_cues`, a node name to cue table for the button that is not a tap (the chest); `Sfx` hooks `SceneTree.node_added` and walks the tree at boot, so a press sounds wherever a screen builds the button | none: a screen with no `AudioDef` press falls back to `ui_tap`, and a button the table does not name plays the tap |
 | 2 (no bump) | `AudioDef` gains `priority` per cue, `pitch_variation` and `gain_variation_db` with per-cue `pitch` and `db`, `outcome_cues` (`win`, `loss` to a stinger) and `music_fade_seconds`; `music_cues` loses the three rows that replayed the menu track, so the lobby bed returns after a stinger instead of starting twice | none: every new field has a default, a cue with no `pitch` or `db` plays exact, and a cue that is not marked priority competes for the pool as before |
 | 2 (no bump) | `HeroPerk` gains `sfx`, the cue a hero's level 7 active plays; `PlayerSim.activate` emits it where it spends the cooldown | none: an empty cue is silent, and V21 requires one only where `HeroDef.active_button` is on |
+| 2 (no bump) | `Modifier` gains `value2` and `at_waves`; `ThreatDef` gains `modifiers` (the old `modifier` slot still read); `SimState` gains `threat` (ThreatMods) and `EnemyState.elite` | none: empty defaults leave tier 0 byte-identical |
 | 2 (no bump) | `Balance` gains `enemy_knockback` (tiles, default 0.0, V3 holds it to 0..0.6); `EnemyState` gains `kick`. Consumers: `enemies.gd:damage_enemy` queues the shove, `enemies.gd:update_enemies` delivers it over `enemy_hit_flash`. Bench: `tests/bench/cases/knockback.json` (UI and feel pass) | none: the default is no knockback, so every existing run and fixture is unchanged, and neither field is saved into a profile |
 | 2 (no bump) | `Balance` gains `run_camera_zoom` (default 1.0, V3 holds it to 0.8..2.5), read by `world.gd:attach` only; render only, so no bench case. `data/balance.tres` ships 1.4 (the UI and feel pass) and `enemy_knockback` 0.3 | none: the defaults are the old behaviour, and neither is saved into a profile |
 | 2 (no bump) | `Balance` gains `deck_size` (default 8, V3 holds it at or above `hand_size`). Consumer: `services/loadout.gd:check_deck`. Test: `tests/test_loadout.gd` (meta slice 3) | none: the default is the size of the starting deck, so every existing file and run is unchanged, and the field is not saved into a profile |
