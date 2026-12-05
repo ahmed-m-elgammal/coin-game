@@ -542,6 +542,22 @@ variation across the five sample variants.
 | 48 | `assets/audio/sfx/run_win.wav` | Run won | 1.80 | new |
 | 49 | `assets/audio/sfx/run_lose.wav` | Run lost | 1.80 | new |
 
+The files are rendered by `tools/audio/render_sfx.py` and `tools/audio/render_music.py`, which
+carry the prototype's synth offline (port plan 2.8) and are the record of how each row was
+made. Two notes on this table:
+
+- The prototype's five sample variants of a Kenney impact group are not separate files here.
+  The manifest lists 49 sound rows and `agents.md` section 8 makes a file outside this table a
+  review blocker, so the variants live in the playback layer: `Sfx` varies pitch and gain per
+  play the way `audio.ts` did, over the one rendered sound.
+- The stated lengths are met exactly, mono 44.1 kHz 16 bit, and the music loops are whole bars
+  at 90 BPM (24, 18 and 12 bars) so the loop point is bar 0. The prototype's tempo is 88, which
+  cannot land on these lengths at a whole number of bars.
+
+Rendered sizes: 49 sound effects at 2.06 MB, three music loops at 2.70 MB, 4.76 MB together.
+That is over the 2 MB audio budget in section 2, and the 24.43 s of sound at the stated format
+alone is 2.06 MB of it; see the note under E7 in `docs/TASKS.md`.
+
 ### 12.2 Music
 
 | File | Use | Length | Format | Source |
