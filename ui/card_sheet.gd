@@ -16,6 +16,12 @@ signal closed
 
 ## How long the slide takes. Drawing, not game feel: the offer itself is already paused.
 const SLIDE_SECONDS := 0.18
+## The reveal: each card turns face up in turn, left to right, so the hand lands as three
+## moments instead of one wall of text. Driven by `tick`, not a Tween, so the test can step
+## it and the countdown and the reveal share one clock. The whole hand is face up in about
+## half a second, well inside the auto pick window.
+const REVEAL_SECONDS := 0.22
+const REVEAL_STAGGER := 0.09
 ## How much of the screen the sheet takes. The rest is the fight, still running behind it.
 const HEIGHT_RATIO := 0.42
 const CARD_MIN_HEIGHT := 200.0
@@ -39,6 +45,8 @@ var _duration: float = 0.0
 var _shown_seconds: int = -1
 var _open: bool = false
 var _tween: Tween = null
+var _reveal_t: float = 0.0
+var _reveal_done: bool = true
 
 
 func _ready() -> void:
@@ -76,6 +84,9 @@ func tick(delta: float) -> void:
 		writes += 1
 	if _timer <= 0.0:
 		_auto_pick()
+	if not _reveal_done:
+		_reveal_t += delta
+		_apply_reveal()
 
 
 # --- open and close ---------------------------------------------------------------------
@@ -90,9 +101,12 @@ func open(ids: Array) -> void:
 	_duration = _auto_seconds()
 	_timer = _duration
 	_shown_seconds = -1
+	_reveal_t = 0.0
+	_reveal_done = false
 	_rebuild()
 	visible = true
 	_slide_in()
+	_apply_reveal()
 
 
 
@@ -115,6 +129,29 @@ func remaining() -> float:
 
 
 # --- the hand ---------------------------------------------------------------------------
+
+## The flip, per card: scale.x from a sliver to full on an ease out, fading in over the
+## first half so the turn never pops. Left to right on the stagger. A card that has finished
+## is left exactly at identity, so the settled sheet costs nothing per frame.
+func _apply_reveal() -> void:
+	var tiles := _row.get_children()
+	var done := true
+	for i in range(tiles.size()):
+		var p: float = clampf((_reveal_t - float(i) * REVEAL_STAGGER) / REVEAL_SECONDS, 0.0, 1.0)
+		var tile := tiles[i] as Control
+		if tile == null:
+			continue
+		if p < 1.0:
+			done = false
+		else:
+			if tile.modulate.a >= 1.0 and tile.scale == Vector2.ONE:
+				continue
+		var ease: float = 1.0 - (1.0 - p) * (1.0 - p)
+		tile.pivot_offset = tile.size * 0.5
+		tile.modulate.a = clampf(p * 1.6, 0.0, 1.0)
+		tile.scale = Vector2(lerpf(0.08, 1.0, ease), 1.0)
+	_reveal_done = done
+
 
 func _rebuild() -> void:
 	for child in _row.get_children():

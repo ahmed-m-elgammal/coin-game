@@ -354,6 +354,20 @@ func _check_offer() -> void:
 			colours.append(style.border_color)
 		_check(_find_label(tile, Loc.key(card.name_key)) != null, "card %s has no name on its tile" % card.id)
 		_check(_find_label(tile, Loc.key(card.desc_key)) != null, "card %s has no description on its tile" % card.id)
+	# the reveal: the left card turns face up first, the right card is still mid flip, and
+	# the whole hand settles at identity, which is the frame cost of a settled sheet
+	sheet.tick(CardSheet.REVEAL_STAGGER + CardSheet.REVEAL_SECONDS)
+	var left_tile := row.get_child(0) as Control
+	var right_tile := row.get_child(row.get_child_count() - 1) as Control
+	_check(left_tile.modulate.a >= 1.0 and left_tile.scale == Vector2.ONE, "the left card has not finished its flip when its turn is over")
+	_check(right_tile.scale.x < 1.0 or right_tile.modulate.a < 1.0, "the right card flipped with the left one: there is no stagger")
+	sheet.tick(1.0)
+	var settled := true
+	for t in row.get_children():
+		var tile := t as Control
+		if tile.modulate.a < 1.0 or tile.scale != Vector2.ONE:
+			settled = false
+	_check(settled, "a card never settled at identity after the reveal")
 	# the reroll button quotes the price the simulation will charge
 	var reroll := _by_name(sheet, "Reroll") as Button
 	_check(reroll != null, "the sheet has no reroll button")

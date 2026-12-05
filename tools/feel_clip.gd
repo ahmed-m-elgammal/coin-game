@@ -26,8 +26,10 @@ extends SceneTree
 ##                   simulation's own damage path, so the death and the loot arc land on
 ##                   frame one (default 0)
 ##   --run 0|1       start the run through the title screen's own Play button instead of the
-##                   bench attach, so the live HUD is on camera; --seconds then counts real
-##                   frames after Play before the burst (default 0)
+##                   bench attach, so the live HUD is on camera; --seconds then fast forwards
+##                   the simulation without rendering before the burst (default 0)
+##   --offer 0|1     in --run mode, stop the fast forward at the first card offer and hold it
+##                   on the sheet, so a burst can watch the reveal (default 1)
 ##
 ## Exit: 0 every frame captured, 2 a frame could not be written.
 
@@ -46,6 +48,7 @@ var _hud := true
 var _flash := false
 var _kill := 0
 var _run := false
+var _offer := true
 var _played := false
 var _world: Node = null
 var _tick := 0
@@ -87,6 +90,8 @@ func _initialize() -> void:
 				_kill = int(value)
 			"--run":
 				_run = value != "0"
+			"--offer":
+				_offer = value != "0"
 		i += 1
 	var packed := load(WORLD) as PackedScene
 	_world = packed.instantiate()
@@ -130,7 +135,7 @@ func _process(_delta: float) -> bool:
 		_fast_forward()
 		return false
 	# warm frames let the rig settle on the player before the burst starts
-	var warm: int = 8
+	var warm: int = 2 if _run and _offer else 8
 	if _tick <= warm:
 		if _tick == warm:
 			var st: SimState = _world.state
@@ -140,7 +145,7 @@ func _process(_delta: float) -> bool:
 			if st != null and _kill > 0:
 				_kill_nearest(st, _kill)
 		return false
-	if (_tick - 8) % _every != 0:
+	if (_tick - warm) % _every != 0:
 		return false
 	_capture()
 	return false
@@ -184,6 +189,10 @@ func _fast_forward() -> void:
 			break
 		SimAutopilot.steer(st, steer)
 		game.step(dt, steer[0], steer[1])
+		if st.offer_active and _offer:
+			# an offer pauses the run: leave it on the sheet, so a burst can watch the reveal
+			_world.autopilot = false
+			break
 		SimAutopilot.economy(st)
 		SimAutopilot.resolve_offer(st)
 	_world.set_physics_process(true)
