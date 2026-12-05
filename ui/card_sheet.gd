@@ -191,7 +191,7 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	tile.add_theme_stylebox_override("focus", UiKit.panel_style(UiKit.INK_SOFT, color, 14))
 	tile.pressed.connect(_on_card.bind(index))
 
-	var box := UiKit.vbox(6)
+	var box := UiKit.vbox(3 if size.x < 760.0 and not _portrait() else 6)
 	var tex: Texture2D = null
 	if card.icon_path != "" and ResourceLoader.exists(card.icon_path):
 		tex = load(card.icon_path) as Texture2D
@@ -200,7 +200,8 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	frame.offset_left = 8.0
 	frame.offset_top = 6.0
 	frame.offset_right = -8.0
-	frame.offset_bottom = -6.0
+	# a short phone on its side: three description lines keep a real bottom inset
+	frame.offset_bottom = -12.0 if size.x < 760.0 and not _portrait() else -6.0
 	tile.add_child(frame)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var icon: TextureRect = null
