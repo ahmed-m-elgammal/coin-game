@@ -13,6 +13,12 @@ const GRID_HALF := 20
 const GRID_COLOR := Color(0.0, 0.0, 0.0, 0.14)
 const GRID_AXIS_COLOR := Color(1.0, 0.35, 0.2, 0.55)
 
+## The debug readout is a Label, and setting Label.text re-shapes the text and redraws the
+## canvas item. Rebuilding the string every frame cost 5.25 us of script time against 0.30 us
+## without it, about 0.3 ms of a 16.6 ms frame for a debug overlay (docs/PERF.md). Ten times a
+## second still reads as live while a thumb is on the stick. Debug only: no player sees this.
+const READOUT_HZ := 10.0
+
 @export var show_debug := true
 
 @onready var rig: CameraRig = $CameraRig
@@ -22,6 +28,7 @@ const GRID_AXIS_COLOR := Color(1.0, 0.35, 0.2, 0.55)
 var _dir := Vector2.ZERO
 var _world_dir := Vector3.ZERO
 var _readout: Label
+var _readout_wait := 0.0
 
 
 func _ready() -> void:
@@ -48,9 +55,13 @@ func _physics_process(delta: float) -> void:
 	unit.set_moving(true)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _readout == null:
 		return
+	_readout_wait += delta
+	if _readout_wait < 1.0 / READOUT_HZ:
+		return
+	_readout_wait = 0.0
 	var viewport := get_viewport().get_visible_rect().size
 	var px_per_unit := viewport.y / rig.camera.size
 	_readout.text = "viewport %d x %d   ortho size %.2f   %.1f px/unit\nunit (%.2f, %.2f)   stick (%.2f, %.2f)   world (%.2f, %.2f)" % [
