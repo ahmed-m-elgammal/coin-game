@@ -151,6 +151,11 @@ reason holds for content too:
   key/value text; the noise is small and reviewable.
 - No runtime parser to maintain, no schema drift between a parser and the code.
 
+The text format has no comments. A `#` line is not skipped: it ends the property that
+follows it, so the value under a comment is dropped without an error and the field keeps its
+default. Reasoning goes in this document, the commit message or the class's doc comment,
+never in a `.tres`.
+
 JSON is used only where Godot is not the reader: the save file, the telemetry payload and
 the bench output. CSV is used only for translation, because Godot's translation importer
 reads it and translators can work in a spreadsheet.
