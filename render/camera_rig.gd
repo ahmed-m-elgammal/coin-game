@@ -1,0 +1,97 @@
+## CameraRig: the orthographic isometric camera, framed exactly like the prototype.
+##
+## The numbers are fixed by docs/ARCHITECTURE.md section 11 and port plan 2.4: the rig sits
+## on the ground under its target, the Camera3D child sits at local (12, 14, 12) looking at
+## the rig, which is the prototype's 45 degree yaw and 39.5 degree elevation. Projection is
+## orthogonal with KEEP_HEIGHT, and size = 2 * half_h with half_h = max(6.5, 5.2 * h / w),
+## recomputed on every viewport resize, so portrait keeps a minimum width instead of cropping
+## the pad ring.
+##
+## The rig also owns the screen to world conversion, because the camera is the only thing that
+## knows the yaw. Port plan 2.4 says the prototype's three lines of trig become one line here.
+class_name CameraRig
+extends Node3D
+
+## The prototype's camera offset from its target (view.ts CAM_OFFSET).
+const OFFSET := Vector3(12.0, 14.0, 12.0)
+## The prototype's sun offset from the player (view.ts: sun.position.set(tx - 6, 16, tz + 4)).
+const SUN_OFFSET := Vector3(-6.0, 16.0, 4.0)
+## Landscape shows 13 world units vertically: half_h never drops below this.
+const MIN_HALF_HEIGHT := 6.5
+## In portrait half_h = 5.2 * h / w, which keeps about 10.4 world units of width.
+const PORTRAIT_HALF_WIDTH := 5.2
+## The prototype lerps its camera target at delta * 6 (view.ts updateCamera).
+const FOLLOW_RATE := 6.0
+
+## What the rig follows. Null keeps the rig where it is, which is what a fixed shot wants.
+@export var target: Node3D
+@export var follow := true
+## setZoom in the prototype: size /= zoom.
+@export_range(0.25, 4.0, 0.05) var zoom := 1.0
+
+@onready var camera: Camera3D = $Camera3D
+
+
+func _ready() -> void:
+	# Set the camera's local transform once, so a rig that rotates (the title orbit) carries
+	# the camera with it instead of the camera fighting it with look_at every frame.
+	camera.transform = Transform3D(Transform3D().looking_at(-OFFSET, Vector3.UP).basis, OFFSET)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera.near = 0.1
+	camera.far = 200.0
+	var sun := get_node_or_null("Sun") as DirectionalLight3D
+	if sun != null:
+		sun.transform = Transform3D(Transform3D().looking_at(-SUN_OFFSET, Vector3.UP).basis, SUN_OFFSET)
+	get_viewport().size_changed.connect(_apply_viewport)
+	_apply_viewport()
+
+
+func _process(delta: float) -> void:
+	if follow and is_instance_valid(target):
+		var want := Vector3(target.global_position.x, 0.0, target.global_position.z)
+		global_position = global_position.lerp(want, minf(1.0, delta * FOLLOW_RATE))
+
+
+## Vertical world extent of the view for a viewport size. This is the prototype's resize().
+static func size_for_viewport(viewport: Vector2) -> float:
+	if viewport.x <= 0.0 or viewport.y <= 0.0:
+		return 2.0 * MIN_HALF_HEIGHT
+	return 2.0 * maxf(MIN_HALF_HEIGHT, PORTRAIT_HALF_WIDTH * viewport.y / viewport.x)
+
+
+## Screen pixels to a world direction on the ground plane.
+##
+## screen_dir is the stick vector: x right, y down, magnitude 0 to 1. The result is the ground
+## displacement whose on screen projection points the same way, with the input's magnitude
+## kept, so pushing the stick half way walks at half speed.
+##
+## This is the exact inverse of the orthographic projection restricted to the ground plane, and
+## it is the prototype's screenToWorld() generalised off its 45 degree yaw: the prototype
+## divides the vertical by sin(elevation), rotates 45 degrees and renormalises, which is the
+## same thing written with the two constants of its own camera. Taking the basis from the
+## camera instead means the yaw and the elevation come along for free, so this keeps working if
+## the title screen orbits the rig or a zoom changes the angle.
+static func screen_to_world_dir(cam: Camera3D, screen_dir: Vector2) -> Vector3:
+	var magnitude := screen_dir.length()
+	if cam == null or magnitude < 1e-6:
+		return Vector3.ZERO
+	var basis := cam.global_transform.basis
+	# screen x = dot(p, right) and screen up = dot(p, up), both with p on the ground plane.
+	# right is already horizontal and unit; up is horizontal once flattened, but shorter than
+	# unit by cos(elevation), and that is exactly the foreshortening being undone.
+	var right := Vector3(basis.x.x, 0.0, basis.x.z)
+	var up := Vector3(basis.y.x, 0.0, basis.y.z)
+	var det := right.x * up.z - right.z * up.x
+	if absf(det) < 1e-6:
+		# camera looking straight down or straight along the ground: no usable ground frame
+		return Vector3.ZERO
+	var s := Vector2(screen_dir.x, -screen_dir.y)   # screen up positive
+	var ground := Vector3((up.z * s.x - right.z * s.y) / det, 0.0, (right.x * s.y - up.x * s.x) / det)
+	if ground.length_squared() < 1e-12:
+		return Vector3.ZERO
+	return ground.normalized() * minf(magnitude, 1.0)
+
+
+func _apply_viewport() -> void:
+	camera.size = size_for_viewport(get_viewport().get_visible_rect().size) / zoom
