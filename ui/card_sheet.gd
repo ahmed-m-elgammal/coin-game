@@ -297,7 +297,11 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	var top := UiKit.hbox(4 if crush else 6)
 	if icon != null and icon.get_parent() == null:
 		top.add_child(icon)
-	top.add_child(UiKit.key_label(rarity_key, UiKit.SIZE_SMALL - 2, color))
+	# four cards across a short landscape window leave about 110 px of text: the rarity word and
+	# the stack count cannot both sit on the header, and the count is the one that changes a
+	# decision mid run. The rarity keeps its colour on the tile edge and the icon behind it.
+	if not crush:
+		top.add_child(UiKit.key_label(rarity_key, UiKit.SIZE_SMALL - 2, color))
 	var top_gap := Control.new()
 	top_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
