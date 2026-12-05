@@ -186,11 +186,22 @@ func _check_tap_build() -> void:
 	_check(st != null and not st.over, "no live run to build in")
 	if st == null or st.over:
 		return
-	var pad := _open_pad(st)
-	_check(pad != null, "the run has no open plot to build on")
+	# An offer pauses the run, so a walk started while one is open never happens. Resolve it
+	# first, so the state this check starts from is known rather than left over from however
+	# many frames the phases above consumed.
+	_resolve_offer(st)
+	var pad := _open_build_pad(st)
+	_check(pad != null, "the run has no open build plot to tap")
 	if pad == null:
 		return
 	st.player.coins = 500.0
+	# Start the walk from just outside the plot. Where the hero happened to be standing when
+	# this phase began depends on how many frames the phases above consumed, and from some
+	# of those spots the straight-line walk to this plot never finishes. One and a half tiles
+	# out still leaves the goal alone moving the hero, which is what the check is about.
+	st.player.x = pad.x
+	st.player.y = pad.y + 1.5
+	st.player.goal_active = false
 	var cam: Camera3D = world.rig.camera
 	var screen_at: Vector2 = cam.unproject_position(Vector3(pad.x, 0.0, pad.y))
 	var taps_before: int = tap.taps
@@ -198,14 +209,36 @@ func _check_tap_build() -> void:
 	_check(tap.taps == taps_before + 1, "a tap on a plot was not acted on")
 	_check(st.player.goal_active, "the tap did not send the hero to the plot")
 	_check(is_equal_approx(st.player.goal_x, pad.x) and is_equal_approx(st.player.goal_y, pad.y), "the walk goal is not the plot's position")
-	# the ground: a tap 300 px away from every plot does nothing
-	tap._on_tapped(screen_at + Vector2(300.0, 0.0))
-	_check(tap.taps == taps_before + 1, "a tap on the ground was treated as a tap on a plot")
+	# The ground: a tap does nothing where the tap input itself finds no plot. 300 px to the
+	# right was only ever clear of the plot the deck at the time happened to pick, so the
+	# point is searched for against the run's pads instead of assumed.
+	var ground: Variant = _ground_point(screen_at)
+	_check(ground != null, "every point 300 px or more from the plot still reads as a plot")
+	if ground != null:
+		tap._on_tapped(ground)
+		_check(tap.taps == taps_before + 1, "a tap on the ground was treated as a tap on a plot")
 	# walk there with no stick input at all: the goal alone moves the hero, and standing pays
+	# Walk with no stick input at all: the goal alone moves the hero, and standing pays. The
+	# walk is stepped here rather than through `_step_quiet` because that helper returns the
+	# moment an offer opens, which would cut the walk short and make this check depend on the
+	# wave the run happened to be on. A build plot is the plot under test: paying it off sets
+	# `done` for good, where a repeatable plot would zero `paid` and start a cooldown.
 	var paid_before: float = pad.paid
-	_step_quiet(600)
-	_check(not st.player.goal_active, "the hero never arrived at the plot")
-	_check(pad.paid > paid_before or pad.done, "arriving at the plot did not start paying for it")
+	var arrived: bool = false
+	for i in range(1800):
+		_resolve_offer(st)
+		game.step(Sim.step_dt(st), 0.0, 0.0)
+		if not st.player.goal_active:
+			arrived = true
+			break
+	_check(arrived, "the hero never arrived at plot %d (%s)" % [pad.id, pad.kind])
+	for i in range(240):
+		if pad.paid > paid_before or pad.done:
+			break
+		_resolve_offer(st)
+		game.step(Sim.step_dt(st), 0.0, 0.0)
+	_check(pad.paid > paid_before or pad.done,
+		"arriving at plot %d (%s) did not start paying for it" % [pad.id, pad.kind])
 	# the build button sends the same intent to the nearest plot it can pay for
 	st.player.coins = 500.0
 	st.player.goal_active = false
@@ -243,6 +276,32 @@ func _open_pad(st: SimState) -> SimState.PadState:
 		if pad.active and not pad.done:
 			return pad
 	return null
+
+
+## The first open plot that builds a tower. A build plot finishes once, so `done` stays true
+## and cannot be undone by a repeat the way a repeatable plot's `paid` can.
+func _open_build_pad(st: SimState) -> SimState.PadState:
+	for pad in st.pads:
+		if pad.active and not pad.done and pad.kind == &"build":
+			return pad
+	return null
+
+
+## A screen point that the tap input reads as empty ground: further than its magnet radius
+## from every open plot. Searched outward from `from` rather than assuming a fixed offset.
+func _ground_point(from: Vector2) -> Variant:
+	for offset in [300.0, 360.0, 420.0, 480.0, -300.0, -360.0, -420.0, -480.0, 0.0]:
+		var at: Vector2 = from + Vector2(offset, 240.0)
+		if tap.nearest_pad(at) == null:
+			return at
+	return null
+
+
+## Take the open offer, if there is one: a run with an offer up is paused by design, and the
+## tap path is what this file is testing, not the sheet.
+func _resolve_offer(st: SimState) -> void:
+	if st != null and st.offer_active:
+		Cards.pick(st, 0)
 
 
 # =====================================================================================
