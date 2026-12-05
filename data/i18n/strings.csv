@@ -13,6 +13,27 @@ boss.skeleton_warlord.name,Skeleton Warlord,Señor de la guerra esqueleto
 threat.tier_00.name,Tutorial,Tutorial
 run.threat.name,Threat Run,Partida de amenaza
 float.damage,-{n},-{n}
+float.wave,Wave {n},Oleada {n}
+float.wave_cleared,Wave cleared,Oleada superada
+float.boss_wave,Boss wave,Oleada de jefe
+float.castle_heal,Castle +{n},Castillo +{n}
+float.new_pad,New plot,Nueva parcela
+float.built,{tower} built,{tower} construida
+float.built_level,{tower} at level {n},{tower} al nivel {n}
+float.tower_level,Level {n},Nivel {n}
+float.power,Sword {sword}   bow {bow},Espada {sword}   arco {bow}
+float.repaired,Repaired,Reparado
+float.forge,Forge x{n},Forja x{n}
+float.helper_new,{helper} joined,{helper} se une
+float.helpers,"{helper} level {n}, {count} in all","{helper} nivel {n}, {count} en total"
+debug.readout.frame,draw calls {draws}   objects {objects}   fps {fps},llamadas de dibujo {draws}   objetos {objects}   fps {fps}
+debug.readout.viewport,viewport {w} x {h}   ortho {ortho},ventana {w} x {h}   orto {ortho}
+debug.readout.labels,"labels {shown} shown, {writes} writes (max {max}/frame)","etiquetas {shown} visibles, {writes} escrituras (máx {max}/fotograma)"
+debug.readout.enemies,"enemies {on} on / {off} off, {bars} bars, {pooled} pooled","enemigos {on} dentro / {off} fuera, {bars} barras, {pooled} en reserva"
+debug.readout.forest,"forest {sectors} sectors, {visible} of {sectors} in view, {meshes} meshes","bosque {sectors} sectores, {visible} de {sectors} a la vista, {meshes} mallas"
+debug.readout.coins,coins {coins},monedas {coins}
+spike.readout.viewport,viewport {w} x {h}   ortho size {ortho}   {px} px/unit,ventana {w} x {h}   tamaño orto {ortho}   {px} px/unidad
+spike.readout.unit,"unit ({x}, {y})   stick ({sx}, {sy})   world ({wx}, {wy})","unidad ({x}, {y})   mando ({sx}, {sy})   mundo ({wx}, {wy})"
 hud.wave.count,Wave {n}/{total},Oleada {n}/{total}
 hud.castle.hp,{n}/{max},{n}/{max}
 hud.build,Build,Construir
