@@ -1,0 +1,216 @@
+extends SceneTree
+## Renders every E6 screen and saves one PNG per screen, for the screenshots T6.1 to T6.5 are
+## judged on. The run is a real run: the title screen's own Play button starts it, the bench
+## autopilot plays it, and the sheet is captured because the simulation opened an offer.
+##
+##   xvfb-run -a -s "-screen 0 375x812x24" godot --rendering-driver opengl3 \
+##       --resolution 375x812 --script tools/ui_shot.gd -- --prefix /tmp/e6/phone
+##
+## Flags after `--`:
+##   --prefix PATH   where the PNGs go; each screen is written as PATH-<screen>.png
+##                   (default /tmp/ui). Screens: title, hud, sheet, end, end-chest.
+##   --seed N        the run's seed (default 2026)
+##   --wave N        play to this wave before the HUD shot (default 3)
+##   --notch T,B     stand in for a display safe area with T pixels at the top and B at the
+##                   bottom (375x812 is an iPhone X: 44 and 34), so the shots show the game
+##                   where the notch and the gesture bar are, not on a desk
+##
+## Exit: 0 every screen captured, 2 a screen could not be captured.
+
+const WORLD := "res://scenes/world.tscn"
+const SCREEN := "HUD/SafeArea/Screen/"
+
+var _prefix := "/tmp/ui"
+var _seed := 2026
+var _wave := 3
+var _notch_top := 0
+var _notch_bottom := 0
+var _world: Node = null
+var _stick: Node = null
+var _failed := false
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	var i := 0
+	while i < args.size():
+		var arg := args[i]
+		var value := ""
+		if arg.contains("="):
+			value = arg.split("=", true, 1)[1]
+			arg = arg.split("=", true, 1)[0]
+		elif i + 1 < args.size() and not args[i + 1].begins_with("--"):
+			value = args[i + 1]
+			i += 1
+		match arg:
+			"--prefix":
+				_prefix = value
+			"--seed":
+				_seed = int(value)
+			"--wave":
+				_wave = int(value)
+			"--notch":
+				var parts := value.split(",", false, 1)
+				_notch_top = int(parts[0])
+				_notch_bottom = int(parts[1]) if parts.size() > 1 else 0
+		i += 1
+	var packed := load(WORLD) as PackedScene
+	_world = packed.instantiate()
+	_world.autostart = false
+	_world.autopilot = false
+	_world.show_debug = false
+	get_root().add_child(_world)
+	_stick = _screen("TouchStick")
+	# a watchdog: an error inside the coroutine would otherwise leave the loop running forever
+	var watchdog := create_timer(90.0)
+	watchdog.timeout.connect(_on_watchdog)
+	_run()
+
+
+# --- the run of screens ---------------------------------------------------------------
+
+func _run() -> void:
+	await _frames(2)
+	# the root window only has a size once the loop has started
+	if _notch_top > 0 or _notch_bottom > 0:
+		var size := get_root().size
+		var safe := Rect2i(0, _notch_top, size.x, size.y - _notch_top - _notch_bottom)
+		_world.get_node("HUD/SafeArea").use_insets(safe, size)
+	await _frames(6)
+	await _shot("title")
+
+	# a run started: the Play button on the title screen, pressed the way a thumb presses it
+	var play := _screen("Title").find_child("Play", true, false) as Button
+	if play == null:
+		_fail("the title screen has no Play button")
+		return
+	play.pressed.emit()
+	await _frames(6)
+	var game: Node = get_root().get_node_or_null("/root/Game")
+	if game == null or game.state == null:
+		_fail("pressing Play did not start a run")
+		return
+	var st: SimState = game.state
+	print("ui_shot: run %s started, seed %d, %d cards in the deck" % [st.run_id, st.seed_value, st.deck.size()])
+
+	# play forward until the wave asked for is on the board, taking any cards on the way
+	var dt: float = Sim.step_dt(st)
+	var steer := PackedFloat64Array([0.0, 0.0])
+	var steps := 0
+	while steps < 4000 and not st.over:
+		if st.wave >= _wave and st.enemies.size() > 0 and not st.offer_active:
+			break
+		if st.offer_active:
+			game.pick_card(0)
+			continue
+		SimAutopilot.steer(st, steer)
+		game.step(dt, steer[0], steer[1])
+		SimAutopilot.economy(st)
+		steps += 1
+	if st.over:
+		_fail("the autopilot lost the run before wave %d" % _wave)
+		return
+	await _frames(8)
+
+	# a thumb on the stick: it lands away from the base and the base stays where it is
+	var base: Vector2 = _stick.base_position()
+	var thumb := base + Vector2(128.0, -72.0)
+	_stick._begin(0, base + Vector2(96.0, -54.0))
+	await _frames(2)
+	base = _stick.base_position()
+	thumb = base + Vector2(128.0, -72.0)
+	_stick._update(thumb)
+	await _frames(24)
+	await _shot("hud")
+	_stick._end(thumb)
+	await _frames(4)
+
+	# play on until a wave ends: the sheet is open because the simulation opened an offer
+	steps = 0
+	while steps < 6000 and not st.over and not st.offer_active:
+		SimAutopilot.steer(st, steer)
+		game.step(dt, steer[0], steer[1])
+		SimAutopilot.economy(st)
+		steps += 1
+	if not st.offer_active:
+		_fail("no card offer arrived before the run ended")
+		return
+	await _frames(30)
+	await _shot("sheet")
+
+	# a card taken, then the loss: one enemy at the wall with the castle on one point
+	game.pick_card(0)
+	await _frames(6)
+	_force_loss(st, game)
+	await _frames(10)
+	if not st.over:
+		_fail("the forced loss did not end the run")
+		return
+	await _shot("end")
+
+	var chest := _screen("RunEnd").find_child("Chest", true, false) as Button
+	if chest == null:
+		_fail("the run end screen has no chest")
+		return
+	chest.pressed.emit()
+	await _frames(14)
+	await _shot("end-chest")
+
+	print("ui_shot: wave %d, %d enemies, %d buildings, %d cards taken" % [
+		st.wave, st.enemies.size(), st.buildings.size(), st.stats.cards_taken,
+	])
+	quit(2 if _failed else 0)
+
+
+func _force_loss(st: SimState, game: Node) -> void:
+	if st.offer_active:
+		game.pick_card(0)
+	st.base_hp = 1.0
+	st.base_max = 1.0
+	var kinds: Array = st.enemy_defs.keys()
+	kinds.sort()
+	var e := st.acquire_enemy()
+	e.id = SimState.take_id(st)
+	e.kind = kinds[0] if not kinds.is_empty() else &""
+	e.x = st.bal.base_x
+	e.y = st.bal.base_y
+	e.r = 0.3
+	e.hp = 1.0
+	e.max_hp = 1.0
+	e.dmg = 99.0
+	e.atk_rate = 1.0
+	e.atk = 0.0
+	st.enemies.append(e)
+	game.step(Sim.step_dt(st), 0.0, 0.0)
+
+
+# --- plumbing ---------------------------------------------------------------------------
+
+func _on_watchdog() -> void:
+	_fail("timed out")
+
+
+func _screen(name: String) -> Node:
+	return _world.get_node(SCREEN + name)
+
+
+func _frames(count: int) -> void:
+	for i in range(count):
+		await process_frame
+
+
+func _shot(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_root().get_texture().get_image()
+	var path := "%s-%s.png" % [_prefix, name]
+	var err := img.save_png(path)
+	if err != OK:
+		_fail("could not write %s (error %d)" % [path, err])
+		return
+	print("ui_shot: %s %dx%d" % [path, img.get_width(), img.get_height()])
+
+
+func _fail(message: String) -> void:
+	printerr("ui_shot: %s" % message)
+	_failed = true
+	quit(2)

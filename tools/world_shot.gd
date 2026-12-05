@@ -72,6 +72,10 @@ func _initialize() -> void:
 	_world.show_debug = _debug
 	get_root().add_child(_world)
 	_world.attach(st)
+	# this tool is about the world, not the screens on top of it
+	var hud := _world.get_node_or_null("HUD") as CanvasLayer
+	if hud != null:
+		hud.visible = false
 	print("world: wave %d, %d enemies, %d pads, %d buildings, %d props" % [
 		st.wave, st.enemies.size(), st.pads.size(), st.buildings.size(), st.props.size(),
 	])

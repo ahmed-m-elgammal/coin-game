@@ -1,0 +1,473 @@
+extends SceneTree
+## Proves E6: the screens exist, every word on them is a translation key, the HUD writes only
+## what changed, the card sheet offers a hand and takes the left card when it is ignored, a
+## tap builds, the stick's base stays put, the safe area is applied, and a run can be started,
+## lost, scored, chested and restarted without leaving the app.
+##
+##   godot --headless --script tests/test_ui.gd
+##
+## Two frames: the first builds every screen and applies a stand-in notch, the second runs the
+## checks that need the layout the container deferred to the end of the frame.
+##
+## Nothing here needs a GPU. The pixels are in tools/ui_shot.gd.
+##
+## Exit: 0 pass, 1 failure.
+
+const WORLD := preload("res://scenes/world.tscn")
+
+var failures := 0
+var checks := 0
+var phase := 0
+
+var world: Node = null
+var safe: SafeArea = null
+var hud: Hud = null
+var stick: TouchStick = null
+var tap: TapInput = null
+var sheet: CardSheet = null
+var title: TitleScreen = null
+var run_end: RunEnd = null
+var game: Node = null
+var steer := PackedFloat64Array([0.0, 0.0])
+
+
+func _initialize() -> void:
+	UiState.reset()
+	UiKit.reset_keys()
+	game = get_root().get_node_or_null("Game")
+	world = WORLD.instantiate()
+	get_root().add_child(world)
+	# the test drives the clock itself, so the engine's own tick cannot race the checks
+	world.set_process(false)
+	world.set_physics_process(false)
+	safe = world.get_node("HUD/SafeArea") as SafeArea
+	hud = world.get_node("HUD/SafeArea/Screen/Hud") as Hud
+	stick = world.get_node("HUD/SafeArea/Screen/TouchStick") as TouchStick
+	tap = world.get_node("HUD/SafeArea/Screen/TapInput") as TapInput
+	sheet = world.get_node("HUD/SafeArea/Screen/CardSheet") as CardSheet
+	title = world.get_node("HUD/SafeArea/Screen/Title") as TitleScreen
+	run_end = world.get_node("HUD/SafeArea/Screen/RunEnd") as RunEnd
+
+
+func _process(_delta: float) -> bool:
+	phase += 1
+	if phase == 1:
+		_check_title()
+		_check_start()
+		_check_hud()
+		_check_safe_insets()
+		return false
+	_check_safe_layout()
+	_check_layout()
+	_check_stick()
+	_check_offer()
+	_check_tap_build()
+	_check_run_end()
+	_check_keys()
+	_finish()
+	return true
+
+
+# =====================================================================================
+# T6.3: the front door
+# =====================================================================================
+
+func _check_title() -> void:
+	_check(title.is_shown(), "the title screen is not up at boot")
+	_check(game.state == null, "a run was started before the player pressed play")
+	_check(UiState.modal_open, "the title screen does not hold the board still")
+	var play := _by_name(title, "Play") as Button
+	_check(play != null, "the title screen has no play button")
+	_press(play)
+
+
+func _check_start() -> void:
+	_check(game.state != null, "pressing play did not start a run")
+	_check(not title.is_shown(), "the title screen is still up after a run started")
+	_check(not UiState.modal_open, "a screen is still blocking the board after the run started")
+	_check(world.state == game.state, "the world did not attach the run the title screen started")
+	_check(hud.visible, "the HUD is not visible during a run")
+	_check(game.state.deck.size() > 0, "the run started with an empty deck, so no offer can exist")
+
+
+# =====================================================================================
+# T6.1: every word is a key, and the HUD writes only what changed
+# =====================================================================================
+
+func _check_hud() -> void:
+	var st: SimState = game.state
+	hud._sync(st)
+	_check(hud.writes > 0, "the HUD wrote nothing on its first sync")
+	var writes: int = hud.writes
+	for i in range(10):
+		hud._sync(st)
+	_check(hud.writes == writes, "the HUD wrote %d labels for ten frames in which nothing changed" % (hud.writes - writes))
+	st.player.coins += 7.0
+	hud._sync(st)
+	_check(hud.writes == writes + 1, "the HUD did not write exactly one label for a coin change")
+	var wave_text := Loc.key("hud.wave.count", {"n": st.wave, "total": st.waves_total})
+	_check(_find_label(hud, wave_text) != null, "the wave label does not read as its key with the run's wave")
+	_check(_by_name(hud, "BuildButton") != null, "the HUD has no build button")
+
+
+# =====================================================================================
+# T6.4: safe area, portrait, one thumb
+# =====================================================================================
+
+func _check_safe_insets() -> void:
+	_check(int(ProjectSettings.get_setting("display/window/handheld/orientation")) == 1, "the project is not locked to portrait")
+	_check(String(ProjectSettings.get_setting("display/window/stretch/mode")) == "canvas_items", "the project does not scale the UI with the device")
+	# a 375x812 phone: a 44 px notch at the top and a 34 px gesture bar at the bottom
+	safe.use_insets(Rect2i(0, 44, 375, 812 - 44 - 34), Vector2i(375, 812))
+	var insets := safe.insets()
+	var scale: float = safe.get_viewport_rect().size.y / 812.0
+	_check(float(insets["top"]) >= 44.0 * scale - 1.0, "the top inset %d is under the 44 px notch" % int(insets["top"]))
+	_check(float(insets["bottom"]) >= 34.0 * scale - 1.0, "the bottom inset %d is under the gesture bar" % int(insets["bottom"]))
+	_check(float(insets["left"]) >= SafeArea.MIN_MARGIN, "the left inset %d is under the floor" % int(insets["left"]))
+
+
+func _check_safe_layout() -> void:
+	var insets := safe.insets()
+	var screen := world.get_node("HUD/SafeArea/Screen") as Control
+	var rect: Rect2 = screen.get_rect()
+	var view: Vector2 = safe.get_viewport_rect().size
+	_check(is_equal_approx(rect.position.y, float(insets["top"])), "the screens start at %.1f, the safe area's top is %d" % [rect.position.y, int(insets["top"])])
+	_check(is_equal_approx(rect.size.y, view.y - float(insets["top"]) - float(insets["bottom"])), "the screens are %.1f tall in a safe area of %.1f" % [rect.size.y, view.y - float(insets["top"]) - float(insets["bottom"])])
+	_check(hud.global_position.y >= float(insets["top"]) - 1.0, "the HUD starts at %.1f, above the safe area" % hud.global_position.y)
+
+
+func _check_layout() -> void:
+	var screen := world.get_node("HUD/SafeArea/Screen") as Control
+	var rect: Rect2 = screen.get_rect()
+	var buttons := _all_buttons(screen)
+	_check(buttons.size() >= 3, "only %d buttons are on screen" % buttons.size())
+	var small: Array[String] = []
+	for button in buttons:
+		var size: Vector2 = (button as Control).size
+		if size.x < 44.0 or size.y < 44.0:
+			small.append("%s %.0fx%.0f" % [(button as Button).text, size.x, size.y])
+	_check(small.is_empty(), "tap targets under 44 px: %s" % str(small))
+	# the two controls a thumb uses while playing sit in the bottom half, one per side
+	var build := _by_name(hud, "BuildButton") as Button
+	var build_center: Vector2 = build.get_global_rect().get_center()
+	_check(build_center.y > rect.size.y * 0.5, "the build button is not in the bottom half of the screen")
+	var base := stick.base_position()
+	_check(base.y > rect.size.y * 0.5, "the stick rests above the middle of the screen")
+	_check(base.x < rect.size.x * 0.5, "the stick rests on the right half, where the build button is")
+	_check(build_center.x > rect.size.x * 0.5, "the build button is not on the right half")
+
+
+# =====================================================================================
+# T6.5: the fixed base, the tap, the build button, the haptics
+# =====================================================================================
+
+func _check_stick() -> void:
+	var rest := stick.base_position()
+	stick._begin(0, Vector2(120.0, 300.0))
+	stick._update(Vector2(220.0, 300.0))
+	_check(stick.base_position() == rest, "the stick base moved under the thumb instead of staying put")
+	_check(stick.dir.x > 0.5, "a drag to the right did not steer right")
+	stick._end(Vector2(220.0, 300.0))
+	_check(stick.dir == Vector2.ZERO, "releasing the stick left the hero walking")
+	var taps := [0]
+	stick.tapped.connect(func(_at: Vector2) -> void: taps[0] += 1)
+	stick._begin(0, Vector2(150.0, 400.0))
+	stick._end(Vector2(152.0, 401.0))
+	_check(taps[0] == 1, "a press that lifted without moving did not read as a tap")
+	stick._begin(0, Vector2(150.0, 400.0))
+	stick._update(Vector2(240.0, 400.0))
+	stick._end(Vector2(240.0, 400.0))
+	_check(taps[0] == 1, "a drag was also reported as a tap")
+
+
+func _check_tap_build() -> void:
+	_ensure_run()
+	var st: SimState = game.state
+	_check(st != null and not st.over, "no live run to build in")
+	if st == null or st.over:
+		return
+	var pad := _open_pad(st)
+	_check(pad != null, "the run has no open plot to build on")
+	if pad == null:
+		return
+	st.player.coins = 500.0
+	var cam: Camera3D = world.rig.camera
+	var screen_at: Vector2 = cam.unproject_position(Vector3(pad.x, 0.0, pad.y))
+	var taps_before: int = tap.taps
+	tap._on_tapped(screen_at)
+	_check(tap.taps == taps_before + 1, "a tap on a plot was not acted on")
+	_check(st.player.goal_active, "the tap did not send the hero to the plot")
+	_check(is_equal_approx(st.player.goal_x, pad.x) and is_equal_approx(st.player.goal_y, pad.y), "the walk goal is not the plot's position")
+	# the ground: a tap 300 px away from every plot does nothing
+	tap._on_tapped(screen_at + Vector2(300.0, 0.0))
+	_check(tap.taps == taps_before + 1, "a tap on the ground was treated as a tap on a plot")
+	# walk there with no stick input at all: the goal alone moves the hero, and standing pays
+	var paid_before: float = pad.paid
+	_step_quiet(600)
+	_check(not st.player.goal_active, "the hero never arrived at the plot")
+	_check(pad.paid > paid_before or pad.done, "arriving at the plot did not start paying for it")
+	# the build button sends the same intent to the nearest plot it can pay for
+	st.player.coins = 500.0
+	st.player.goal_active = false
+	var build := _by_name(hud, "BuildButton") as Button
+	_press(build)
+	_check(st.player.goal_active, "the build button did not send the hero anywhere")
+	_check(st.bal.haptic_ms_tap == 30 and st.bal.haptic_ms_heavy == 60, "the haptic lengths are not the balance's 30 and 60 ms")
+
+
+## Step with no input at all, so a walk goal is the only thing moving the hero.
+func _step_quiet(steps: int) -> void:
+	for i in range(steps):
+		var st: SimState = game.state
+		if st == null or st.over or st.offer_active:
+			return
+		game.step(Sim.step_dt(st), 0.0, 0.0)
+
+
+## Step the run the way the bench does, minus the offer resolver, so an offer stays open for
+## the sheet to show.
+func _step_run(steps: int) -> void:
+	for i in range(steps):
+		var st: SimState = game.state
+		if st == null or st.over or st.offer_active:
+			return
+		SimAutopilot.steer(st, steer)
+		game.step(Sim.step_dt(st), steer[0], steer[1])
+		if st.over or st.offer_active:
+			return
+		SimAutopilot.economy(st)
+
+
+func _open_pad(st: SimState) -> SimState.PadState:
+	for pad in st.pads:
+		if pad.active and not pad.done:
+			return pad
+	return null
+
+
+# =====================================================================================
+# T6.2: the card sheet
+# =====================================================================================
+
+func _check_offer() -> void:
+	_ensure_run()
+	var opened := false
+	for i in range(80):
+		_step_run(400)
+		if sheet.is_open():
+			opened = true
+			break
+		if game.state == null or game.state.over:
+			_ensure_run()
+	_check(opened, "no card offer reached the sheet")
+	if not opened:
+		return
+	var st: SimState = game.state
+	_check(st.offer_active, "the sheet is up but the run is not paused on an offer")
+	_check(sheet.cards.size() == st.bal.hand_size, "the sheet shows %d cards, the balance offers %d" % [sheet.cards.size(), st.bal.hand_size])
+	_check(UiState.modal_open, "the card sheet does not hold the board still")
+	# the fight stays visible: the sheet is a bottom sheet, not a full screen
+	var panel := sheet.get_node("Sheet") as Control
+	var covered: float = panel.get_global_rect().size.y / maxf(1.0, sheet.get_global_rect().size.y)
+	_check(covered < 0.6, "the sheet covers %.0f%% of the screen, so the fight is not visible behind it" % (covered * 100.0))
+	var row := _find_row(sheet)
+	_check(row != null and row.get_child_count() == sheet.cards.size(), "the sheet did not build one tile per card")
+	var colours: Array[Color] = []
+	for i in range(sheet.cards.size()):
+		var card := st.card_defs.get(sheet.cards[i]) as CardDef
+		var tile := row.get_child(i) as Button
+		var style := tile.get_theme_stylebox("normal") as StyleBoxFlat
+		_check(style.border_color == UiKit.rarity_color(int(card.rarity)), "card %s is not framed in its rarity colour" % card.id)
+		if not colours.has(style.border_color):
+			colours.append(style.border_color)
+		_check(_find_label(tile, Loc.key(card.name_key)) != null, "card %s has no name on its tile" % card.id)
+		_check(_find_label(tile, Loc.key(card.desc_key)) != null, "card %s has no description on its tile" % card.id)
+	# the reroll button quotes the price the simulation will charge
+	var reroll := _by_name(sheet, "Reroll") as Button
+	_check(reroll != null, "the sheet has no reroll button")
+	var price: float = game.reroll_price()
+	_check(reroll.text == Loc.key("card.sheet.reroll", {"n": Loc.num(price)}), "the reroll button says \"%s\", not the price %s" % [reroll.text, Loc.num(price)])
+	st.player.coins = 500.0
+	sheet._refresh_reroll(st)
+	_check(not reroll.disabled, "the reroll button is disabled with 500 coins")
+	var coins_before: float = st.player.coins
+	_press(reroll)
+	_check(st.offer_rerolls == 1, "pressing reroll did not reroll the offer")
+	_check(is_equal_approx(st.player.coins, coins_before - price), "the reroll did not cost the price it quoted")
+	_check(st.offer_active, "rerolling closed the offer")
+	_check(sheet.cards.size() > 0, "rerolling left the sheet empty")
+	# ignore it: twelve seconds and the left card is taken
+	var left: StringName = sheet.cards[0]
+	var picks_before: int = int(st.card_picks.get(left, 0))
+	var auto_before: int = sheet.auto_picks
+	sheet.tick(st.bal.offer_auto_pick_seconds * 0.5)
+	_check(sheet.auto_picks == auto_before, "the sheet auto-picked after half the countdown")
+	sheet.tick(st.bal.offer_auto_pick_seconds)
+	_check(sheet.auto_picks == auto_before + 1, "ignoring the sheet for the full countdown did not auto-pick")
+	_check(not st.offer_active, "the auto pick left the run paused on an offer")
+	_check(int(st.card_picks.get(left, 0)) == picks_before + 1, "the auto pick did not take the left card")
+	_check(not sheet.is_open(), "the sheet stayed up after the auto pick")
+	_check(not UiState.modal_open, "the board is still held after the sheet closed")
+	# and taking one by hand takes that one
+	var taken := false
+	for i in range(60):
+		_step_run(400)
+		if sheet.is_open():
+			taken = true
+			break
+		if game.state == null or game.state.over:
+			_ensure_run()
+	_check(taken, "a second offer never reached the sheet")
+	if taken:
+		var st2: SimState = game.state
+		var row2 := _find_row(sheet)
+		var middle: StringName = sheet.cards[1]
+		var before: int = int(st2.card_picks.get(middle, 0))
+		_press(row2.get_child(1) as Button)
+		_check(int(st2.card_picks.get(middle, 0)) == before + 1, "pressing a card tile did not take that card")
+		_check(not st2.offer_active, "taking a card left the run paused")
+
+
+# =====================================================================================
+# T6.3: the run end screen, the chest, the restart
+# =====================================================================================
+
+func _check_run_end() -> void:
+	_ensure_run()
+	var st: SimState = game.state
+	_check(st != null and not st.over, "no live run to end")
+	if st == null or st.over:
+		return
+	# one enemy at the wall with the castle on one point: the simulation's own loss condition
+	if st.offer_active:
+		sheet.tick(999.0)
+	st.base_hp = 1.0
+	st.base_max = 1.0
+	var kinds: Array = st.enemy_defs.keys()
+	kinds.sort()
+	var e := st.acquire_enemy()
+	e.id = SimState.take_id(st)
+	e.kind = kinds[0] if not kinds.is_empty() else &""
+	e.x = st.bal.base_x
+	e.y = st.bal.base_y
+	e.r = 0.3
+	e.hp = 1.0
+	e.max_hp = 1.0
+	e.dmg = 99.0
+	e.atk_rate = 1.0
+	e.atk = 0.0
+	st.enemies.append(e)
+	game.step(Sim.step_dt(st), 0.0, 0.0)
+	_check(st.over, "a run whose castle took a killing hit did not end")
+	_check(run_end.visible, "the run end screen did not appear when the run ended")
+	_check(not sheet.is_open(), "the card sheet is still up over the run end screen")
+	_check(_find_label(run_end, Loc.key("run_end.loss.title")) != null, "the run end screen does not say the run was lost")
+	_check(_find_label(run_end, Loc.key("run_end.waves", {"n": st.wave, "total": st.waves_total})) != null, "the run end screen does not report the wave the run reached")
+	var chest := _by_name(run_end, "Chest") as Button
+	_check(chest != null, "the run end screen has no chest")
+	_press(chest)
+	_check(run_end.chest_opened, "opening the chest did nothing")
+	var reward: RewardDef = st.run_def.reward
+	_check(_find_label(run_end, Loc.key("run_end.chest.gold", {"n": reward.gold})) != null, "the opened chest does not show the reward's gold")
+	var old_run: StringName = st.run_id
+	var old_tier: int = st.threat_tier
+	var again := _by_name(run_end, "Again") as Button
+	_check(again != null, "the run end screen cannot start another run")
+	_press(again)
+	_check(game.state != null and game.state != st, "play again did not start a fresh run")
+	_check(game.state.run_id == old_run and game.state.threat_tier == old_tier, "play again started a different run or tier")
+	_check(not run_end.visible, "the run end screen stayed up after a restart")
+	_check(world.state == game.state, "the world did not draw the restarted run")
+	_check(hud.visible, "the HUD is not back after a restart")
+	# and back to the title, without leaving the app
+	game.abandon_run()
+	_check(title.is_shown(), "dropping a run did not show the title screen")
+	_check(world.state == null, "the board still draws a run that was dropped")
+
+
+# =====================================================================================
+# every key the screens used is in the table
+# =====================================================================================
+
+func _check_keys() -> void:
+	_check(UiKit.used_keys.size() >= 20, "only %d translation keys were used; the screens are missing words" % UiKit.used_keys.size())
+	var missing: Array[String] = []
+	for key in UiKit.used_keys:
+		if Loc.key(key) == key:
+			missing.append(key)
+	_check(missing.is_empty(), "keys the screens use that data/i18n/strings.csv does not have: %s" % str(missing))
+	var csv := FileAccess.open("res://data/i18n/strings.csv", FileAccess.READ)
+	_check(csv != null, "data/i18n/strings.csv could not be opened")
+	if csv != null:
+		var langs: int = csv.get_csv_line().size()
+		csv.close()
+		_check(langs == 3, "strings.csv has %d columns, expected a key and two languages" % langs)
+
+
+# =====================================================================================
+# helpers
+# =====================================================================================
+
+## Start a run if none is live: through the title screen, the way a player would.
+func _ensure_run() -> void:
+	if game.state != null and not game.state.over:
+		return
+	title.show_screen()
+	_press(_by_name(title, "Play") as Button)
+
+
+func _press(button: Button) -> void:
+	if button == null:
+		return
+	button.pressed.emit()
+
+
+func _by_name(root: Node, name: String) -> Node:
+	if root == null:
+		return null
+	return root.find_child(name, true, false)
+
+
+func _find_row(root: Node) -> HBoxContainer:
+	for node in _walk(root):
+		if node is HBoxContainer and (node as HBoxContainer).get_child_count() > 0:
+			var first: Node = node.get_child(0)
+			if first is Button and (first as Button).custom_minimum_size.y >= CardSheet.CARD_MIN_HEIGHT:
+				return node as HBoxContainer
+	return null
+
+
+func _find_label(root: Node, text: String) -> Label:
+	for node in _walk(root):
+		if node is Label and (node as Label).text == text:
+			return node as Label
+	return null
+
+
+func _all_buttons(root: Node) -> Array:
+	var out: Array = []
+	for node in _walk(root):
+		if node is Button and (node as Button).is_visible_in_tree():
+			out.append(node)
+	return out
+
+
+func _walk(root: Node) -> Array:
+	var out: Array = [root]
+	for child in root.get_children():
+		out.append_array(_walk(child))
+	return out
+
+
+func _check(condition: bool, message: String) -> void:
+	checks += 1
+	if condition:
+		return
+	failures += 1
+	print("FAIL: %s" % message)
+
+
+func _finish() -> void:
+	print("test_ui: %d checks, %d failures" % [checks, failures])
+	print("test_ui: %s" % ("RESULT: PASS" if failures == 0 else "RESULT: FAIL"))
+	quit(0 if failures == 0 else 1)
