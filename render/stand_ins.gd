@@ -46,9 +46,9 @@ const PAD_HALF := 0.7
 ## The rim: the plot's edge, inset from the corner. It replaces the prototype's dashed white
 ## frame, which read as tape stuck on the tan clearing; a rim reads as a socket cut into the
 ## ground, and one merged mesh is cheaper than twenty dash boxes.
-const PAD_RIM := 0.085
+const PAD_RIM := 0.14
 const PAD_RIM_INSET := 0.015
-const PAD_RIM_ALPHA := 0.85
+const PAD_RIM_ALPHA := 0.95
 ## The gold `#ffd34d` of the rim and the fill, and the paler gold of the fill's leading edge:
 ## the front of the bar is what tells the player the plot is still being paid.
 const PAD_GOLD := Color(1.0, 0.827451, 0.301961, 1.0)
@@ -58,7 +58,7 @@ const PAD_LIP_DEPTH := 0.16
 ## How opaque the shadow socket is, and the gold that fills the plot as the player pays. The
 ## clearing is tan, so the shadow is the panels' navy rather than black.
 const PAD_SOCKET_COLOUR := Color(0.043137, 0.062745, 0.113725)
-const PAD_SOCKET_ALPHA := 0.22
+const PAD_SOCKET_ALPHA := 0.38
 const PAD_FILL_ALPHA := 0.55
 ## The marker's layers sit this far off the ground, so they paint over the clearing instead
 ## of fighting it for the same depth.
