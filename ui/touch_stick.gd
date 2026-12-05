@@ -182,3 +182,12 @@ func _reset_rest() -> void:
 ## Where the base ring sits, for a test or a layout check.
 func base_position() -> Vector2:
 	return _base
+
+
+## The square the resting ring occupies for a viewport of `size`: the base at REST_MARGIN from
+## the bottom left corner, and the ring's radius around it. A control that must not fight the
+## thumb sits outside this box (T9.1's active button).
+static func rest_zone(size: Vector2) -> Rect2:
+	var r: float = 50.0 * PROTOTYPE_SCALE
+	var base := Vector2(REST_MARGIN.x, size.y - REST_MARGIN.y)
+	return Rect2(base - Vector2(r, r), Vector2(r, r) * 2.0)

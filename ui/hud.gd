@@ -27,6 +27,7 @@ var _hp_bar: ProgressBar = null
 var _music: Button = null
 var _sound: Button = null
 var _build: Button = null
+var _active: Button = null
 
 var _last_coins: int = -1
 var _last_wave_text: String = ""
@@ -34,6 +35,7 @@ var _last_hp_text: String = ""
 var _last_hp_frac: float = -1.0
 var _last_base_hp: float = -1.0
 var _last_bosses: int = -1
+var _last_active_cd: int = -1
 
 
 func _ready() -> void:
@@ -41,6 +43,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_bar()
 	_build_build_button()
+	_build_active_button()
 	visible = false
 	var game := get_node_or_null("/root/Game")
 	if game != null:
@@ -139,6 +142,7 @@ func _sync(st: SimState) -> void:
 		_last_coins = coins
 		_coins.text = Loc.num(st.player.coins)
 		writes += 1
+	_sync_active(st)
 	var wave_text: String = Loc.key("hud.wave.count", {"n": st.wave, "total": st.waves_total})
 	if wave_text != _last_wave_text:
 		_last_wave_text = wave_text
@@ -176,6 +180,42 @@ func _state() -> SimState:
 
 
 # --- intents ----------------------------------------------------------------------------
+
+## The level 7 active (T9.1): one button, in the lower right, above the build button and
+## clear of the touch stick's rest box. It is built for every run and shown only when the hero
+## data asks for it and the hero is level 7, so a hero without an active gets no control.
+func _build_active_button() -> void:
+	_active = UiKit.button("hud.active", false, UiKit.SIZE_BODY)
+	_active.name = "ActiveButton"
+	_active.anchor_left = 1.0
+	_active.anchor_top = 1.0
+	_active.anchor_right = 1.0
+	_active.anchor_bottom = 1.0
+	_active.offset_left = -132.0
+	_active.offset_top = -192.0
+	_active.offset_right = -24.0
+	_active.offset_bottom = -120.0
+	_active.pressed.connect(_on_active_pressed)
+	_active.visible = false
+	add_child(_active)
+
+
+## The rectangle the active button occupies, in the HUD's own coordinates, for a viewport of
+## `size`. The test holds it clear of the stick and of the build button.
+static func active_rect(size: Vector2) -> Rect2:
+	return Rect2(size.x - 132.0, size.y - 192.0, 108.0, 72.0)
+
+
+func _on_active_pressed() -> void:
+	var game := get_node_or_null("/root/Game")
+	if game == null or game.state == null:
+		return
+	if not PlayerSim.activate(game.state):
+		return
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx != null:
+		sfx.haptic(game.state.bal.haptic_ms_tap)
+
 
 func _on_build_pressed() -> void:
 	var game := get_node_or_null("/root/Game")
@@ -231,3 +271,23 @@ func _on_run_ended(_outcome: StringName) -> void:
 
 func _on_run_abandoned() -> void:
 	visible = false
+
+
+## Shows the active button when the run can use one, and puts the cooldown on its face. The
+## button's visibility is the hero's data flag and the hero's level, read from the state, so no
+## control is hardcoded to a hero id.
+func _sync_active(st: SimState) -> void:
+	if _active == null:
+		return
+	var show: bool = st.hero != null and st.hero.active_button and st.hero.active != null
+	if show:
+		show = st.hero.active.kind != HeroPerk.Kind.NONE and st.hero_level >= st.bal.hero_active_level
+	if _active.visible != show:
+		_active.visible = show
+	if not show:
+		return
+	var cd: int = ceili(st.player.active_cd)
+	if cd != _last_active_cd:
+		_last_active_cd = cd
+		_active.text = Loc.key("hud.active") if cd <= 0 else Loc.key("hud.active.cd", {"n": cd})
+		_active.disabled = cd > 0

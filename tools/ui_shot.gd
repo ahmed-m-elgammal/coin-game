@@ -12,6 +12,8 @@ extends SceneTree
 ##                   end-chest.
 ##   --seed N        the run's seed (default 2026)
 ##   --wave N        play to this wave before the HUD shot (default 3)
+##   --hero ID       put this hero on the run (default the start hero), and
+##   --level N       set its level, so the HUD shot shows the level 7 active button
 ##   --notch T,B     stand in for a display safe area with T pixels at the top and B at the
 ##                   bottom (375x812 is an iPhone X: 44 and 34), so the shots show the game
 ##                   where the notch and the gesture bar are, not on a desk
@@ -24,6 +26,8 @@ const SCREEN := "HUD/SafeArea/Screen/"
 var _prefix := "/tmp/ui"
 var _seed := 2026
 var _wave := 3
+var _hero := &""
+var _level := 1
 var _notch_top := 0
 var _notch_bottom := 0
 var _world: Node = null
@@ -50,6 +54,10 @@ func _initialize() -> void:
 				_seed = int(value)
 			"--wave":
 				_wave = int(value)
+			"--hero":
+				_hero = StringName(value)
+			"--level":
+				_level = int(value)
 			"--notch":
 				var parts := value.split(",", false, 1)
 				_notch_top = int(parts[0])
@@ -107,6 +115,8 @@ func _run() -> void:
 		_fail("pressing Play did not start a run")
 		return
 	var st: SimState = game.state
+	if _level > 1 or _hero != &"":
+		Sim.set_hero(st, _hero, _level)
 	print("ui_shot: run %s started, seed %d, %d cards in the deck" % [st.run_id, st.seed_value, st.deck.size()])
 
 	# play forward until the wave asked for is on the board, taking any cards on the way
