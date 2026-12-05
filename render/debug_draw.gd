@@ -6,12 +6,13 @@ extends Node3D
 ## The readout is a `Label` at 10 Hz, not per frame: rebuilding a formatted string and setting
 ## `Label.text` every frame cost 5.25 us against 0.30 us in the E1 spike, and a text reshape
 ## on top of it (docs/PERF.md 5.2). The lines are rebuilt at the same 10 Hz for the same
-## reason. It sits on the shipped `scenes/world.tscn` and is drawn whenever `enabled` is on,
-## so its words are rows of `data/i18n/strings.csv` like every other string a player can read.
+## reason. It sits on the shipped `scenes/world.tscn` and is drawn whenever `enabled` is on, which
+## is only in a debug build: a release export starts with it off so a player never sees it. Its
+## words are still rows of `data/i18n/strings.csv`, because a debug build is a screen too.
 
 const READOUT_HZ := 10.0
 
-@export var enabled := true
+@export var enabled := OS.is_debug_build()
 
 var scenery: Scenery = null
 var pool: EnemyPool = null
