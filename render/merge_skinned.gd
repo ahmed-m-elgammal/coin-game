@@ -118,6 +118,7 @@ static func surface_count(key: String) -> int:
 ## material, concatenated into one surface per material.
 static func _bake(root: Node3D) -> Dictionary:
 	var parts := _skinned_parts(root)
+	_collapse = _only_plain_flat(root, parts)
 	# the bat is one skinned body plus eyes on a bone attachment, so a single skinned part is
 	# still worth merging: the alternative is 101 draw calls for one bat
 	var attachments := _attachment_meshes(root)
@@ -143,18 +144,10 @@ static func _bake(root: Node3D) -> Dictionary:
 			var key := _material_key(material)
 			var group: Dictionary = groups.get(key, {})
 			if group.is_empty():
-				group = {
-					"material": material,
-					"vertex": PackedVector3Array(),
-					"normal": PackedVector3Array(),
-					"uv": PackedVector2Array(),
-					"bones": PackedInt32Array(),
-					"weights": PackedFloat32Array(),
-					"index": PackedInt32Array(),
-				}
+				group = _new_group(material)
 				groups[key] = group
 				order.append(key)
-			_append(group, arrays)
+			_append(group, arrays, Transform3D.IDENTITY, -1, _vertex_colour(material))
 	# the weapons: a static mesh under a BoneAttachment3D with no offset of its own rides the
 	# hand bone, so it is baked in weighted entirely to that bone instead of drawn apart
 	var skeleton := _skeleton_of(root)
@@ -178,18 +171,10 @@ static func _bake(root: Node3D) -> Dictionary:
 					var key := _material_key(material)
 					var group: Dictionary = groups.get(key, {})
 					if group.is_empty():
-						group = {
-							"material": material,
-							"vertex": PackedVector3Array(),
-							"normal": PackedVector3Array(),
-							"uv": PackedVector2Array(),
-							"bones": PackedInt32Array(),
-							"weights": PackedFloat32Array(),
-							"index": PackedInt32Array(),
-						}
+						group = _new_group(material)
 						groups[key] = group
 						order.append(key)
-					_append(group, arrays, xf, bone)
+					_append(group, arrays, xf, bone, _vertex_colour(material))
 	if order.is_empty():
 		return {"ok": false}
 	var out := ArrayMesh.new()
@@ -203,6 +188,8 @@ static func _bake(root: Node3D) -> Dictionary:
 		arrays[Mesh.ARRAY_BONES] = group["bones"]
 		arrays[Mesh.ARRAY_WEIGHTS] = group["weights"]
 		arrays[Mesh.ARRAY_INDEX] = group["index"]
+		if bool(group["tinted"]):
+			arrays[Mesh.ARRAY_COLOR] = group["colour"]
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		out.surface_set_material(out.get_surface_count() - 1, group["material"])
 	return {"ok": true, "mesh": out, "skin": skin}
@@ -211,7 +198,7 @@ static func _bake(root: Node3D) -> Dictionary:
 ## Concatenates one surface of one part into its material's group, rebasing the indices.
 ## `xf` moves a static part into the skeleton's bind space; `forced_bone` weights every vertex
 ## to one bone, which is how a weapon in a hand becomes part of the skinned mesh.
-static func _append(group: Dictionary, arrays: Array, xf := Transform3D.IDENTITY, forced_bone := -1) -> void:
+static func _append(group: Dictionary, arrays: Array, xf := Transform3D.IDENTITY, forced_bone := -1, colour := Color.WHITE) -> void:
 	var vertex: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	if vertex.is_empty():
 		return
@@ -232,6 +219,11 @@ static func _append(group: Dictionary, arrays: Array, xf := Transform3D.IDENTITY
 	for i in range(vertex.size()):
 		vertex[i] = xf * vertex[i]
 	g_vertex.append_array(vertex)
+	if bool(group["tinted"]):
+		var g_colour: PackedColorArray = group["colour"]
+		for i in range(vertex.size()):
+			g_colour.append(colour)
+		group["colour"] = g_colour
 	if normal.size() == vertex.size():
 		g_normal.append_array(normal)
 	else:
@@ -287,10 +279,89 @@ static func _append(group: Dictionary, arrays: Array, xf := Transform3D.IDENTITY
 static func _material_key(material: Material) -> String:
 	if material == null:
 		return "none"
+	if _collapse and _is_plain_flat(material):
+		var plain := material as StandardMaterial3D
+		return "plain:%s|%s|%d|%d|%d" % [plain.metallic, plain.roughness, plain.specular_mode, plain.cull_mode, plain.shading_mode]
 	var std := material as StandardMaterial3D
 	if std == null or std.albedo_texture == null:
 		return "flat:%s" % (std.albedo_color.to_html() if std != null else "none")
 	return MergeStatic._material_key(material)
+
+
+## Whether every surface of this character is a plain flat colour. Only then are its materials
+## folded into one vertex coloured surface: a character that also carries a textured or an
+## emissive material (the skeletons) keeps the grouping it always had, so nothing about how it
+## is lit changes.
+static var _collapse := false
+
+
+static func _only_plain_flat(root: Node3D, parts: Array) -> bool:
+	var meshes: Array = []
+	for part in parts:
+		meshes.append(part)
+	for row in _attachment_meshes(root):
+		meshes.append(row["mesh"])
+	var any := false
+	for node in meshes:
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			var material: Material = mi.get_surface_override_material(s)
+			if material == null:
+				material = mi.mesh.surface_get_material(s)
+			if not _is_plain_flat(material):
+				return false
+			any = true
+	return any
+
+
+## True for a material that is only a colour: no texture, no emission, no transparency, no
+## per-material extras. Two of these that agree on every other setting differ by albedo alone,
+## and albedo alone can ride in a vertex colour, which is how a bat's five flat materials
+## become one surface and one draw call without a pixel changing.
+static func _is_plain_flat(material: Material) -> bool:
+	var std := material as StandardMaterial3D
+	if std == null or std.get_class() != "StandardMaterial3D":
+		return false
+	return (std.albedo_texture == null and not std.emission_enabled and std.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
+		and not std.vertex_color_use_as_albedo and std.next_pass == null and not std.normal_enabled
+		and not std.rim_enabled and not std.clearcoat_enabled and not std.anisotropy_enabled
+		and not std.heightmap_enabled and not std.subsurf_scatter_enabled and not std.backlight_enabled
+		and not std.refraction_enabled and not std.detail_enabled and not std.ao_enabled
+		and std.metallic_texture == null and std.roughness_texture == null
+		and std.uv1_scale == Vector3.ONE and std.uv1_offset == Vector3.ZERO
+		and std.texture_filter == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
+
+
+## The colour a vertex carries for a material: its albedo when the material is plain flat.
+static func _vertex_colour(material: Material) -> Color:
+	return (material as StandardMaterial3D).albedo_color if _collapse and _is_plain_flat(material) else Color.WHITE
+
+
+## A merge group for one material key. A plain flat material starts a vertex coloured group:
+## a copy of that material with a white albedo that multiplies the vertex colour, which is
+## read as sRGB so the colour the material would have drawn is the colour that is drawn.
+static func _new_group(material: Material) -> Dictionary:
+	var tinted := _collapse and _is_plain_flat(material)
+	var drawn: Material = material
+	if tinted:
+		var copy := (material as StandardMaterial3D).duplicate() as StandardMaterial3D
+		copy.albedo_color = Color.WHITE
+		copy.vertex_color_use_as_albedo = true
+		copy.vertex_color_is_srgb = true
+		drawn = copy
+	return {
+		"material": drawn,
+		"tinted": tinted,
+		"colour": PackedColorArray(),
+		"vertex": PackedVector3Array(),
+		"normal": PackedVector3Array(),
+		"uv": PackedVector2Array(),
+		"bones": PackedInt32Array(),
+		"weights": PackedFloat32Array(),
+		"index": PackedInt32Array(),
+	}
 
 
 ## True when two skins bind the same bones in the same order. Two parts of one glTF file
