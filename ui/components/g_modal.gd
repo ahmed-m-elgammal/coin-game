@@ -7,9 +7,12 @@ signal closed
 
 ## Pop in/out time, seconds.
 const SCREEN_SECONDS := 0.22
+## The air a dialog keeps from the top and bottom of the screen.
+const SAFE_MARGIN := 12.0
 
 var body: VBoxContainer = null
 var _panel: PanelContainer = null
+var _scroll: ScrollContainer = null
 
 
 static func make(title_key: String = "") -> GModal:
@@ -40,13 +43,39 @@ func _init() -> void:
 	_panel = PanelContainer.new()
 	_panel.theme_type_variation = &"PanelDialog"
 	center.add_child(_panel)
+	# the body sits in a scroll that only has a range when the dialog is taller than the safe area
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_panel.add_child(_scroll)
 	body = VBoxContainer.new()
 	body.add_theme_constant_override("separation", 12)
 	body.custom_minimum_size = Vector2(280.0, 0.0)
-	_panel.add_child(body)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(body)
+
+
+## Keeps the panel inside the safe area: rows draw closer together on a short screen, and
+## when they still do not fit the body scrolls. Rows keep their own height (44 and up).
+func _fit() -> void:
+	if body == null or not is_inside_tree():
+		return
+	body.add_theme_constant_override("separation", 12)
+	var chrome := 40.0
+	var sb := _panel.get_theme_stylebox("panel")
+	if sb != null:
+		chrome = sb.get_minimum_size().y
+	var avail := get_viewport_rect().size.y - 2.0 * SAFE_MARGIN - chrome
+	var need := body.get_combined_minimum_size().y
+	if need > avail:
+		body.add_theme_constant_override("separation", 6)
+		need = body.get_combined_minimum_size().y
+	_scroll.custom_minimum_size = Vector2(body.get_combined_minimum_size().x, minf(need, avail))
 
 
 func _ready() -> void:
+	get_viewport().size_changed.connect(_fit)
+	_fit.call_deferred()
 	UiState.modal_open = true
 	# keep the dialog inside a short landscape screen: never taller than the viewport
 	_panel.pivot_offset = _panel.size * 0.5

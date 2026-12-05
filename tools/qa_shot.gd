@@ -89,6 +89,18 @@ func _meta_screens() -> void:
 		if back != null:
 			back.pressed.emit()
 		await _frames(6)
+	# the More modal (upright nav) must sit above the whole title and inside the safe area
+	var title := _screen("Title")
+	if title.has_method("_show_more"):
+		title.show_screen()
+		await _frames(8)
+		title._show_more()
+		await _frames(24)
+		await super._shot("more")
+		_audit("more")
+		for m in title.find_children("*", "GModal", true, false):
+			(m as GModal).close()
+		await _frames(20)
 
 
 func _audit(name: String) -> void:

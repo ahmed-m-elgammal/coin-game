@@ -135,7 +135,6 @@ func _build() -> void:
 	_difficulty.name = "Difficulty"
 	_difficulty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_difficulty.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_difficulty.z_index = 1
 	add_child(_difficulty)
 
 	resized.connect(_layout)
