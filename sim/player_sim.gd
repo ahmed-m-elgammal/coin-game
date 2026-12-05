@@ -106,6 +106,17 @@ static func _push_out_circle(body, cx: float, cy: float, min_d: float) -> void:
 		body.y = cy + dy / d * min_d
 
 
+## The multiplier a first hit on a full health enemy carries: 1 + the level 4 opening strike
+## (Rogue, Ranger), or 1 for every other hero and every enemy already hurt. It is read where a
+## hit is made, once for the slash and once for the arrow, so the passive means the first hit
+## and not the first slash.
+static func opening_mult(st: SimState, target) -> float:
+	var bonus: float = _passive_value(st, HeroPerk.Kind.OPENING_STRIKE)
+	if bonus <= 0.0 or target == null or target.hp < target.max_hp:
+		return 1.0
+	return 1.0 + bonus
+
+
 ## The weapon picks itself: sword when someone is in melee reach, bow otherwise.
 static func _attack(st: SimState, dt: float) -> void:
 	var bal: Balance = st.bal
@@ -128,12 +139,15 @@ static func _attack(st: SimState, dt: float) -> void:
 			best = e
 	if best == null:
 		return
-	if bd < p.sword_range:
+	# a hero whose primary weapon is the bow never swings: the melee branch is skipped and the
+	# bow's reach is its only reach (HeroDef.primary)
+	var bow_first: bool = st.hero != null and st.hero.primary == WeaponDef.Kind.BOW
+	if bd < p.sword_range and not bow_first:
 		# sword: melee, instant and strong
 		var sword_dmg: float = p.sword_dmg * st.tower_mult * level
-		# the level 4 opening strike (Rogue): a first hit on a full health enemy lands harder
-		if _passive_value(st, HeroPerk.Kind.OPENING_STRIKE) > 0.0 and best.hp >= best.max_hp:
-			sword_dmg *= 1.0 + _passive_value(st, HeroPerk.Kind.OPENING_STRIKE)
+		# the level 4 opening strike (Rogue, Ranger): a first hit on a full health enemy lands
+		# harder, and a hit is a slash or an arrow
+		sword_dmg *= opening_mult(st, best)
 		# a dash active leaves the next slash multiplied (Rogue's Shadowstep)
 		if p.boost > 0.0:
 			sword_dmg *= p.boost
@@ -163,25 +177,7 @@ static func _attack(st: SimState, dt: float) -> void:
 		p.target = [best.x, best.y]
 	elif bd < p.bow_range:
 		# bow: an arrow, weaker but long
-		var shot: SimState.ShotState = st.acquire_shot()
-		shot.id = SimState.take_id(st)
-		shot.type = &"bow"
-		shot.source = "bow"
-		shot.x = p.x
-		shot.y = p.y
-		shot.z = bal.player_shot_z
-		shot.z0 = bal.player_shot_z
-		shot.dist0 = SimCollision.dist(p.x, p.y, best.x, best.y)
-		shot.target = best
-		shot.target_id = best.id
-		shot.tx = best.x
-		shot.ty = best.y
-		shot.tz = bal.shot_target_z + best.fly
-		shot.speed = bal.bow_speed
-		shot.dmg = p.bow_dmg * st.tower_mult * level
-		shot.splash = 0.0
-		shot.from = null
-		shot.arc = bal.player_shot_arc
+		var shot: SimState.ShotState = fire_arrow(st, best)
 		# the Alchemist's flask: a lobbed splash instead of an arrow, and every Nth flask is a
 		# potion, alternating a castle heal and a freeze (T9.2)
 		if st.hero != null and st.hero.alt != null and st.hero.alt.kind == WeaponDef.Kind.FLASK:
@@ -190,7 +186,6 @@ static func _attack(st: SimState, dt: float) -> void:
 			shot.splash = st.hero.alt.splash
 			p.flask_n += 1
 			shot.potion = HeroPerks.potion_for(st, p.flask_n)
-		st.shots.append(shot)
 		p.weapon = &"bow"
 		p.cd = p.bow_cd / rate
 		p.attack_t = bal.player_bow_anim
@@ -462,6 +457,35 @@ static func activate(st: SimState) -> bool:
 	if perk.sfx != &"":
 		SimState.add_sfx(st, perk.sfx)
 	return true
+
+
+## One arrow at `target`, with the hero's own bow damage, its flight and its arc. The bow and
+## the Ranger's volley both come through here, so a volley arrow is the same arrow and the
+## active adds a shape, not a weapon (T9.2, T9.4).
+static func fire_arrow(st: SimState, target) -> SimState.ShotState:
+	var bal: Balance = st.bal
+	var p: SimState.PlayerState = st.player
+	var shot: SimState.ShotState = st.acquire_shot()
+	shot.id = SimState.take_id(st)
+	shot.type = &"bow"
+	shot.source = "bow"
+	shot.x = p.x
+	shot.y = p.y
+	shot.z = bal.player_shot_z
+	shot.z0 = bal.player_shot_z
+	shot.dist0 = SimCollision.dist(p.x, p.y, target.x, target.y)
+	shot.target = target
+	shot.target_id = target.id
+	shot.tx = target.x
+	shot.ty = target.y
+	shot.tz = bal.shot_target_z + target.fly
+	shot.speed = bal.bow_speed
+	shot.dmg = p.bow_dmg * st.tower_mult * weapon_mult(st) * opening_mult(st, target)
+	shot.splash = 0.0
+	shot.from = null
+	shot.arc = bal.player_shot_arc
+	st.shots.append(shot)
+	return shot
 
 
 ## Shadowstep: the hero steps up to `value` tiles toward the nearest enemy and the next slash

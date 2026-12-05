@@ -423,6 +423,7 @@ is why 60 cards do not mean 60 code paths.
 | `unlock_tier` | int | -1 = Rogue, the start |
 | `scene_path` | String | `res://scenes/units/heroes/hero_<id>.tscn` |
 | `sword` / `alt` | `WeaponDef` | see below |
+| `primary` | `WeaponDef.Kind` | `SWORD` swings inside `sword_range` and shoots beyond it; `BOW` shoots at every range and never swings |
 | `speed` | float | tiles per second, 4.0 to 4.6 in the roster |
 | `magnet_radius` | float | tiles |
 | `signature` | `HeroPerk` | the level 1 mechanic the hero is picked for (T9.2) |
@@ -640,6 +641,7 @@ can override them without a code change.
 | V24 | a run's `wild_offer` is 0 or names one of its offers, 1 to the number of its `offer_waves` |
 | V25 | a quest: a known kind, `target` at least 1, `min_tier` not negative, pays gold or copies and never a negative amount; the pool holds at least `daily_quest_count` |
 | V26 | `opening_counts` states a wave that exists, at least one enemy, and never more than the curve would give that wave |
+| V27 | a hero's `primary` is the sword or the bow, and the weapon it names is on the def |
 
 ### 6.3 What failure looks like
 
@@ -695,6 +697,7 @@ a diff. `Data.ids()` is sorted at load because dictionary order is not part of t
 | 2 (no bump) | `EnemyState` gains `sub_every`, `sub_for`, `sub_t` (the `submerge` cycle). A burrower now spawns surfaced and walks while under, where before the flag was set once at spawn and never cleared | none: no shipped kind carries `submerge` |
 | 2 (no bump) | `BuildingState.hp`, `Balance.tower_hp` (40) and `Balance.tower_contact` (0.9), `EnemyState.hunts_tower`. A building with no health left is removed with its upgrade plot, refunding nothing; events `tower_hit` and `tower_destroyed`, text `float.tower_lost` | none: nothing at tier 0 hits a building |
 | 2 (no bump) | `BuildingState.disabled_t` and the `disable_tower` fields on `EnemyState` (`dis_*`) | none: zero is neutral |
+| 2 (no bump) | `HeroDef` gains `primary`, which weapon the hero leads with: the sword swings inside its reach and shoots beyond it, the bow shoots at every range and never swings | none: the default is the sword, so every hero in the roster plays as before |
 | 2 (no bump) | `Balance` gains `opening_counts`, the normal enemy count of the opening waves before the difficulty multiplier, so the first two waves can be gentler than the curve without moving every wave after them | none: an empty table comes off the curve, and nothing is saved into a profile |
 | 2 (no bump) | `SimState.corpse_*` (a ring of the last deaths, `Balance.corpse_memory` 16), the `raise_dead` fields on `EnemyState` (`rs_*`, `raised`), `Waves.spawn_raised` | none: no shipped kind carries `raise_dead` |
 | 2 (no bump) | Boss mechanics read at `Waves.spawn_boss` (final only) by `Behaviours.dress_boss`: `EnemyState.shield`, `strongest`, `dive_spawn`, `drain`, `phase`, `base_speed`, `base_dmg`; `SimState.pair_extra`, `drain_on`. Meaning of `Mechanic.value` per kind is the table in `sim/behaviours.gd`. `aura` is still not read | none: tier 0 has no mechanic the sim reads |

@@ -10,6 +10,10 @@ extends ContentDef
 @export var scene_path: String = ""
 @export var sword: WeaponDef = null
 @export var alt: WeaponDef = null
+## Which of the two weapons the hero leads with. SWORD is the roster's shape: it swings inside
+## `sword_range` and shoots beyond it. BOW shoots at every range and never swings, which is what
+## makes a bow hero a hero and not a reskin. One field, read in one place (`PlayerSim._attack`).
+@export var primary: WeaponDef.Kind = WeaponDef.Kind.SWORD
 ## Tiles per second, 4.0 to 4.6 in the roster.
 @export var speed: float = 4.4
 @export var magnet_radius: float = 1.8

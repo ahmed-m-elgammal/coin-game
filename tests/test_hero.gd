@@ -45,6 +45,7 @@ func _run() -> int:
 	_check_data()
 	_check_shape()
 	_check_weapon()
+	_check_bow_primary()
 	_check_passive()
 	_check_active()
 	_check_tinker()
@@ -184,6 +185,45 @@ func _check_weapon() -> void:
 		_near(st3.shots[0].dmg, rogue.alt.damage * st3.tower_mult, "the arrow is not the hero's bow damage")
 		_near(st3.player.cd, rogue.alt.cooldown, "the bow cooldown is not the hero's", 0.02)
 	_expect(far.hp == far.max_hp, "the arrow hit before it flew")
+
+
+## A hero whose primary weapon is the bow shoots at every range and never swings: an enemy
+## inside the sword's reach still draws the bow, and takes nothing until the arrow lands.
+func _check_bow_primary() -> void:
+	var st := _sim(&"rogue", 1)
+	var bow_hero: HeroDef = (reg.heroes[&"rogue"] as HeroDef).duplicate()
+	bow_hero.primary = WeaponDef.Kind.BOW
+	st.hero = bow_hero
+	Sim._apply_hero(st, st.player, bow_hero)
+	_clear(st)
+	var close := _enemy(st, bow_hero.sword.range - 0.4)
+	PlayerSim.update_player(st, DT, 0.0, 0.0)
+	_expect(st.player.weapon == &"bow", "a bow-primary hero swung the sword at a target in sword reach")
+	_expect(st.shots.size() == 1, "a bow-primary hero spawned %d arrows, expected one" % st.shots.size())
+	_expect(close.hp == close.max_hp, "a bow-primary hero hit before the arrow flew")
+	# and the level 4 opening strike reaches the arrow: the first hit on a full health enemy
+	# lands harder whatever the hit is made with
+	st.hero.passive = HeroPerk.new()
+	st.hero.passive.kind = HeroPerk.Kind.OPENING_STRIKE
+	st.hero.passive.value = 0.5
+	st.hero_level = st.bal.hero_passive_level
+	_clear(st)
+	st.player.cd = 0.0
+	var fresh := _enemy(st, 3.0)
+	PlayerSim.update_player(st, DT, 0.0, 0.0)
+	var arrow = st.shots[0] if st.shots.size() > 0 else null
+	_expect(arrow != null, "the opening strike fired no arrow")
+	if arrow != null:
+		_near(arrow.dmg, st.player.bow_dmg * st.tower_mult * PlayerSim.weapon_mult(st) * 1.5,
+			"the opening strike did not reach the arrow")
+		fresh.hp = fresh.max_hp - 1.0
+		st.shots.clear()
+		st.player.cd = 0.0
+		PlayerSim.update_player(st, DT, 0.0, 0.0)
+		var hurt = st.shots[0] if st.shots.size() > 0 else null
+		_expect(hurt != null and is_equal_approx(hurt.dmg, arrow.dmg / 1.5),
+			"the opening strike reached an enemy that was already hurt: %s vs %s (hp %s of %s)" % [
+				str(hurt.dmg) if hurt != null else "no arrow", str(arrow.dmg / 1.5), str(fresh.hp), str(fresh.max_hp)])
 
 
 # --- the level 4 passive ------------------------------------------------------------------

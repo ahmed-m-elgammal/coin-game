@@ -57,6 +57,7 @@ static func validate(reg: DataRegistry) -> Dictionary:
 	_check_v24_wild_offer(reg, problems)
 	_check_v25_quests(reg, problems)
 	_check_v26_opening_counts(reg, problems)
+	_check_v27_hero_primary(reg, problems)
 	return {"problems": problems, "warnings": warnings}
 
 
@@ -734,6 +735,24 @@ static func _check_v26_opening_counts(reg: DataRegistry, problems: Array[String]
 			_problem(problems, "data/balance.tres", "V26", "opening_counts states %d enemies for wave %d" % [stated, wave])
 		elif float(stated) > curve:
 			_problem(problems, "data/balance.tres", "V26", "opening_counts gives wave %d %d enemies, more than the curve's %.1f" % [wave, stated, curve])
+
+
+# --- V27 ------------------------------------------------------------------------------
+
+## The weapon a hero leads with: sword or bow, never a flask or a falcon (those are the second
+## slot's shapes), and the weapon it names has to be on the def, or a bow-primary hero would
+## stand there with nothing to fire.
+static func _check_v27_hero_primary(reg: DataRegistry, problems: Array[String]) -> void:
+	for e in _entries(reg, "heroes"):
+		var hero := e["def"] as HeroDef
+		if hero == null:
+			continue
+		if hero.primary != WeaponDef.Kind.SWORD and hero.primary != WeaponDef.Kind.BOW:
+			_problem(problems, String(e["path"]), "V27", "primary is %d; a hero leads with the sword or the bow" % hero.primary)
+		if hero.primary == WeaponDef.Kind.SWORD and hero.sword == null:
+			_problem(problems, String(e["path"]), "V27", "primary is the sword and the def has no sword")
+		if hero.primary == WeaponDef.Kind.BOW and hero.alt == null:
+			_problem(problems, String(e["path"]), "V27", "primary is the bow and the def has no bow in its second slot")
 
 
 # --- V17 ------------------------------------------------------------------------------
