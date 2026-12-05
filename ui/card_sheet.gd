@@ -24,11 +24,11 @@ const REVEAL_SECONDS := 0.22
 const REVEAL_STAGGER := 0.09
 ## How much of the screen the sheet takes. The rest is the fight, still running behind it.
 const HEIGHT_RATIO_PORTRAIT := 0.70
-const HEIGHT_RATIO_LANDSCAPE := 0.62
+const HEIGHT_RATIO_LANDSCAPE := 0.72
 ## Card tile minimum height: roomy upright, tight on a short landscape screen so name,
 ## two lines of text and the stack count all fit above the bottom edge.
-const CARD_HEIGHT_PORTRAIT := 100.0
-const CARD_HEIGHT_LANDSCAPE := 112.0
+const CARD_HEIGHT_PORTRAIT := 120.0
+const CARD_HEIGHT_LANDSCAPE := 170.0
 
 ## The ids on show, in the order the sheet lists them. Left card first, which is the one an
 ## ignored sheet takes.
@@ -244,12 +244,8 @@ func _card_tile(card: CardDef, index: int, state: SimState) -> Button:
 	var desc := UiKit.key_label(card.desc_key, UiKit.SIZE_SMALL, UiKit.DIM)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# the text takes the room that is left and ends in an ellipsis, never over the stack line
+	# the whole description shows; the card grows and the sheet scrolls
 	desc.custom_minimum_size.y = 0.0
-	desc.clip_text = true
-	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.max_lines_visible = 4
-	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(desc)
 	return tile
 

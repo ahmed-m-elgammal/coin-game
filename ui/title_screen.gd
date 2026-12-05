@@ -154,7 +154,8 @@ func _layout() -> void:
 	var unit := clampf(minf(w, h * 1.7) / 812.0, 0.7, 1.6)
 	var tile_h := (MenuTile.TILE + 20.0)
 	# the gear, top right
-	var gear := SIDE_TILE * 0.8
+	# never narrower than the button's own minimum, or it pokes past the safe edge
+	var gear := maxf(SIDE_TILE * 0.8, 56.0)
 	_set_box(_settings, Vector2(w - gear, 0.0), Vector2(gear, gear))
 	# the crest, top left
 	var crest_size := Vector2(minf(200.0, w * 0.4), 52.0)
@@ -194,7 +195,7 @@ func _layout() -> void:
 	var logo_y := 4.0 if wide else crest_size.y + gap
 	_set_box(_logo, Vector2((w - logo_w) * 0.5, logo_y), Vector2(logo_w, logo_h))
 	# the tier label sits right above Play, so it reads as Play's label and not as a caption
-	_set_box(_difficulty, Vector2(_play.position.x + (play_size.x - DIFFICULTY_W) * 0.5, _play.position.y - DIFFICULTY_H - 2.0), Vector2(DIFFICULTY_W, DIFFICULTY_H))
+	_set_box(_difficulty, Vector2(_play.position.x + (play_size.x - DIFFICULTY_W) * 0.5, _play.position.y - DIFFICULTY_H - 8.0), Vector2(DIFFICULTY_W, DIFFICULTY_H))
 	# the prompt, over the board's lower middle
 	var prompt_w := play_size.x
 	_set_box(_prompt, Vector2(w * 0.5 - prompt_w * 0.5, _play.position.y - 30.0), Vector2(prompt_w, 26.0))
