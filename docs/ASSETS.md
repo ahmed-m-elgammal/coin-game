@@ -372,6 +372,33 @@ python3 tools/tint_icons.py --packs ~/kenney-icons --colour FFC94A
 | `ui/stat_icon_magnet.png` | Board Game Icons | `bg_token_in` | 128x128 |
 | `ui/stat_icon_speed.png` | Board Game Icons | `bg_pawn_up` | 128x128 |
 
+### 3.6 Unit icons: renders of the models
+
+Where a unit has a mesh, its icon is no longer a pack glyph. It is a render of the model the
+player sees, flattened to three gold tone steps, so the icon and the thing on the board are the
+same object. `tools/icon_render.gd` renders each unit to 512 px on transparency with an
+orthographic camera framed from the model's own bounding box, three quarters front, one key
+light and flat ambient; `tools/icon_flatten.py` maps the blurred luminance to `#C97C10`,
+`#F5A623` and `#FFC94A`, crops to the figure and writes 256 px.
+
+Wired now: the 7 heroes that have a mesh (alchemist, bannerlord, falconer, necromancer, rogue,
+tinker, warden). The ranger keeps its pack glyph until it has a model: there is no
+`hero_ranger.glb`. The portrait file beside each hero is the same render, not a separate crop.
+
+The 12 enemy icons are still pack glyphs, on purpose. Only 4 enemies have a scene (`bat`,
+`mage`, `minion`, `warrior`); the other 8 have no mesh, so rendering them would leave four real
+renders beside eight symbols, and twelve glyphs that agree beat four that do not. When the
+missing models land, re-run:
+
+```
+xvfb-run -a -s "-screen 0 700x700x24" godot --rendering-driver opengl3 --path . \
+    --script tools/icon_render.gd -- --out /tmp/units
+python3 tools/icon_flatten.py --in /tmp/units --out assets/icons --colour FFC94A
+```
+
+The renders are project-owned captures of CC0 models; the model rows in sections 5 and 6 remain
+the licence record for them.
+
 ## 4. Cards (60 icons)
 
 The 60 files below exist in `assets/icons/cards/` and V9 resolves every one of them. Each one
