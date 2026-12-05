@@ -15,13 +15,19 @@ extends "res://tools/ui_shot.gd"
 
 const MIN_TOUCH := 44.0
 const MIN_FONT := 11
+## Frames a control's rect is sampled over before it is judged. A control that breathes or
+## pulses changes size between frames, so the rect used here is the union of all samples: a
+## button that only clears the safe edge at the bottom of its animation does not clear it.
+const SAMPLES := 3
+
+## Union rect per control for the audit in progress.
+var _rects := {}
 
 
 func _shot(name: String) -> void:
 	await super._shot(name)
-	_audit(name)
+	await _audit(name)
 	if name == "title":
-		await _more_modal()
 		await _meta_screens()
 	if name == "sheet":
 		await _worst_sheets()
@@ -52,24 +58,7 @@ func _worst_sheets() -> void:
 		sheet.open(hands[key])
 		await _frames(40)
 		await super._shot(key)
-		_audit(key)
-
-
-## The More modal: the upright lobby's fifth tab and the locked systems behind it. It is a
-## modal rather than a screen, but it covers the title and clips its own body, so it is
-## captured and audited like one.
-func _more_modal() -> void:
-	var title := _screen("Title")
-	if title == null or not title.has_method("_show_more"):
-		return
-	title._show_more()
-	await _frames(8)
-	await super._shot("more")
-	_audit("more")
-	var modal := title.get_child(title.get_child_count() - 1)
-	if modal != null and modal.has_method("close"):
-		modal.close()
-	await _frames(6)
+		await _audit(key)
 
 
 ## The meta screens (Heroes, Cards, Upgrade, Daily quests), opened by the title tiles and
@@ -84,7 +73,7 @@ func _meta_screens() -> void:
 		meta.show_mode(entry[1])
 		await _frames(8)
 		await super._shot("meta-" + String(entry[0]).to_lower())
-		_audit("meta-" + String(entry[0]).to_lower())
+		await _audit("meta-" + String(entry[0]).to_lower())
 		var back := meta.find_child("Back", true, false) as Button
 		if back != null:
 			back.pressed.emit()
@@ -97,7 +86,7 @@ func _meta_screens() -> void:
 		title._show_more()
 		await _frames(24)
 		await super._shot("more")
-		_audit("more")
+		await _audit("more")
 		for m in title.find_children("*", "GModal", true, false):
 			(m as GModal).close()
 		await _frames(20)
@@ -117,15 +106,33 @@ func _audit(name: String) -> void:
 	var flagged: Array = []
 	var press: Array = []
 	var all_ctl: Array = []
+	var nodes: Array = []
 	var stack: Array = [_world.get_node("HUD")]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		for c in n.get_children():
 			stack.append(c)
-		var ctl := n as Control
-		if ctl == null or not ctl.is_visible_in_tree():
+		var seen := n as Control
+		if seen != null and seen.is_visible_in_tree():
+			nodes.append(seen)
+	_rects = {}
+	var passes := SAMPLES
+	var frames_env := OS.get_environment("QA_FRAMES")
+	if frames_env != "":
+		passes = maxi(1, int(frames_env))
+	for k in range(passes):
+		await _frames(3)
+		for node in nodes:
+			var c2 := node as Control
+			if not c2.is_visible_in_tree():
+				continue
+			var rr := c2.get_global_rect()
+			_rects[c2] = rr if not _rects.has(c2) else (_rects[c2] as Rect2).merge(rr)
+	for node in nodes:
+		var ctl := node as Control
+		if not ctl.is_visible_in_tree():
 			continue
-		var r := ctl.get_global_rect()
+		var r: Rect2 = _r(ctl)
 		# rows inside a scroll list are off screen by design: only judge what the list shows
 		var sc := ctl.get_parent()
 		var in_scroll := false
@@ -266,7 +273,7 @@ func _overlaps(press: Array, all_ctl: Array, issues: Array, name: String) -> voi
 ## True when a container that holds `top` and not `under` sits over the centre of `under` and
 ## takes input, so `under` is behind a modal or a panel rather than overlapping a sibling.
 func _blocks(top: Control, under: Control) -> bool:
-	var c := under.get_global_rect().get_center()
+	var c := _r(under).get_center()
 	var p: Node = top.get_parent()
 	while p != null and p != _world:
 		if p.is_ancestor_of(under):
@@ -274,7 +281,7 @@ func _blocks(top: Control, under: Control) -> bool:
 			continue
 		var pc := p as Control
 		if pc != null and pc.mouse_filter != Control.MOUSE_FILTER_IGNORE \
-				and pc.get_global_rect().has_point(c):
+				and _r(pc).has_point(c):
 			return true
 		p = p.get_parent()
 	return false
@@ -283,12 +290,12 @@ func _blocks(top: Control, under: Control) -> bool:
 ## True when something that takes input sits over this control's centre and is not one of its
 ## own containers, so the control is behind a modal or a panel rather than on top of one.
 func _behind(ctl: Control, all_ctl: Array) -> bool:
-	var c := ctl.get_global_rect().get_center()
+	var c := _r(ctl).get_center()
 	for o in all_ctl:
 		var oc := o as Control
 		if oc == ctl or oc.is_ancestor_of(ctl) or ctl.is_ancestor_of(oc):
 			continue
-		if oc.mouse_filter != Control.MOUSE_FILTER_IGNORE and oc.get_global_rect().has_point(c):
+		if oc.mouse_filter != Control.MOUSE_FILTER_IGNORE and _r(oc).has_point(c):
 			return true
 	return false
 
@@ -296,11 +303,17 @@ func _behind(ctl: Control, all_ctl: Array) -> bool:
 ## The part of a control the player can actually see: its rect cut down by every ancestor that
 ## clips. A row scrolled half out of its list cannot overlap anything below that list.
 func _visible_rect(ctl: Control) -> Rect2:
-	var r := ctl.get_global_rect()
+	var r := _r(ctl)
 	var p: Node = ctl.get_parent()
 	while p != null and p != _world:
 		var pc := p as Control
 		if pc != null and pc.clip_contents:
-			r = r.intersection(pc.get_global_rect())
+			r = r.intersection(_r(pc))
 		p = p.get_parent()
 	return r
+
+
+## The rect a control is judged on: the union of its rect over the sampled frames, so an
+## animation cannot make it pass by being small at the moment the shot was taken.
+func _r(ctl: Control) -> Rect2:
+	return _rects.get(ctl, ctl.get_global_rect())
