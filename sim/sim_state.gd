@@ -301,6 +301,11 @@ class EnemyState extends RefCounted:
 	## True for the tier's elite escort (Modifier.ELITE): a body on the field that is worth
 	## nothing extra to the run's rules and reads as elite to the renderer.
 	var elite: bool = false
+	## Behaviour numbers copied from the kind's `Behaviour` rows at spawn (Behaviours.dress). Zero
+	## is neutral: the share of castle damage this enemy heals back (leech), and the speed
+	## factor a slow cannot take it below (slow_immune).
+	var leech: float = 0.0
+	var slow_floor: float = 0.0
 
 	## Back to blank, for a record coming out of the free list.
 	func reset() -> void:
@@ -340,6 +345,8 @@ class EnemyState extends RefCounted:
 		submerged = false
 		undead = false
 		elite = false
+		leech = 0.0
+		slow_floor = 0.0
 
 
 ## A coin on the ground.

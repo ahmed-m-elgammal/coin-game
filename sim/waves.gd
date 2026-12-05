@@ -86,6 +86,7 @@ static func _dress(st: SimState, e: SimState.EnemyState, k: StringName) -> void:
 	# what the card fields need to read on this record, copied once at spawn
 	e.armour = float(def.armour)
 	e.undead = def.undead
+	Behaviours.dress(e, def)
 	for behaviour in def.behaviours:
 		if behaviour != null and behaviour.kind == Behaviour.Kind.SUBMERGE:
 			e.submerged = true

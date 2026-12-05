@@ -312,6 +312,11 @@ static func update_enemies(st: SimState, dt: float) -> void:
 				var taken: float = e.dmg * maxf(0.0, 1.0 - m.get_field(&"castle_armor")) * st.threat.castle_damage
 				st.base_hp -= taken
 				st.stats.base_damage += taken
+				# Leech: it heals back a share of what it just took from the castle
+				if e.leech > 0.0:
+					e.hp = minf(e.max_hp, e.hp + taken * e.leech)
+					e.healed = bal.enemy_heal_flash
+					SimState.add_sfx(st, &"leech_drain", e.x, e.y)
 				st.events.append({"type": &"base_hit"})
 				SimState.add_text(st, e.x, e.y, &"float.damage", {"n": taken}, &"bad")
 				# Spikes: whoever hits the wall takes damage for it
@@ -352,6 +357,9 @@ static func update_enemies(st: SimState, dt: float) -> void:
 			sp *= maxf(0.0, 1.0 - st.mods.get_field(&"castle_slow"))
 		if e.slow_t > 0.0:
 			sp *= maxf(0.0, 1.0 - e.slow)
+		# Golem: slows cannot take it below its floor. A freeze is not a slow and still stops it.
+		if e.slow_floor > 0.0 and e.freeze_t <= 0.0:
+			sp = maxf(sp, e.speed * e.slow_floor)
 		e.x += dx / d * sp * dt
 		e.y += dy / d * sp * dt
 		# trees and rocks: they go around them, each on its own side so they do not pile up;
