@@ -67,6 +67,10 @@ var _fit_gen: int = 0
 var _hud: CanvasItem = null
 var _hud_was_visible: bool = true
 var _hud_hidden: bool = false
+## A pause menu is over the sheet: it is off screen and its countdown is not running.
+var _suspended: bool = false
+## The last fit needed the top of the screen, so the HUD row stays hidden when the sheet returns.
+var _covers_top: bool = false
 
 
 func _ready() -> void:
@@ -74,6 +78,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
 	visible = false
+	# the run is already paused for an offer, so a pause menu over it is a second modal: the
+	# sheet steps aside while the menu is up and comes back, timer intact, on resume
+	var pause := get_node_or_null("../Hud/PauseMenu") as PauseMenu
+	if pause != null:
+		pause.opened.connect(_on_pause_opened)
+		pause.resumed.connect(_on_pause_closed)
 	var game := get_node_or_null("/root/Game")
 	if game != null:
 		game.offer_opened.connect(open)
@@ -89,7 +99,7 @@ func _process(delta: float) -> void:
 ## Advance the countdown. Public so the screenshot tool can fast-forward twelve seconds
 ## without waiting twelve seconds.
 func tick(delta: float) -> void:
-	if not _open:
+	if not _open or _suspended:
 		return
 	var game := get_node_or_null("/root/Game")
 	if game == null or game.state == null or not game.state.offer_active:
@@ -110,6 +120,26 @@ func tick(delta: float) -> void:
 
 
 # --- open and close ---------------------------------------------------------------------
+
+func _on_pause_opened() -> void:
+	if not _open:
+		return
+	_suspended = true
+	visible = false
+	# the pause menu is built inside the HUD row, so the row has to be back for the menu to be
+	# seen at all; the sheet re-hides it if it still needs the height once the player resumes
+	_set_hud_shown(true)
+
+
+func _on_pause_closed() -> void:
+	if not _open or not _suspended:
+		return
+	_suspended = false
+	visible = true
+	# the menu cleared the modal flag on its way out, and the offer is still owed
+	UiState.modal_open = true
+	_set_hud_shown(not _covers_top)
+
 
 ## Show a hand. Called from `Game.offer_opened`, and directly by a test.
 func open(ids: Array) -> void:
@@ -132,6 +162,7 @@ func open(ids: Array) -> void:
 
 func close() -> void:
 	_set_hud_shown(true)
+	_suspended = false
 	if not _open:
 		return
 	_open = false
@@ -344,7 +375,8 @@ func _fit_height() -> void:
 	_panel.anchor_top = top / room
 	# a sheet that has to reach the top would leave a half covered HUD row showing above it,
 	# which reads as a rendering fault: hide the row for as long as the sheet needs the height
-	_set_hud_shown(not (top < base_top - 0.5))
+	_covers_top = top < base_top - 0.5
+	_set_hud_shown(not _covers_top)
 ## Wait for the layout to settle before measuring: a tile has no width on the frame it is
 ## added, and a label that wraps at zero width reports a height nothing can fit.
 func _fit_soon() -> void:

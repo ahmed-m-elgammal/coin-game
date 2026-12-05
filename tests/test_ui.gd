@@ -389,6 +389,19 @@ func _check_offer() -> void:
 	_check(is_equal_approx(st.player.coins, coins_before - price), "the reroll did not cost the price it quoted")
 	_check(st.offer_active, "rerolling closed the offer")
 	_check(sheet.cards.size() > 0, "rerolling left the sheet empty")
+	# the pause menu with an offer up: the sheet steps aside, and the countdown stops with it
+	var pause := world.get_node_or_null("HUD/SafeArea/Screen/Hud/PauseMenu") as PauseMenu
+	_check(pause != null, "the world has no pause menu")
+	if pause != null:
+		var left_before: float = sheet.remaining()
+		pause.open()
+		_check(not sheet.visible, "the sheet stayed on screen under the pause menu")
+		sheet.tick(3.0)
+		_check(is_equal_approx(sheet.remaining(), left_before), "the countdown ran behind the pause menu")
+		pause.resume()
+		_check(sheet.visible, "the sheet did not come back when the player resumed")
+		_check(is_equal_approx(sheet.remaining(), left_before), "the countdown moved while the menu was up")
+		_check(UiState.modal_open, "resuming left the offer with no modal flag")
 	# ignore it: twelve seconds and the left card is taken
 	var left: StringName = sheet.cards[0]
 	var picks_before: int = int(st.card_picks.get(left, 0))

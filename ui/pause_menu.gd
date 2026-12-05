@@ -6,6 +6,8 @@ extends Control
 ## calls `Game.abandon_run()`, the same call the title uses, and a quit run banks nothing.
 
 signal resumed
+## The menu is up and the tree is paused, so anything else on screen can step aside.
+signal opened
 
 var _modal: GModal = null
 
@@ -28,6 +30,7 @@ func open() -> void:
 	get_tree().paused = true
 	_hold_stick(true)
 	_show_main()
+	opened.emit()
 
 
 func _show_main() -> void:

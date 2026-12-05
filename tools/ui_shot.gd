@@ -215,6 +215,13 @@ func _run() -> void:
 		return
 	await _frames(30)
 	await _shot("sheet")
+	# the pause menu with an offer pending: the sheet steps aside and comes back on resume
+	pause.open()
+	await _frames(24)
+	await _shot("pause-offer")
+	pause.resume()
+	await _frames(12)
+	await _shot("sheet-resumed")
 
 	# a card taken, then the loss: one enemy at the wall with the castle on one point
 	game.pick_card(0)
