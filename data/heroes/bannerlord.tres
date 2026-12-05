@@ -50,4 +50,4 @@ magnet_radius = 1.8
 signature = SubResource("signature")
 passive = SubResource("passive")
 active = SubResource("active")
-active_button = false
+active_button = true

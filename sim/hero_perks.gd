@@ -25,8 +25,9 @@ static func passive(st: SimState) -> HeroPerk:
 
 
 ## The hero's level 7 rule, once the hero is level 7 or higher, or null. This is the active's
-## data for a hero whose level 7 is a button, and the rule itself for a hero whose is not
-## (the Tinker's trap, which `HeroDef.active_button` turns off).
+## data for a hero whose level 7 is a button, and the rule itself for a hero whose is not: the
+## Tinker's trap, which is the one level 7 that has no button because nothing in the simulation
+## places, damages or draws a trap yet (`HeroDef.active_button` stays off on that hero).
 static func level7(st: SimState) -> HeroPerk:
 	if st == null or st.hero == null or st.hero.active == null:
 		return null
@@ -149,8 +150,8 @@ static func tower_aura(st: SimState, b) -> float:
 
 
 ## The level 7 banner: every interval seconds it flies for its duration, and while it flies the
-## aura reaches further. It is a rule and not a button, which is why the Bannerlord's
-## `active_button` is off.
+## aura reaches further. The Bannerlord's active raises it on demand as well, which is the same
+## timer and not a second one.
 static func banner_tick(st: SimState, dt: float) -> void:
 	var l7: HeroPerk = of_kind(st, 7, HeroPerk.Kind.TOWER_AURA)
 	if l7 == null:
@@ -164,6 +165,19 @@ static func banner_tick(st: SimState, dt: float) -> void:
 		return
 	st.hero_timer = 0.0
 	st.hero_banner_t = param(l7, 2, 0.0)
+
+
+## The Bannerlord's active: the banner goes up now for its own duration, without waiting for the
+## interval. False when the hero has no level 7 banner to raise.
+static func banner_raise(st: SimState) -> bool:
+	var l7: HeroPerk = of_kind(st, 7, HeroPerk.Kind.TOWER_AURA)
+	if l7 == null:
+		return false
+	var duration: float = param(l7, 2, 0.0)
+	if duration <= 0.0:
+		return false
+	st.hero_banner_t = maxf(st.hero_banner_t, duration)
+	return true
 
 
 # --- the Alchemist -------------------------------------------------------------------------
@@ -228,7 +242,46 @@ static func potion_land(st: SimState, potion: int, x: float, y: float) -> void:
 				e.freeze_t = maxf(e.freeze_t, f.x)
 
 
+## The Alchemist's active: one flask, thrown now at the hero's feet, carrying whatever the cycle
+## has next. It takes a turn of the cycle like any other flask, so a run that presses the button
+## does not get a potion it would not otherwise have thrown, only sooner.
+static func potion_throw(st: SimState) -> bool:
+	var every: int = potion_every(st)
+	if every <= 0:
+		return false
+	# The button skips the cycle forward to the potion it owes, so it always lands one and two
+	# presses alternate heal and freeze. The plain flasks in between are the ones it passes.
+	st.player.flask_n = int(ceil(float(st.player.flask_n + 1) / float(every))) * every
+	potion_land(st, potion_for(st, st.player.flask_n), st.player.x, st.player.y)
+	return true
+
+
 # --- the Falconer ---------------------------------------------------------------------------
+
+## The Falconer's active: the falcon's mark lands now, on the nearest enemies it can hold, for
+## the mark's own seconds. It marks nothing when every enemy already carries the mark.
+static func falcon_mark_now(st: SimState) -> bool:
+	var targets: int = falcon_mark_targets(st)
+	if targets <= 0:
+		return false
+	var mark: float = falcon_mark(st)
+	var marked: int = 0
+	while marked < targets:
+		var best = null
+		var bd: float = INF
+		for e in st.enemies:
+			if e.dead or e.submerged or e.mark >= mark:
+				continue
+			var d: float = SimCollision.dist(st.player.x, st.player.y, e.x, e.y)
+			if d < bd:
+				bd = d
+				best = e
+		if best == null:
+			break
+		best.mark = maxf(best.mark, mark)
+		best.mark_t = maxf(best.mark_t, st.bal.falcon_mark_seconds)
+		marked += 1
+	return marked > 0
 
 ## The falcon's damage per second: the signature states it and the level 4 passive raises it.
 static func falcon_dps(st: SimState) -> float:
@@ -357,8 +410,15 @@ static func skeleton_kill(st: SimState) -> void:
 	var every: int = skeleton_kills_per(st)
 	if every <= 0 or st.hero_kills % every != 0:
 		return
+	skeleton_raise_now(st)
+
+
+## One skeleton, raised on the spot, or false when the run already holds its cap. This is the one
+## place a skeleton record is created, so the cap is enforced here and nowhere else: a kill calls
+## it, and since the Necromancer's level 7 became a button (T10) his active calls it too.
+static func skeleton_raise_now(st: SimState) -> bool:
 	if skeleton_count(st) >= skeleton_cap(st):
-		return
+		return false
 	var h := SimState.HelperState.new()
 	h.id = SimState.take_id(st)
 	h.kind = &"skeleton"
@@ -370,3 +430,4 @@ static func skeleton_kill(st: SimState) -> void:
 	h.max_hp = skeleton_hp(st)
 	h.hp = h.max_hp
 	st.helpers.append(h)
+	return true

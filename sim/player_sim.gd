@@ -433,16 +433,29 @@ static func activate(st: SimState) -> bool:
 	if not active_ready(st):
 		return false
 	var perk: HeroPerk = st.hero.active
-	st.player.active_cd = st.bal.active_cooldown
-	if perk.sfx != &"":
-		SimState.add_sfx(st, perk.sfx)
+	# Every kind says whether it fired. A button that spends its cooldown on nothing is worse
+	# than a button that does not fire at all, so the cooldown is charged after the effect.
+	var fired: bool = true
 	match perk.kind:
 		HeroPerk.Kind.DASH:
 			_dash(st, perk)
 		HeroPerk.Kind.SLOW_AURA:
 			_slow_around(st, perk)
+		HeroPerk.Kind.FALCON:
+			fired = HeroPerks.falcon_mark_now(st)
+		HeroPerk.Kind.TOWER_AURA:
+			fired = HeroPerks.banner_raise(st)
+		HeroPerk.Kind.POTION:
+			fired = HeroPerks.potion_throw(st)
+		HeroPerk.Kind.SKELETONS:
+			fired = HeroPerks.skeleton_raise_now(st)
 		_:
-			pass
+			fired = false
+	if not fired:
+		return false
+	st.player.active_cd = st.bal.active_cooldown
+	if perk.sfx != &"":
+		SimState.add_sfx(st, perk.sfx)
 	return true
 
 

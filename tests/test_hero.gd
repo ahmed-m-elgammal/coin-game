@@ -365,7 +365,8 @@ func _check_tinker() -> void:
 	for i in range(400):
 		Towers.update_buildings(r, 1.0 / 60.0)
 	_near(r.base_hp, 50.0, "the rogue's castle was repaired")
-	# the level 7 rule is data with no button: the trap pad, and the flag keeps the control off
+	# the level 7 rule is the trap pad, and the only level 7 with no button: nothing in the
+	# simulation places, damages or draws a trap yet, so a button would resolve and do nothing
 	_expect(not tinker.active_button, "the tinker has an active button")
 	_expect(tinker.active != null and tinker.active.kind == HeroPerk.Kind.TRAP_PAD, "the tinker's level 7 rule is not the trap pad")
 	var t7 := _sim(&"tinker", 7)
@@ -423,7 +424,15 @@ func _check_bannerlord() -> void:
 	var dmg_in := _tower_shot_dmg(_sim(&"bannerlord", 1), 2.0)
 	var dmg_out := _tower_shot_dmg(_sim(&"rogue", 1), 2.0)
 	_near(dmg_in, dmg_out * 1.15, "the tower's shot did not take the bannerlord's aura", 0.001)
-	_expect(not hero.active_button, "the bannerlord has an active button")
+	# the level 7 banner is the active: pressing it raises the banner now
+	var st_a := _sim(&"bannerlord", 7)
+	var far_a := _tower(st_a, 5.0)
+	_near(HeroPerks.tower_aura(st_a, far_a), 1.0, "the bannerlord's aura was wide before the button")
+	_expect(PlayerSim.activate(st_a), "the bannerlord's active did not fire")
+	_expect(st_a.hero_banner_t > 0.0, "the bannerlord's active raised nothing")
+	_near(HeroPerks.tower_aura(st_a, far_a), 1.3, "the raised banner did not widen the aura")
+	_near(st_a.player.active_cd, bal.active_cooldown, "the bannerlord's active did not spend the cooldown")
+	_expect(hero.active_button, "the bannerlord has no active button")
 
 
 ## One archer tower at `dist`, one enemy in its range, one step: what the shot carries.
@@ -512,7 +521,19 @@ func _check_alchemist() -> void:
 	_expect(st.shots.size() == 5, "the alchemist did not throw five flasks")
 	if st.shots.size() == 5:
 		_expect(st.shots[4].potion == 1, "the fifth flask did not carry a potion")
-	_expect(not hero.active_button, "the alchemist has an active button")
+	# the potion cycle is the active: pressing it lands the potion the cycle owes, at the hero
+	var st_a := _sim(&"alchemist", 7)
+	_clear(st_a)
+	var frozen := _enemy(st_a, 0.5)
+	st_a.base_hp = st_a.base_max * 0.5
+	_expect(PlayerSim.activate(st_a), "the alchemist's active did not fire")
+	_expect(st_a.player.flask_n > 0, "the alchemist's active did not spend a flask")
+	_expect(st_a.base_hp > st_a.base_max * 0.5 or frozen.freeze_t > 0.0, "the potion did not land")
+	st_a.player.active_cd = 0.0
+	var healed: float = st_a.base_hp
+	_expect(PlayerSim.activate(st_a), "the alchemist's active did not fire twice")
+	_expect(st_a.base_hp > healed or frozen.freeze_t > 0.0, "the second potion did not land")
+	_expect(hero.active_button, "the alchemist has no active button")
 
 
 # --- the Falconer (T9.2) -------------------------------------------------------------------
@@ -582,7 +603,15 @@ func _check_falconer() -> void:
 	prey.mark_t = 0.1
 	HeroPerks.marks_tick(st1, 1.0)
 	_expect(prey.mark == 1.0, "the mark did not run out")
-	_expect(not hero.active_button, "the falconer has an active button")
+	# the mark is the active: pressing it marks the nearest enemies now, three of them at level 7
+	var st_a := _sim(&"falconer", 7)
+	_clear(st_a)
+	var m1 := _enemy(st_a, 1.0)
+	var m2 := _enemy(st_a, 2.0, 1.0)
+	_expect(PlayerSim.activate(st_a), "the falconer's active did not fire")
+	_expect(m1.mark > 1.0 and m1.mark_t > 0.0, "the falconer's active marked nothing")
+	_expect(m2.mark > 1.0, "the falconer's active marked only one enemy at level 7")
+	_expect(hero.active_button, "the falconer has no active button")
 
 
 ## One sword hit's damage on one enemy, marked or not.
@@ -690,4 +719,15 @@ func _check_necromancer() -> void:
 		r.hero_kills += 1
 		HeroPerks.skeleton_kill(r)
 	_expect(HeroPerks.skeleton_count(r) == 0, "a rogue run raised skeletons")
-	_expect(not hero.active_button, "the necromancer has an active button")
+	# the cap is the rule; the active raises one on the spot and stops at the same cap
+	var st_a := _sim(&"necromancer", 7)
+	_expect(HeroPerks.skeleton_count(st_a) == 0, "the necromancer started with skeletons")
+	_expect(PlayerSim.activate(st_a), "the necromancer's active did not fire")
+	_expect(HeroPerks.skeleton_count(st_a) == 1, "the necromancer's active raised nothing")
+	for i in range(20):
+		st_a.player.active_cd = 0.0
+		PlayerSim.activate(st_a)
+	_expect(HeroPerks.skeleton_count(st_a) == 10, "the necromancer's active went past the cap")
+	st_a.player.active_cd = 0.0
+	_expect(not PlayerSim.activate(st_a), "the necromancer's active fired with the cap full")
+	_expect(hero.active_button, "the necromancer has no active button")
