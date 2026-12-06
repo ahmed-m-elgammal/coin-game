@@ -29,7 +29,7 @@ const WHITELIST := [
 	"wave", "waves_logged", "over", "outcome", "base_hp", "base_max", "castle_level", "coins",
 	"earned", "spent", "kills", "base_damage", "spawned", "spawned_kind", "bosses", "arrows", "boss_damage", "boss_damage_src", "cleave_multi",
 	"frozen", "barricade_blocks", "keg_damage", "peons_raised", "swings_stopped",
-	"upgrades_bought", "wave_stats",
+	"upgrades_bought", "nonlethal_damage", "nonlethal_hits", "first_hit_damage", "first_hit_count", "wave_stats",
 	"final_boss", "offers", "rerolls", "cards", "buildings", "helpers", "towers",
 	"enemies_live", "drops_live", "replay_hash", "ms", "us_per_step",
 	"hero", "hero_level", "levels", "tools", "pi",
@@ -201,6 +201,10 @@ func _run_case(path_or_id: String) -> int:
 	# first as a 13 point regression. A tenth by default, looser per case by `within_hp` when a
 	# card states a cost of its own.
 	var within_hp: float = float(case.get("within_hp", 0.10))
+	# What the castle half of a seed is judged on. "share" is the castle that survived, which is
+	# right for a card that costs nothing to play; "damage_taken" is what the castle was hit for,
+	# which is right for a card whose stated cost is castle health (T8.3, bloodPact).
+	var castle_on: String = String(case.get("castle_on", "share"))
 	# How many waves a seed may end below its reference where both sides lost. Two, the width the
 	# old median tolerance used, so a card that costs a seed two waves is a regression and not a tie.
 	var wave_floor: int = int(case.get("within_waves", 2))
@@ -246,13 +250,16 @@ func _run_case(path_or_id: String) -> int:
 		for i in range(runs.size()):
 			var mine: Dictionary = runs[i]
 			var theirs: Dictionary = reference[i] if i < reference.size() else {}
-			var judged: Dictionary = _judge_seed(mine, theirs, within_hp, wave_floor)
+			var judged: Dictionary = _judge_seed(mine, theirs, within_hp, wave_floor, castle_on)
 			level_rows.append(judged)
 			level_pass = level_pass and bool(judged["pass"])
 			print("bench_runner: case %s level %d seed %d: %d waves, castle %.0f of %.0f (%.0f%%) | reference %d waves, castle %.0f of %.0f (%.0f%%): %s on %s" % [
 				case_name, int(level), int(judged["seed"]), int(judged["case_wave"]), float(judged["case_hp"]), float(judged["case_max"]), float(judged["case_share"]) * 100.0,
 				int(judged["reference_wave"]), float(judged["reference_hp"]), float(judged["reference_max"]), float(judged["reference_share"]) * 100.0,
 				"ok" if bool(judged["pass"]) else "OUT", String(judged["judged_on"])])
+			if String(judged["judged_on"]) == "castle damage taken":
+				print("bench_runner: case %s level %d seed %d: castle took %.1f with the card, %.1f without, over the %d waves both played (needs at most %.2fx)" % [
+					case_name, int(level), int(judged["seed"]), float(judged["case_damage"]), float(judged["reference_damage"]), mini(int(judged["case_wave"]), int(judged["reference_wave"])), 1.0 + within_hp])
 		var failed: int = 0
 		for j in level_rows:
 			if not bool(j["pass"]):
@@ -273,23 +280,30 @@ func _run_case(path_or_id: String) -> int:
 			var m_field: String = String(measure.get("field", "kills"))
 			var m_per: String = String(measure.get("per_field", ""))
 			var m_min: float = float(measure.get("min_ratio", 0.0))
+			# A card that states a different share at each level gets a floor per level rather than
+			# one round figure under both of them (T8.3: goldFever pays 25% at level 1, 40% at 7).
+			var m_by_level: Dictionary = measure.get("min_ratio_by_level", {})
+			if m_by_level.has(str(int(level))):
+				m_min = float(m_by_level[str(int(level))])
 			var m_value: float = float(measure.get("min_value", 0.0))
 			var m_max: float = float(measure.get("max_ratio", 0.0))
 			var matched: bool = bool(measure.get("matched", false))
 			var unit: String = ("per %s" % m_per) if m_per != "" else "per wave"
+			var from_w: int = int(measure.get("from_wave", 1))
+			var to_w: int = int(measure.get("to_wave", 0))
 			if matched:
-				unit += " (waves both sides played)"
+				unit += (" (wave %d only)" % to_w if to_w > 0 and from_w == to_w else " (waves %d to %d)" % [from_w, to_w] if to_w > 0 else " (waves both sides played)")
 			var case_rate: float = 0.0
 			var ref_rate: float = 0.0
 			if matched:
-				var pair: Array = _matched(runs, reference, m_field, m_per)
+				var pair: Array = _matched(runs, reference, m_field, m_per, int(measure.get("from_wave", 1)), int(measure.get("to_wave", 0)))
 				case_rate = float(pair[0])
 				ref_rate = float(pair[1])
 			else:
 				case_rate = _rate(runs, m_field, m_per)
 				ref_rate = _rate(reference, m_field, m_per)
 			var ratio: float = case_rate / ref_rate if ref_rate > 0.0 else 0.0
-			var m_ok: bool = case_rate >= m_value and (m_min <= 0.0 or ratio >= m_min) and (m_max <= 0.0 or ratio <= m_max)
+			var m_ok: bool = case_rate >= m_value and (m_min <= 0.0 or ratio >= m_min - 1e-6) and (m_max <= 0.0 or ratio <= m_max + 1e-6)
 			all_pass = all_pass and m_ok
 			checks.append({"check": "%s %s at level %d is %.2f of the reference" % [m_field, unit, int(level), ratio], "value": snappedf(ratio, 0.001), "level": int(level), "pass": m_ok})
 			print("bench_runner: case %s level %d: %s %s %.3f with the card, %.3f without (%.2fx, needs %s%s%s), %s" % [
@@ -413,7 +427,7 @@ func _check_cases() -> int:
 ## to compare is the castle health they ended on, and on a seed where the waves differ the only
 ## honest comparison is won against lost. A median hides both of those, because half the runs on
 ## either side of the cliff land on a number no single run reached.
-func _judge_seed(mine: Dictionary, theirs: Dictionary, within_hp: float, floor_waves: int) -> Dictionary:
+func _judge_seed(mine: Dictionary, theirs: Dictionary, within_hp: float, floor_waves: int, castle_on: String = "share") -> Dictionary:
 	var my_wave: int = int(mine.get("waves_logged", 0))
 	var ref_wave: int = int(theirs.get("waves_logged", 0))
 	var my_hp: float = float(mine.get("base_hp", 0.0))
@@ -422,10 +436,17 @@ func _judge_seed(mine: Dictionary, theirs: Dictionary, within_hp: float, floor_w
 	var ref_max: float = maxf(float(theirs.get("base_max", 1.0)), 1.0)
 	var my_share: float = my_hp / my_max
 	var ref_share: float = ref_hp / ref_max
+	var my_dmg: float = _matched_sum(mine, theirs, "base_damage")
+	var ref_dmg: float = _matched_sum(theirs, mine, "base_damage")
 	var same: bool = my_wave == ref_wave
 	var ok: bool = false
 	var on: String = "castle share"
-	if same:
+	if castle_on == "damage_taken":
+		# A card whose cost is castle health pays it up front, so the share that survived reads its
+		# own price and not what it bought: what it bought is the damage the castle did not take.
+		on = "castle damage taken"
+		ok = my_dmg <= ref_dmg * (1.0 + within_hp)
+	elif same:
 		ok = my_share >= ref_share - within_hp
 	else:
 		on = "won or lost"
@@ -436,7 +457,22 @@ func _judge_seed(mine: Dictionary, theirs: Dictionary, within_hp: float, floor_w
 		"reference_wave": ref_wave, "reference_hp": snappedf(ref_hp, 0.1), "reference_max": snappedf(ref_max, 0.1),
 		"reference_share": snappedf(ref_share, 0.001),
 		"judged_on": on, "pass": ok,
+		"case_damage": snappedf(my_dmg, 0.1), "reference_damage": snappedf(ref_dmg, 0.1),
 	}
+
+
+## One run's per-wave field added up to the waves both runs played, so a castle judgement reads
+## the same stretch of the two runs instead of a short run's whole history against a long one's.
+func _matched_sum(run: Dictionary, other: Dictionary, field: String) -> float:
+	var ws: Dictionary = run.get("wave_stats", {})
+	var arr: Array = ws.get(field, [])
+	var ow: Dictionary = other.get("wave_stats", {})
+	var oarr: Array = ow.get(field, [])
+	var n: int = mini(arr.size(), oarr.size())
+	var total: float = 0.0
+	for i in range(n):
+		total += float(arr[i])
+	return total
 
 
 ## The median waves a set of runs logged. Even counts take the lower middle rounded towards it,
@@ -515,7 +551,8 @@ func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, dif
 	# The per-wave record a `matched` measure reads: one number a wave for each counter a card's
 	# claim can move, so a case can compare the waves both sides actually played instead of a rate
 	# over runs of different lengths (T8.3).
-	var wave_stats: Dictionary = {"earned": [], "spawned": [], "enemy_damage": [], "hits": [], "upgrades_bought": [], "upgrade_spend": []}
+	var wave_stats: Dictionary = {"earned": [], "spawned": [], "enemy_damage": [], "hits": [], "upgrades_bought": [], "upgrade_spend": [], "base_damage": [], "nonlethal_damage": [], "nonlethal_hits": [], "first_hit_damage": [], "first_hit_count": [],
+		"keg_damage": [], "frozen": [], "barricade_blocks": [], "peons_raised": [], "swings_stopped": [], "boss_damage": [], "kills": []}
 	for w in st.stats.waves:
 		var wrow: Dictionary = w
 		wave_stats["earned"].append(_sum(wrow.get("earned", {})))
@@ -524,6 +561,24 @@ func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, dif
 		wave_stats["hits"].append(float(wrow.get("hits", 0.0)))
 		wave_stats["upgrades_bought"].append(float(wrow.get("upgrades_bought", 0.0)))
 		wave_stats["upgrade_spend"].append(float((wrow.get("spent", {}) as Dictionary).get("upgrade", 0.0)))
+		wave_stats["base_damage"].append(float(wrow.get("base_damage", 0.0)))
+		wave_stats["nonlethal_damage"].append(float(wrow.get("nonlethal_damage", 0.0)))
+		wave_stats["nonlethal_hits"].append(float(wrow.get("nonlethal_hits", 0.0)))
+		wave_stats["first_hit_damage"].append(float(wrow.get("first_hit_damage", 0.0)))
+		wave_stats["first_hit_count"].append(float(wrow.get("first_hit_count", 0.0)))
+		for extra in ["keg_damage", "frozen", "barricade_blocks", "peons_raised", "swings_stopped", "boss_damage"]:
+			wave_stats[extra].append(float(wrow.get(extra, 0.0)))
+		wave_stats["kills"].append(_sum(wrow.get("kills", {})))
+		# every scalar counter the wave log carries, so a matched read can be recomputed from the
+		# output for any counter a measure names and not only the ones listed above
+		for k in wrow:
+			var key: String = String(k)
+			var v = wrow[k]
+			if typeof(v) != TYPE_INT and typeof(v) != TYPE_FLOAT:
+				continue
+			if not wave_stats.has(key):
+				wave_stats[key] = []
+			(wave_stats[key] as Array).append(float(v))
 	var row: Dictionary = {
 		"run": index, "seed": seed_value, "threat_tier": threat,
 		"difficulty": String(st.difficulty), "run_id": String(st.run_id),
@@ -537,7 +592,9 @@ func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, dif
 		"frozen": st.stats.frozen, "barricade_blocks": st.stats.barricade_blocks,
 		"keg_damage": snappedf(st.stats.keg_damage, 0.001), "peons_raised": st.stats.peons_raised,
 		"swings_stopped": st.stats.swings_stopped,
-		"upgrades_bought": st.stats.upgrades_bought, "wave_stats": wave_stats,
+		"upgrades_bought": st.stats.upgrades_bought,
+		"nonlethal_damage": st.stats.nonlethal_damage, "nonlethal_hits": st.stats.nonlethal_hits,
+		"first_hit_damage": st.stats.first_hit_damage, "first_hit_count": st.stats.first_hit_count, "wave_stats": wave_stats,
 		"spawned": st.stats.spawned, "spawned_kind": _clean(st.stats.spawned_kind),
 		"bosses": st.stats.bosses, "final_boss": st.stats.final_boss,
 		"offers": st.stats.offers, "rerolls": st.stats.rerolls, "cards": st.stats.cards_taken,
@@ -602,7 +659,7 @@ func _rate(runs: Array, field: String, per: String) -> float:
 ## reaches wave 20 carries bigger numbers in every wave than one that died at wave 12, and a deck
 ## is exactly what decides which of those a run does (T8.3).
 ## Returns [the case's value, the reference's value].
-func _matched(runs: Array, reference: Array, field: String, per: String) -> Array:
+func _matched(runs: Array, reference: Array, field: String, per: String, from_wave: int = 1, to_wave: int = 0) -> Array:
 	var mine: float = 0.0
 	var mine_div: float = 0.0
 	var theirs: float = 0.0
@@ -615,7 +672,10 @@ func _matched(runs: Array, reference: Array, field: String, per: String) -> Arra
 		var a_per: Array = a.get(per, []) if per != "" else []
 		var b_per: Array = b.get(per, []) if per != "" else []
 		var n: int = mini(a_field.size(), b_field.size())
-		for w in range(n):
+		if to_wave > 0:
+			n = mini(n, to_wave)
+		var first: int = maxi(0, from_wave - 1)
+		for w in range(first, n):
 			mine += float(a_field[w])
 			theirs += float(b_field[w])
 			if per != "":

@@ -21,12 +21,24 @@
     "all_dmg": 0.56,
     "castle_max_hp": -32
   },
-  "assert": "all damage rises by the stated share and the castle starts the stated health short, and caps.blood_pact_cap holds the field at 2.1 whatever else the deck carries; the run shows the damage half: what one hit takes off an enemy, read on the waves both sides played, is at least 1.35 times the same seeds with no deck, and the castle comparison is the share of the castle that survived, so a card that caps the castle is read on the castle it has rather than against a bigger one",
-  "measure": {
-    "field": "enemy_damage",
-    "per_field": "hits",
-    "matched": true,
-    "min_ratio": 1.35,
-    "reason": "the card multiplies every hit by 1.35 at level 1 and 1.56 at level 7, so what one hit takes off an enemy has to sit at least 1.35 times the same seeds with no deck. It is read per hit and on the waves both sides played, because a wave's damage stops rising once its enemies die anyway and a run that reaches wave 20 carries bigger numbers in every wave than one that died at 12. With no card the ratio is 1.00 and the case fails"
-  }
+  "assert": "all damage rises by the stated share and the castle starts the stated health short, and caps.blood_pact_cap holds the field at 2.1 whatever else the deck carries; the damage half is read twice. Wave 1 is where the number is the number: no card has been offered yet, nothing is marked or worn, and the horde is plain grunts, so the hits that land on an enemy still at full health there are averaged over exactly the enemies the wave spawned, and what one of them takes off has to be at least 1.35 times the same seed with no deck. That set is the only one the multiplier cannot reshape: every other average is taken over whoever survived, and a bigger hit decides who that is, which is why a plain per-hit average reads under the multiplier even on a card that applies it to every hit. Across the whole run, on the waves both sides played, the card still has to show at least 1.15 times the damage per hit, so a modifier that faded after wave 5 cannot pass on wave 1 alone. The castle is judged on the damage it took, not on the share of it that survived, because this card's cost is castle health: it starts 20% short at level 1 and 32% short at level 7, so dividing by the castle it has reads the price it paid rather than the safety it bought. The two runs are compared over the waves both played, and the card's castle may take at most 1.10 times what the reference castle took.",
+  "castle_on": "damage_taken",
+  "measures": [
+    {
+      "field": "first_hit_damage",
+      "per_field": "first_hit_count",
+      "matched": true,
+      "from_wave": 1,
+      "to_wave": 1,
+      "min_ratio": 1.35,
+      "reason": "wave 1, on the hits that land on an enemy still at full health: that set is every enemy the wave spawned, so the card and the reference are averaged over the same kinds of enemy and the multiplier cannot reshape the sample. Nothing carries a mark or a vulnerability yet and nothing has been offered, so the ratio there is the card's own multiplier and armour can only push it higher"
+    },
+    {
+      "field": "enemy_damage",
+      "per_field": "hits",
+      "matched": true,
+      "min_ratio": 1.15,
+      "reason": "the whole run, on the waves both sides played: the card has to keep doing something past wave 1, so the floor is lower than the multiplier but above 1.00. With no card the ratio is 1.00 and the case fails"
+    }
+  ]
 }

@@ -49,6 +49,19 @@ var swings_stopped: int = 0
 ## health they brought (T8.3, bloodPact).
 var enemy_damage: float = 0.0
 var hits: int = 0
+## The same two numbers over the hits that did not kill what they landed on. A killing hit carries
+## whatever the enemy had left rather than the damage it was dealt, so overkill sits inside the
+## plain average and pulls it towards 1.00 the smaller the horde is; a hit that leaves its target
+## standing carries the multiplier and nothing else (T8.3, bloodPact).
+var nonlethal_damage: float = 0.0
+var nonlethal_hits: int = 0
+## The same again over the hits that landed on an enemy still at full health, which is the one set
+## the multiplier cannot reshape: it is every enemy the wave spawned, whatever killed it and
+## however fast, so the card and the reference are averaged over the same kinds of enemy. Every
+## other average is taken over whoever survived, and the card's own damage decides who that is
+## (T8.3, bloodPact).
+var first_hit_damage: float = 0.0
+var first_hit_count: int = 0
 ## Upgrade plots the run completed, so a card that changes what an upgrade costs is read against
 ## what it paid for one and against how many it could buy (T8.3, foundations).
 var upgrades_bought: int = 0
@@ -96,6 +109,10 @@ func snapshot() -> SimStats:
 	s.swings_stopped = swings_stopped
 	s.enemy_damage = enemy_damage
 	s.hits = hits
+	s.nonlethal_damage = nonlethal_damage
+	s.nonlethal_hits = nonlethal_hits
+	s.first_hit_damage = first_hit_damage
+	s.first_hit_count = first_hit_count
 	s.upgrades_bought = upgrades_bought
 	s.offers = offers
 	s.rerolls = rerolls

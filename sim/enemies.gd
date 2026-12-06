@@ -162,6 +162,14 @@ static func damage_enemy(st: SimState, e: SimState.EnemyState, dmg: float, tower
 	# is read on, per hit rather than per wave (T8.3)
 	st.stats.enemy_damage += amount
 	st.stats.hits += 1
+	# a hit that leaves the enemy standing carries the deck's multiplier and nothing else, which
+	# is what a card that multiplies all damage is read on (T8.3)
+	if e.hp > amount:
+		st.stats.nonlethal_damage += amount
+		st.stats.nonlethal_hits += 1
+	if e.hp >= e.max_hp:
+		st.stats.first_hit_damage += amount
+		st.stats.first_hit_count += 1
 	if e.boss:
 		st.stats.add_boss_damage(source, amount)
 	e.hp -= amount

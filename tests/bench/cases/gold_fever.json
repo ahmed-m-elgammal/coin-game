@@ -21,13 +21,17 @@
     "loot": 0.4,
     "enemy_count": 0.4
   },
-  "assert": "coins per kill rise and so does the enemy count, both held by caps.loot_mult and caps.enemy_count_mult, and the run shows the loot half: coins earned a wave are at least 1.2 times the same seeds with no deck, read on the waves both sides played rather than over runs of different lengths, against 1.00 if the card were absent. The enemy_count half is not asserted here: read the same way it comes to 1.17 of the same seeds where the card states 1.25, which is recorded as a finding in TASKS.md T8.3",
+  "assert": "coins per kill rise and so does the enemy count, both held by caps.loot_mult and caps.enemy_count_mult, and the run shows the loot half: coins earned a wave are at least 1.25 times the same seeds with no deck at level 1 and 1.40 at level 7, read on the waves both sides played rather than over runs of different lengths, against 1.00 if the card were absent. The floors are the card's own numbers and not a round figure under them, and they are taken from the loot half: the card states +25% coins a kill at level 1 and +40% at level 7, and those are the two numbers the case holds the run to. The enemy_count half is not asserted here: read the same way it comes to 1.17 of the same seeds where the card states 1.25, which is recorded as a finding in TASKS.md T8.3",
   "measures": [
     {
       "field": "earned",
       "matched": true,
-      "min_ratio": 1.2,
-      "reason": "the card pays +25% coins a kill at level 1 and +40% at level 7, so the coins a wave brings in have to sit at least a fifth above the same seeds with no deck, read on the waves both sides played so a run that survives longer is not read as a card that pays more. With no card the ratio is 1.00 and the case fails"
+      "min_ratio": 1.25,
+      "min_ratio_by_level": {
+        "1": 1.25,
+        "7": 1.4
+      },
+      "reason": "the card pays +25% coins a kill at level 1 and +40% at level 7, so the coins a wave brings in have to sit at the card's own share above the same seeds with no deck, read on the waves both sides played so a run that survives longer is not read as a card that pays more. A floor below the card's own number cannot tell a card that pays from a deck that merely survives longer. With no card the ratio is 1.00 and the case fails"
     }
   ]
 }
