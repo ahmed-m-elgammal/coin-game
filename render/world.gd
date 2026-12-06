@@ -224,7 +224,7 @@ func attach(run: SimState) -> void:
 		rig._apply_viewport()
 	if _ground != null:
 		_ground.free()
-	_ground = StandIns.ground(bal.world_size, bal.world_play_radius, bal.world_clearing_radius)
+	_ground = StandIns.ground(bal.world_size, bal.world_play_radius, bal.world_clearing_radius, state.seed_value)
 	_ground.position = Vector3(bal.base_x, 0.0, bal.base_y)
 	board.add_child(_ground)
 	# the ground's dressing: tufts, flowers and mushrooms, drawn from the run's own seed so

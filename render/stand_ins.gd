@@ -802,36 +802,75 @@ static func hero(scene_path: String = "") -> Node3D:
 # Ground
 # =====================================================================================
 
-## The four ground discs, in the prototype's palette and radii from Balance. The kits have no
-## ground model, and the prototype draws its board the same way.
-static func ground(world_size: float, play_radius: float, clearing_radius: float) -> Node3D:
+## How far the ground's edges wander, and how wide the rim behind the clearing's fill is. The
+## prototype draws both from `blobPts` (view.ts): the clearing at radius cr with 0.35 jitter over
+## 28 points, the forest's inner edge at 0.6 over 40.
+const CLEARING_JITTER := 0.35
+const MEADOW_JITTER := 0.6
+const CLEARING_RIM := 0.25
+
+## The ground, in the prototype's palette and radii from Balance. The kits have no ground model,
+## and the prototype draws its board the same way: a base plane, then the forest's inner edge,
+## the clearing's rim and the clearing itself, each an irregular blob rather than a circle.
+##
+## The wobble is not decoration. A circle on a plane reads as a disc lying on a lawn; the
+## prototype's board reads as a clearing because its edge wanders and the rim behind it wanders
+## with it. `seed_value` is the run's seed, so a seed gives the same outline every time.
+static func ground(world_size: float, play_radius: float, clearing_radius: float,
+		seed_value: int = 0) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Ground"
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(world_size, world_size)
 	_disc(root, plane, FOREST, 0.0, 0.0, 0.0)
-	var meadow := CylinderMesh.new()
-	meadow.top_radius = play_radius + 1.5
-	meadow.bottom_radius = play_radius + 1.5
-	meadow.height = 0.004
-	meadow.radial_segments = 96
-	meadow.rings = 1
-	_disc(root, meadow, MEADOW, 0.0, 0.002, 0.0)
-	var dirt := CylinderMesh.new()
-	dirt.top_radius = clearing_radius + 0.25
-	dirt.bottom_radius = clearing_radius + 0.25
-	dirt.height = 0.004
-	dirt.radial_segments = 64
-	dirt.rings = 1
-	_disc(root, dirt, DIRT, 0.0, 0.006, 0.0)
-	var clearing := CylinderMesh.new()
-	clearing.top_radius = clearing_radius
-	clearing.bottom_radius = clearing_radius
-	clearing.height = 0.004
-	clearing.radial_segments = 64
-	clearing.rings = 1
-	_disc(root, clearing, CLEARING, 0.0, 0.010, 0.0)
+	var phase: float = float(absi(seed_value) % 628) * 0.01
+	_blob(root, play_radius + 1.5, MEADOW_JITTER, 40, phase + 3.1, MEADOW, 0.002)
+	_blob(root, clearing_radius + CLEARING_RIM, CLEARING_JITTER, 28, phase, DIRT, 0.006)
+	_blob(root, clearing_radius, CLEARING_JITTER, 28, phase, CLEARING, 0.010)
 	return root
+
+
+## One irregular flat disc: a fan from the centre out to `points` points round the edge, each
+## pushed in or out by two sine waves of different frequency, which is the prototype's outline.
+## The normal is written by hand and the material is drawn from both sides, so the ground cannot
+## go unlit or show a hole on a winding mistake.
+static func _blob(parent: Node3D, radius: float, jitter: float, points: int, phase: float,
+		colour: Color, y: float) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in range(points):
+		st.set_normal(Vector3.UP)
+		st.add_vertex(Vector3.ZERO)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(_blob_point(radius, jitter, float(k) / float(points) * TAU, phase))
+		st.set_normal(Vector3.UP)
+		st.add_vertex(_blob_point(radius, jitter, float(k + 1) / float(points) * TAU, phase))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _ground_material(colour)
+	mi.position = Vector3(0.0, y, 0.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+## A point on a blob's edge at angle `a`: the prototype's `blobPts` radius, two waves deep.
+static func _blob_point(radius: float, jitter: float, a: float, phase: float) -> Vector3:
+	var r: float = radius + sin(a * 3.0 + phase) * jitter + sin(a * 7.0 + phase * 2.0) * jitter * 0.5
+	return Vector3(cos(a) * r, 0.0, sin(a) * r)
+
+
+## A flat ground material drawn from both sides, so a fan triangle cannot vanish on a winding
+## mistake and the ground never shows a hole when the camera is low.
+static func _ground_material(colour: Color) -> StandardMaterial3D:
+	var key := "ground:" + colour.to_html(false)
+	var hit: StandardMaterial3D = _materials.get(key)
+	if hit != null:
+		return hit
+	var mat := _material(colour).duplicate() as StandardMaterial3D
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_materials[key] = mat
+	return mat
 
 
 # =====================================================================================

@@ -39,7 +39,7 @@ const PIXEL_SIZE := 0.0014
 ## How heavy the shadow behind a glyph is. A damage number wants a thick edge; a price is a
 ## small glyph and wants a shadow instead, so the two are set apart here.
 const OUTLINE_SIZE := 10
-const PAD_OUTLINE := 6
+const PAD_OUTLINE := 10
 ## A price is set at the size a damage number is and emboldened, because the prototype's cost
 ## is the heaviest thing on a plot: 16 px at weight 800 over an 11 px name.
 const PAD_FONT_SIZE := 42
@@ -48,8 +48,11 @@ const PAD_FONT_SIZE := 42
 ## from a `FontVariation` on the engine's fallback font until it is.
 const PAD_EMBOLDEN := 0.9
 ## The prototype's own pair for a price: gold, and green the moment the player can pay it.
-const PAD_COLOUR := Color(1.0, 0.827451, 0.301961, 1.0)
-const PAD_COLOUR_AFFORDABLE := Color(0.490196, 1.0, 0.478431, 1.0)
+## Both are driven above 1 so the tonemap lands them where the prototype's are: a 3D label takes
+## the scene's tone curve, and at the shipped ACES exposure the gold came out olive on gold.
+## Over-driving the colour is the label's own fix; the curve stays as the look asks.
+const PAD_COLOUR := Color(1.7, 1.5, 0.9, 1.0)
+const PAD_COLOUR_AFFORDABLE := Color(0.95, 1.75, 0.9, 1.0)
 
 ## One entry per pooled label.
 var _entries: Array = []
