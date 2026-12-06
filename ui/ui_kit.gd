@@ -126,9 +126,9 @@ static func label(text: String, size: int = SIZE_BODY, color: Color = PAPER) -> 
 const OUTLINE := Color(0.03, 0.05, 0.04, 0.92)
 const OUTLINE_PX := 5
 
-static func outlined(node: Label) -> Label:
-	node.add_theme_color_override("font_outline_color", OUTLINE)
-	node.add_theme_constant_override("outline_size", OUTLINE_PX)
+static func outlined(node: Label, colour: Color = OUTLINE, px: int = OUTLINE_PX) -> Label:
+	node.add_theme_color_override("font_outline_color", colour)
+	node.add_theme_constant_override("outline_size", px)
 	return node
 
 static func key_label(text_key: String, size: int = SIZE_BODY, color: Color = PAPER, params: Dictionary = {}) -> Label:

@@ -45,6 +45,23 @@ const CASTLE_MARK := 20
 const PAUSE_GLYPH := 26
 const PAUSE_BOX := 44.0
 
+## The bar's type, in design units. The purse is the number the player watches, so it is the
+## largest thing on the field; the castle count sits beside a bar carrying the same number and
+## can be smaller; the wave is one line in the middle.
+const COIN_SIZE := 30
+const CASTLE_SIZE := 20
+const WAVE_SIZE := 21
+
+## The outlines the bar's numbers carry: dark warm under the gold, dark green under the white.
+## Three pixels, because a scrim is a gradient and the ground under it changes.
+const OUTLINE_COIN := Color("#2A1A0C")
+const OUTLINE_FIELD := Color("#141A16")
+const OUTLINE_PX := 3
+
+## The health bar changes colour with the health: green while there is plenty, gold when it is
+## going, red only when the castle is nearly down. A red bar at full health reads as damage.
+const HP_BANDS := [UiKit.LEAF, UiKit.GOLD, UiKit.BLOOD]
+
 var _coins: Label = null
 var _wave: Label = null
 var _hp: Label = null
@@ -56,12 +73,16 @@ var _pause_btn: Button = null
 var _pause_menu: PauseMenu = null
 var _hp_box: Control = null
 var _scrim: TextureRect = null
+var _left_group: Control = null
+var _centre_group: Control = null
+var _right_group: Control = null
 
 var _coins_shown: float = -1.0
 var _last_coins_text: String = ""
 var _last_wave_text: String = ""
 var _last_hp_text: String = ""
 var _last_hp_frac: float = -1.0
+var _last_hp_band: int = -1
 var _last_base_hp: float = -1.0
 var _last_bosses: int = -1
 var _last_active_cd: int = -1
@@ -104,37 +125,39 @@ func _build_bar() -> void:
 	scrim.offset_bottom = SCRIM_HEIGHT
 	_scrim = scrim
 	add_child(scrim)
-	var top := UiKit.hbox(8)
+
+	var top := Control.new()
 	top.name = "TopBar"
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	top.offset_left = 0.0
-	top.offset_right = 0.0
-	top.offset_top = 0.0
 	top.offset_bottom = BAR_HEIGHT
-	top.alignment = BoxContainer.ALIGNMENT_BEGIN
 	add_child(top)
 
-	_coins = UiKit.outlined(UiKit.label(Loc.num(0.0), UiKit.SIZE_HEAD, UiKit.GOLD))
-	top.add_child(UiKit.stat(UiKit.ICON_COIN, _coins, null, COIN_MARK))
+	# left: the purse. Gold, because it is the number the player watches.
+	_coins = UiKit.outlined(UiKit.label(Loc.num(0.0), COIN_SIZE, UiKit.GOLD), OUTLINE_COIN, OUTLINE_PX)
+	_left_group = UiKit.stat(UiKit.ICON_COIN, _coins, null, COIN_MARK)
+	top.add_child(_left_group)
 
-	# the wave has no mark: the centre line says it in words, and the one glyph that could stand
-	# for it is a crowd of figures, which reads as people
-	_wave = UiKit.outlined(UiKit.key_label("hud.wave.count", UiKit.SIZE_BODY, UiKit.PAPER, {"n": 1, "total": 1}))
-	top.add_child(_wave)
+	# centre: the wave in words. It has no mark, because the one glyph that could stand for a
+	# wave is a crowd of figures and reads as people.
+	_centre_group = UiKit.vbox(2)
+	_centre_group.name = "Centre"
+	_centre_group.alignment = BoxContainer.ALIGNMENT_CENTER
+	_wave = UiKit.outlined(UiKit.key_label("hud.wave.count", WAVE_SIZE, UiKit.PAPER, {"n": 1, "total": 1}), OUTLINE_FIELD, OUTLINE_PX)
+	_wave.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_centre_group.add_child(_wave)
+	top.add_child(_centre_group)
 
-	_hp = UiKit.outlined(UiKit.key_label("hud.castle.hp", UiKit.SIZE_BODY, UiKit.PAPER, {"n": 1, "max": 1}))
-	_hp_bar = UiKit.bar(UiKit.BLOOD, 14)
+	# right: the castle and its bar, and the pause glyph past them
+	_right_group = UiKit.hbox(8)
+	_right_group.name = "Right"
+	_right_group.alignment = BoxContainer.ALIGNMENT_END
+	_hp = UiKit.outlined(UiKit.key_label("hud.castle.hp", CASTLE_SIZE, UiKit.PAPER, {"n": 1, "max": 1}), OUTLINE_FIELD, OUTLINE_PX)
+	_hp_bar = UiKit.bar(UiKit.LEAF, 14)
 	_hp_bar.custom_minimum_size = Vector2(64.0, 14.0)
 	_hp_box = _hp_bar
-	_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var castle := UiKit.stat(UiKit.ICON_CASTLE, _hp, _hp_bar, CASTLE_MARK, 6, true)
-	castle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(castle)
-
-	var spacer := Control.new()
-	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(spacer)
+	_right_group.add_child(castle)
 
 	# pause: the glyph and nothing else, inside a box that keeps the touch target the glyph is
 	# too small to be on its own
@@ -154,30 +177,51 @@ func _build_bar() -> void:
 	glyph.offset_bottom = PAUSE_GLYPH * 0.5
 	_pause_btn.add_child(glyph)
 	_pause_btn.pressed.connect(func(): _pause_menu.open())
-	top.add_child(_pause_btn)
+	_right_group.add_child(_pause_btn)
+	top.add_child(_right_group)
+
 	resized.connect(_fit_bar)
 	_fit_bar()
 	_fit_bar.call_deferred()
 
 
-## A narrow screen drops the health bar (the number beside it says the same thing) so the
-## numbers and the pause button are never clipped.
+## Places the three groups: the purse against the left edge, the castle and the pause against
+## the right, and the wave on the middle of the screen rather than on the middle of whatever is
+## left over, which is the difference between a scoreboard and a toolbar. Runs again whenever a
+## number changes width, because the groups are sized to their own contents.
 func _fit_bar() -> void:
-	# the scrim runs from the top of the screen, not from the top of the safe area: started at the
-	# safe area it ends in a hard line under the notch, which is the one thing a scrim must not do
+	# the scrim reaches the edges of the screen, not the edges of the safe area: inset to the
+	# safe area it stops short on all four sides, and a scrim that stops short is a panel
 	if _scrim != null:
-		# the scrim reaches the edges of the screen, not the edges of the safe area: inset to the
-		# safe area it stops short on all four sides, and a scrim that stops short is a panel
 		var inset := global_position
 		var right := get_viewport_rect().size.x - (inset.x + size.x)
 		_scrim.offset_left = -inset.x
 		_scrim.offset_right = right
 		_scrim.offset_top = -inset.y
 		_scrim.offset_bottom = SCRIM_HEIGHT - inset.y
-	var narrow := size.x < 520.0
+	for pair in [[_left_group, Control.PRESET_CENTER_LEFT],
+			[_centre_group, Control.PRESET_CENTER_TOP],
+			[_right_group, Control.PRESET_CENTER_RIGHT]]:
+		var group: Control = pair[0]
+		if group == null:
+			continue
+		group.size = group.get_combined_minimum_size()
+		group.set_anchors_and_offsets_preset(pair[1])
 	if _hp_bar != null:
-		_hp_bar.visible = not narrow
-		_hp_bar.custom_minimum_size.x = 64.0
+		_hp_bar.visible = size.x >= 520.0
+
+
+## The bar's colour is the health's. A red bar at full health reads as damage, so red is the
+## last band only.
+func _tint_hp_bar(band: int) -> void:
+	if _hp_bar == null:
+		return
+	var box := _hp_bar.get_theme_stylebox("fill") as StyleBoxFlat
+	if box == null:
+		return
+	var colour: Color = HP_BANDS[clampi(band, 0, HP_BANDS.size() - 1)]
+	if box.bg_color != colour:
+		box.bg_color = colour
 
 
 func _build_pause() -> void:
@@ -222,6 +266,8 @@ func _sync(st: SimState, delta: float = 1.0 / 60.0) -> void:
 		_last_coins_text = coins_text
 		_coins.text = coins_text
 		writes += 1
+		# the purse is the widest thing on the bar, so a digit more or less moves the groups
+		_fit_bar()
 	_sync_active(st)
 	_sync_build(st)
 	var wave_text: String = Loc.key("hud.wave.count", {"n": st.wave, "total": st.waves_total})
@@ -238,6 +284,11 @@ func _sync(st: SimState, delta: float = 1.0 / 60.0) -> void:
 	if not is_equal_approx(frac, _last_hp_frac):
 		_last_hp_frac = frac
 		_hp_bar.value = frac
+		# green while there is plenty, gold when it is going, red only when it is nearly down
+		var band: int = 0 if frac > 0.5 else (1 if frac > 0.25 else 2)
+		if band != _last_hp_band:
+			_last_hp_band = band
+			_tint_hp_bar(band)
 	# the two haptics the port plan names: the castle taking damage, and a boss going down
 	if _last_base_hp >= 0.0 and st.base_hp < _last_base_hp - 0.001:
 		_vibrate(false)
@@ -327,6 +378,7 @@ func _on_run_started(st: SimState) -> void:
 	_last_hp_frac = -1.0
 	_last_base_hp = -1.0
 	_last_bosses = -1
+	_last_hp_band = -1
 	visible = true
 	_sync(st)
 
