@@ -28,13 +28,15 @@ signal tapped(at: Vector2)
 const REST_MARGIN := Vector2(150.0, 150.0)
 ## Below this fraction of the radius the stick reads as zero, so a resting thumb cannot walk.
 const DEAD_ZONE := 0.15
-## How fast the ring comes up, and what it shows at rest. Nothing: the prototype draws no stick
-## until a finger lands, and the ring is a mark for the thumb rather than a thing standing on
-## the screen. It used to stay at full alpha after the first drag, which left a 50% white circle
-## painted on the field for the rest of the run; it now fades out again when the thumb lifts.
-## The base does not move, so the place a thumb learned is still the place it comes back to.
+## How fast the ring comes up, and what it shows at rest. The prototype draws no stick until a
+## finger lands, and the ring is a mark for the thumb rather than a thing standing on the screen.
+## It used to stay at full alpha after the first drag, which left a 50% white circle painted on
+## the field for the rest of the run. Now it is full alpha only while a thumb is down, a faint
+## hint at 0.25 until the player has steered once (so a new player can find the control), and
+## nothing at all after that. The base does not move, so the place a thumb learned is the place
+## it comes back to.
 const FADE_RATE := 8.0
-const IDLE_ALPHA := 0.0
+const IDLE_ALPHA := 0.25
 ## The prototype's stick (`input.ts` `JOY_RADIUS`, `#joy` in `style.css`) is a 100 px circle
 ## in a 375 px wide window: a 3 px white edge at 50% over a 12% black, with a knob at 40% of
 ## the radius in white at 60%. The project's design width is 540, so every number here is the
@@ -61,6 +63,9 @@ var dir := Vector2.ZERO
 var _touch_index := -1
 var _keys_held := false
 var _active := false
+## Has the player steered once yet? Until they have, the ring shows a faint hint at rest; after
+## that, rest means nothing on screen.
+var _seen := false
 var _dragged := false
 var _base := Vector2.ZERO
 var _origin := Vector2.ZERO
@@ -88,7 +93,7 @@ func _process(delta: float) -> void:
 		_set_dir(Vector2.ZERO)
 		_reset_rest()
 	_apply_keys()
-	var want: float = 1.0 if _active else IDLE_ALPHA
+	var want: float = 1.0 if _active else (IDLE_ALPHA if not _seen else 0.0)
 	if is_equal_approx(_alpha, want):
 		return
 	_alpha = lerpf(_alpha, want, minf(1.0, delta * FADE_RATE))
@@ -184,6 +189,8 @@ func _update(at: Vector2) -> void:
 		value = Vector2.ZERO
 	else:
 		_dragged = true
+		# the hint has done its job: from here on the ring only appears under a thumb
+		_seen = true
 	_set_dir(value)
 	queue_redraw()
 
