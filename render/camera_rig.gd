@@ -5,7 +5,8 @@
 ## the rig, which is the prototype's 45 degree yaw and 39.5 degree elevation. Projection is
 ## orthogonal with KEEP_HEIGHT, and size = 2 * half_h with half_h = max(6.5, 5.2 * h / w),
 ## recomputed on every viewport resize, so portrait keeps a minimum width instead of cropping
-## the pad ring.
+## the pad ring. A run's zoom is applied on top of that size but capped so the design width is
+## always in view (`zoom_for_viewport`): an uncapped zoom crops the clearing on a phone.
 ##
 ## The rig also owns the screen to world conversion, because the camera is the only thing that
 ## knows the yaw. Port plan 2.4 says the prototype's three lines of trig become one line here.
@@ -148,4 +149,20 @@ static func screen_to_world_dir(cam: Camera3D, screen_dir: Vector2) -> Vector3:
 
 
 func _apply_viewport() -> void:
-	camera.size = size_for_viewport(get_viewport().get_visible_rect().size) / zoom
+	var vp := get_viewport().get_visible_rect().size
+	camera.size = size_for_viewport(vp) / zoom_for_viewport(vp, zoom)
+
+
+## The zoom the rig can actually use at a viewport size.
+##
+## `size_for_viewport` already keeps the design width on a portrait screen, and the zoom is
+## applied on top of it, so a run zoom above 1 crops the view narrower than the design width:
+## at 400x667 a zoom of 1.4 shows 7.4 world units of width where the clearing is 12.4 across,
+## which is the whole board cut off on both sides. The zoom is therefore capped at the value
+## that still shows the design width, so a portrait phone keeps the prototype's framing and a
+## landscape window keeps the run zoom it asked for.
+static func zoom_for_viewport(viewport: Vector2, requested: float) -> float:
+	if viewport.x <= 0.0 or viewport.y <= 0.0:
+		return requested
+	var half_w: float = size_for_viewport(viewport) * 0.5 * viewport.x / viewport.y
+	return minf(requested, half_w / PORTRAIT_HALF_WIDTH)

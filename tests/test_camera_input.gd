@@ -35,6 +35,7 @@ func _process(_delta: float) -> bool:
 	var camera := Camera3D.new()
 	get_root().add_child(camera)
 	_check_framing()
+	_check_zoom_cap()
 	_check_prototype_equivalence(camera)
 	_check_yaw_invariance(camera)
 	_check_magnitude(camera)
@@ -53,6 +54,21 @@ func _check_framing() -> void:
 	_expect(Rig.size_for_viewport(Vector2(720, 720)), 13.0, "square viewport uses the floor")
 	# a degenerate viewport must not produce a zero size
 	_expect(Rig.size_for_viewport(Vector2.ZERO), 13.0, "degenerate viewport falls back")
+
+
+## The run zoom may not crop the design width. `size_for_viewport` keeps half_w at 5.2 on a
+## portrait screen and the zoom divides that away, so a zoom above 1 shows less than the design
+## width: at 400x667 (the design viewport of a 702x1170 phone) a zoom of 1.4 shows 7.4 units
+## where the clearing is 12.4 across. The cap is the zoom that still shows 5.2 half-units.
+func _check_zoom_cap() -> void:
+	_expect(Rig.zoom_for_viewport(Vector2(400, 667), 1.4), 1.0, "a phone in portrait caps the run zoom at 1.0")
+	_expect(Rig.zoom_for_viewport(Vector2(375, 812), 1.4), 1.0, "a taller phone caps at 1.0 too")
+	_expect(Rig.zoom_for_viewport(Vector2(1280, 720), 1.4), 1.4, "landscape keeps the run zoom")
+	_expect(Rig.zoom_for_viewport(Vector2(2560, 1080), 1.4), 1.4, "an ultrawide keeps the run zoom")
+	# 720x720: half_h 6.5 from the floor, half_w 6.5, so the cap is 6.5 / 5.2 = 1.25
+	_expect(Rig.zoom_for_viewport(Vector2(720, 720), 1.4), 1.25, "a square viewport caps at 1.25")
+	_expect(Rig.zoom_for_viewport(Vector2(1280, 720), 0.95), 0.95, "a zoom below 1 is never raised")
+	_expect(Rig.zoom_for_viewport(Vector2.ZERO, 1.4), 1.4, "degenerate viewport falls back")
 
 
 ## The prototype's screenToWorld() (src/main.ts), kept verbatim in shape so the comparison is
