@@ -95,7 +95,11 @@ func _ready() -> void:
 	set_physics_process(true)
 	_resolve()
 	if rig != null:
-		rig.frame_top = Hud.BAR_HEIGHT + SafeArea.MIN_MARGIN
+		# The board is framed on the middle of the view, as the prototype frames it. The rig used
+		# to slide its target down by the HUD bar, which at a phone's aspect put a band of empty
+		# ground above the castle; the bar sits over the top of the view instead, and the safe
+		# area keeps the HUD itself clear of a notch.
+		rig.frame_top = 0.0
 	_game = get_node_or_null("/root/Game")
 	var touch: Node = stick()
 	if touch != null:

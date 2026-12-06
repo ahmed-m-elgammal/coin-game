@@ -544,18 +544,14 @@ func _check_float_pop() -> void:
 	layer.free()
 
 
-## The camera frames its target below the HUD bar: the ground shift is up the far diagonal and
-## its size is half the bar's share of the view, in ground units.
+## The camera frames its target on the middle of the view, as the prototype does: the world hands
+## the rig no bar offset, so the ground shift is zero, and the camera's size is the viewport's
+## framing with the run zoom capped so the design width stays in view.
 func _check_frame_drop() -> void:
 	var rig: CameraRig = world.rig
-	_check(rig.frame_top > Hud.BAR_HEIGHT, "the world gives the rig the HUD bar's height (%.1f)" % rig.frame_top)
-	var shift: Vector3 = rig._frame_shift()
-	var view_h: float = rig.get_viewport().get_visible_rect().size.y
-	var want: float = 0.5 * rig.frame_top / view_h * rig.camera.size / (CameraRig.OFFSET.y / CameraRig.OFFSET.length())
-	_check(absf(shift.length() - want) < 1e-4, "the shift is %.4f ground units, wanted %.4f" % [shift.length(), want])
-	_check(shift.x < 0.0 and shift.z < 0.0 and is_equal_approx(shift.x, shift.z), "the shift runs up the far diagonal")
-	_check(is_equal_approx(rig.zoom, world.state.bal.run_camera_zoom), "the run's camera is at Balance.run_camera_zoom (%.2f)" % rig.zoom)
-	var saved: float = rig.frame_top
-	rig.frame_top = 0.0
+	_check(rig.frame_top == 0.0, "the world frames the board on the middle of the view (%.1f)" % rig.frame_top)
 	_check(rig._frame_shift() == Vector3.ZERO, "with no bar the rig frames on the middle")
-	rig.frame_top = saved
+	var vp: Vector2 = rig.get_viewport().get_visible_rect().size
+	var want_size: float = CameraRig.size_for_viewport(vp) / CameraRig.zoom_for_viewport(vp, world.state.bal.run_camera_zoom)
+	_check(absf(rig.camera.size - want_size) < 1e-4, "the camera size is %.4f, wanted %.4f" % [rig.camera.size, want_size])
+	_check(rig.zoom == world.state.bal.run_camera_zoom, "the run's camera is at Balance.run_camera_zoom (%.2f)" % rig.zoom)
