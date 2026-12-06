@@ -78,6 +78,7 @@ var _hut_level := -1
 var _kennel: Node3D = null
 var _kennel_level := -1
 var _ground: Node3D = null
+var _clutter: Clutter = null
 var _accum := 0.0
 var _dir := Vector2.ZERO
 var _steer := PackedFloat64Array([0.0, 0.0])
@@ -226,6 +227,14 @@ func attach(run: SimState) -> void:
 	_ground = StandIns.ground(bal.world_size, bal.world_play_radius, bal.world_clearing_radius)
 	_ground.position = Vector3(bal.base_x, 0.0, bal.base_y)
 	board.add_child(_ground)
+	# the ground's dressing: tufts, flowers and mushrooms, drawn from the run's own seed so
+	# the same seed gives the same field. Render only, nothing solid, nothing in the run.
+	if _clutter != null:
+		_clutter.free()
+	_clutter = Clutter.new()
+	_clutter.name = "Clutter"
+	board.add_child(_clutter)
+	_clutter.build(bal, state.seed_value)
 	scenery.build(state.props, bal, perf)
 	enemies.setup(perf, state.enemy_defs, state.bal.enemy_hit_flash, state.bal.hit_tint_strength,
 			state.bal.enemy_lunge_cast, state.bal.enemy_heal_flash)
