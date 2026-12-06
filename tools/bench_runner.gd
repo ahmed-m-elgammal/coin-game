@@ -28,6 +28,7 @@ const WHITELIST := [
 	"run", "seed", "threat_tier", "difficulty", "run_id", "deck", "steps", "ticks", "sim_time",
 	"wave", "waves_logged", "over", "outcome", "base_hp", "base_max", "castle_level", "coins",
 	"earned", "spent", "kills", "base_damage", "spawned", "spawned_kind", "bosses", "arrows", "boss_damage", "boss_damage_src", "cleave_multi",
+	"frozen", "barricade_blocks", "keg_damage", "peons_raised", "swings_stopped",
 	"final_boss", "offers", "rerolls", "cards", "buildings", "helpers", "towers",
 	"enemies_live", "drops_live", "replay_hash", "ms", "us_per_step",
 	"hero", "hero_level", "levels", "tools", "pi",
@@ -37,6 +38,14 @@ var _args: Dictionary = {}
 ## A boss mechanic a case puts on the final boss of its own runs ("boss_mechanic"), so a mechanic
 ## can be benched without a tier file that states it. The reference runs never carry it.
 var _boss_mechanic: Mechanic = null
+## Set from the case's `press` line by `_run_case`: when it is "useful" the bench player presses
+## a tool only at a moment the press would land (`Tools.would_land`), which is what a case that
+## measures an effect needs. Both sides of the case get the same player, so the only thing that
+## differs between them is the tool (T10.2).
+var _tools_useful: bool = false
+## The tools a run must not buy: a tool case's reference is the same run with the tool in the row
+## and not a charge to buy, so it is the run with the tool not bought and nothing else moved.
+var _unbuy: Array = []
 
 
 func _init() -> void:
@@ -176,8 +185,14 @@ func _run_case(path_or_id: String) -> int:
 			return 2
 
 	var reference: Array = []
+	# A case that measures a tool's effect asks for the player that presses when the press would
+	# land, and for a reference that is this same run with the tool unbought: the deck, the seeds
+	# and the player are the same on both sides, so the counter difference is the tool's.
+	_tools_useful = String(case.get("press", "")) == "useful"
+	_unbuy = tool_ids.duplicate()
 	for s in seeds:
-		reference.append(_run(0, int(s), threat, reference_deck, steps, difficulty, run_id, {}, hero_id, hero_level))
+		reference.append(_run(0, int(s), threat, reference_deck, steps, difficulty, run_id, {}, hero_id, hero_level, null, tool_ids))
+	_unbuy = []
 	var reference_waves: int = _median_waves(reference)
 	# How much of the castle a seed may end below its reference and still count as the same run,
 	# as a share and never as a number of points: a card may change the castle's own maximum, and
@@ -449,6 +464,10 @@ func _mechanic_from(spec: Dictionary) -> Mechanic:
 
 func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, difficulty: String = "normal", run_id: String = "threat", levels: Dictionary = {}, hero_id: StringName = &"", hero_level: int = 1, bal: Balance = null, tools: Array = []) -> Dictionary:
 	var st: SimState = Sim.create(seed_value, threat, deck, bal, StringName(difficulty), StringName(run_id), null, levels, hero_id, hero_level, tools)
+	st.tools_useful = _tools_useful
+	for id in _unbuy:
+		if st.tool_charges.has(id):
+			st.tool_charges[id] = 0
 	if _boss_mechanic != null:
 		var heavy: BossDef = (st.boss_def.duplicate() as BossDef) if st.boss_def != null else BossDef.new()
 		heavy.mechanic = _boss_mechanic
@@ -476,6 +495,9 @@ func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, dif
 		"earned": _clean(st.stats.earned), "spent": _clean(st.stats.spent),
 		"kills": _clean(st.stats.kills), "base_damage": st.stats.base_damage, "arrows": st.stats.arrows,
 		"boss_damage": snappedf(st.stats.boss_damage, 0.001), "boss_damage_src": _clean(st.stats.boss_damage_src), "cleave_multi": st.stats.cleave_multi,
+		"frozen": st.stats.frozen, "barricade_blocks": st.stats.barricade_blocks,
+		"keg_damage": snappedf(st.stats.keg_damage, 0.001), "peons_raised": st.stats.peons_raised,
+		"swings_stopped": st.stats.swings_stopped,
 		"spawned": st.stats.spawned, "spawned_kind": _clean(st.stats.spawned_kind),
 		"bosses": st.stats.bosses, "final_boss": st.stats.final_boss,
 		"offers": st.stats.offers, "rerolls": st.stats.rerolls, "cards": st.stats.cards_taken,

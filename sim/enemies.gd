@@ -147,13 +147,16 @@ static func apply_hit(st: SimState, e: SimState.EnemyState, dmg: float, source: 
 	return through
 
 
+## The one damage path. Returns the damage that landed on this enemy, after the cards and the
+## armour have had their say, so a caller that needs to count what it did (the Powder Keg, T10.2)
+## reads it here instead of working it out from a health difference.
 static func damage_enemy(st: SimState, e: SimState.EnemyState, dmg: float, tower, source: String,
-		damage_mod: StringName = &"", boss_mod: StringName = &"") -> void:
+		damage_mod: StringName = &"", boss_mod: StringName = &"") -> float:
 	if e.dead:
-		return
+		return 0.0
 	var amount: float = card_damage(st, e, dmg, source, damage_mod, boss_mod, tower)
 	if amount <= 0.0:
-		return
+		return 0.0
 	amount = apply_hit(st, e, amount, source)
 	if e.boss:
 		st.stats.add_boss_damage(source, amount)
@@ -164,6 +167,7 @@ static func damage_enemy(st: SimState, e: SimState.EnemyState, dmg: float, tower
 	elif not e.boss:
 		# the shove the flash comes with; update_enemies delivers it (Balance.enemy_knockback)
 		e.kick = st.bal.enemy_knockback
+	return amount
 
 
 ## The mage: every few seconds it heals the enemies near it, itself included. The share of
@@ -326,7 +330,16 @@ static func update_enemies(st: SimState, dt: float) -> void:
 			# a truce: they reach the wall and stand at it, and nothing is swung
 			e.attacking = st.truce_t <= 0.0
 			if not e.attacking:
+				# the swing the castle did not take, counted on the enemy's own clock: it stands
+				# at the gate for as long as the truce runs and every interval it would have
+				# swung in is one hit the castle never took (T10.2). The clock is separate from
+				# `atk`, so the truce does not move when the next real swing lands.
+				e.held += dt
+				if e.held >= e.atk_rate:
+					e.held -= e.atk_rate
+					st.stats.swings_stopped += 1
 				continue
+			e.held = 0.0
 			# whoever attacks the castle burns under the oil card, a fraction of a warrior's
 			# health per second
 			var oil: float = st.mods.get_field(&"wall_burn")
@@ -402,6 +415,8 @@ static func update_enemies(st: SimState, dt: float) -> void:
 		# flyers pass over
 		if e.fly == 0.0:
 			SimCollision.avoid_solids(st.solids, e, e.r * bal.enemy_avoid_scale, dx / d, dy / d, sp * dt, 1 if e.id % 2 else -1)
+			if not st.tool_solids.is_empty():
+				_count_barricade(st, e)
 	# simple separation
 	var es: Array = st.enemies
 	var n: int = es.size()
@@ -475,3 +490,17 @@ static func update_enemies(st: SimState, dt: float) -> void:
 				st.enemies[write] = e
 			write += 1
 	st.enemies.resize(write)
+
+
+## The body-steps a barricade stands in the way of, counted where the horde meets the wall. The
+## test is the one `SimCollision.avoid_solids` pushes a body out with, so a body the wall is
+## turning aside is a body this counts and one walking past it is not (T10.2). Nothing is
+## counted on a run with no barricade standing, which is the reference a tool case is read
+## against.
+static func _count_barricade(st: SimState, e: SimState.EnemyState) -> void:
+	var reach: float = e.r * st.bal.enemy_avoid_scale
+	for b in st.tool_solids:
+		var s: SimState.SolidState = b["solid"]
+		if SimCollision.dist(e.x, e.y, s.x, s.y) <= s.r + reach + 1e-4:
+			st.stats.barricade_blocks += 1
+			return

@@ -117,6 +117,52 @@ static func can_buy(st: SimState, def: ToolDef) -> bool:
 	return within_spend_share(st.bal, spent_on_tools(st) + price, income_of(st))
 
 
+## Whether a press of this tool would do what the tool says it does, right now: something inside
+## the freeze's radius, something inside the blast, a body the wall would be in the way of, room
+## under `conscript_max` for a peon, an enemy already at the gate for a truce, a castle with a
+## scratch on it for a heal. Every test is the effect's own radius or the rule the effect lands
+## on, so nothing here is a number of its own. The bench player presses a tool only when this is
+## true, which is how a player uses an instant, and the only way a run can show what the press
+## did (T10.2).
+static func would_land(st: SimState, def: ToolDef) -> bool:
+	if def == null or def.effect == null or st.player == null:
+		return false
+	var e: ToolEffect = def.effect
+	var level7: bool = st.hero_level >= st.bal.hero_active_level
+	var magnitude: float = e.magnitude_l7 if level7 else e.magnitude_l1
+	match e.kind:
+		ToolEffect.Kind.HEAL:
+			return st.base_hp < st.base_max
+		ToolEffect.Kind.FREEZE, ToolEffect.Kind.BARRICADE:
+			# both land on whatever stands inside their own radius of the player
+			for enemy in st.enemies:
+				if SimCollision.dist(enemy.x, enemy.y, st.player.x, st.player.y) <= magnitude:
+					return true
+			return false
+		ToolEffect.Kind.BLAST:
+			for enemy in st.enemies:
+				if SimCollision.dist(enemy.x, enemy.y, st.player.x, st.player.y) <= st.bal.tool_blast_radius:
+					return true
+			return false
+		ToolEffect.Kind.CONSCRIPT:
+			var have: int = 0
+			for h in st.helpers:
+				if h.kind == &"peon" and h.conscripted:
+					have += 1
+			return have < st.bal.conscript_max
+		ToolEffect.Kind.TRUCE:
+			# the gate is worth shutting when somebody is already at it, which is the test the
+			# enemy's own swing makes; a burrower waiting under the ground is not
+			for enemy in st.enemies:
+				if enemy.submerged:
+					continue
+				var box: float = maxf(absf(enemy.x - st.bal.base_x), absf(enemy.y - st.bal.base_y))
+				if box < st.bal.castle_half + enemy.r + st.bal.enemy_castle_pad:
+					return true
+			return false
+	return false
+
+
 ## Buys one charge: the coins leave, the charge is spent, the effect lands, and the spend is
 ## recorded under "tool" so the bench can assert the share. False when it cannot be bought.
 static func buy(st: SimState, def: ToolDef) -> bool:
@@ -144,13 +190,18 @@ static func apply(st: SimState, def: ToolDef) -> void:
 			for enemy in st.enemies:
 				if SimCollision.dist(enemy.x, enemy.y, st.player.x, st.player.y) <= magnitude:
 					enemy.freeze_t = maxf(enemy.freeze_t, duration)
+					# the enemy this charge held still: the number the Frost Flask case reads, and
+					# 0 on a run that never bought the tool (T10.2)
+					st.stats.frozen += 1
 		ToolEffect.Kind.BLAST:
 			# the keg bursts where the player stands: every enemy inside the blast radius takes
 			# the effect's own damage through the one damage path, so armour and kills count
 			var blast: float = st.bal.tool_blast_radius
 			for enemy in st.enemies.duplicate():
 				if SimCollision.dist(enemy.x, enemy.y, st.player.x, st.player.y) <= blast:
-					Enemies.damage_enemy(st, enemy, magnitude, null, "tool")
+					# what the burst took off it, as the damage path reports it, so the counter is
+					# the damage that landed and not the damage that was aimed (T10.2)
+					st.stats.keg_damage += Enemies.damage_enemy(st, enemy, magnitude, null, "tool")
 		ToolEffect.Kind.BARRICADE:
 			# a ring of solid the enemies have to walk around, for as long as the effect says;
 			# it goes into `solids`, so every body avoids it through the one collision path
@@ -161,7 +212,7 @@ static func apply(st: SimState, def: ToolDef) -> void:
 			st.solids.append(wall)
 			st.tool_solids.append({"solid": wall, "left": duration})
 		ToolEffect.Kind.CONSCRIPT:
-			Helpers.conscript(st, int(round(magnitude)))
+			st.stats.peons_raised += Helpers.conscript(st, int(round(magnitude)))
 		ToolEffect.Kind.TRUCE:
 			st.truce_t = maxf(st.truce_t, duration)
 	if duration > 0.0:

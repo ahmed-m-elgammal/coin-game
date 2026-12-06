@@ -12,10 +12,16 @@
   "seeds": [
     1
   ],
+  "press": "useful",
   "share": {
     "field": "tool",
     "min": 0.035,
     "max": 0.07
   },
-  "assert": "a run with no deck and only the Powder Keg buys it and it lands its effect (bursts where the player stands), and what it spends on the tool stays between 3.5% and 7% of the run's income (ARCHITECTURE 5.9, V13)"
+  "measure": {
+    "field": "keg_damage",
+    "min_value": 2.5,
+    "reason": "the keg's damage to what it burst on is what the burst is for, so the run counts the damage the blast path took off the enemies inside Balance's blast radius: each of the two charges has to burst on at least one enemy at the effect's own 25, which is 50 over the twenty-wave run and 2.5 a wave, and the same run with the tool unbought reads 0.00"
+  },
+  "assert": "a run with no deck and only the Powder Keg buys it and it lands its effect: the run counts the damage the burst took off the enemies inside its radius, through the one damage path, and each of its two charges bursts on at least one enemy at the effect's own level 1 damage, so keg damage per wave is at least 2.5, against 0.00 on the same seed with the keg unbought. What it spends on the tool stays between 3.5% and 7% of the run's income (ARCHITECTURE 5.9, V13)"
 }

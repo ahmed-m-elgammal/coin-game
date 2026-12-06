@@ -26,6 +26,23 @@ var cleave_multi: int = 0
 ## Arrows a tower put in the air, one per shot spawned. A volley is what Arrow Rain adds, so this
 ## is the counter a card that fires more arrows moves (T8.3).
 var arrows: int = 0
+## The five tools, one counter each, so a case can read what a bought charge did instead of what
+## it cost (T10.2). Every one of them is 0 on a run that never bought the tool, which is the
+## reference each tool's case is measured against.
+##
+## Enemies a Frost Flask held still: one per enemy inside the flask's radius when it went off.
+var frozen: int = 0
+## Body-steps a Barricade stood in the way of, counted where the horde meets the wall. A wall
+## nobody walks into is a wall that did nothing, and this reads 0.
+var barricade_blocks: int = 0
+## Damage the Powder Keg's burst dealt to what it burst on, through the one damage path, so
+## armour and kills are already accounted for in it.
+var keg_damage: float = 0.0
+## Peons a Conscription raised, past what the huts brought.
+var peons_raised: int = 0
+## Swings at the castle a Truce stopped: one per enemy, per swing it would have made while the
+## gate was shut.
+var swings_stopped: int = 0
 ## The run's card sheet: how many offers it opened, how many it rerolled, how many cards it
 ## took, and how many bosses it killed (E4).
 var offers: int = 0
@@ -63,6 +80,11 @@ func snapshot() -> SimStats:
 	s.boss_damage = boss_damage
 	s.boss_damage_src = boss_damage_src.duplicate()
 	s.cleave_multi = cleave_multi
+	s.frozen = frozen
+	s.barricade_blocks = barricade_blocks
+	s.keg_damage = keg_damage
+	s.peons_raised = peons_raised
+	s.swings_stopped = swings_stopped
 	s.offers = offers
 	s.rerolls = rerolls
 	s.cards_taken = cards_taken

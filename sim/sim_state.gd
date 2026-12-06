@@ -127,6 +127,12 @@ var tool_defs: Dictionary = {}
 ## isolates one tool sets it, and the autopilot then buys that tool before pads, because the case
 ## is measuring the tool; a run given everything (the game, a card case) buys tools last.
 var tools_explicit: bool = false
+## True when the bench player presses a tool only at a moment the press would do what the tool
+## says it does (`Tools.would_land`). A case that measures a tool's effect sets it, because a
+## positional instant spent on an empty field is a charge with nothing to show for it; a case
+## that measures a tool's price leaves it off, so the price band still reads the press a player
+## makes the moment the charge is affordable (T10.2).
+var tools_useful: bool = false
 ## Seconds left on a truce: while it runs no wave spawns and no enemy swings at the castle.
 var truce_t: float = 0.0
 ## The barricades standing right now, each `{solid, left}`: the solid is also in `solids`, so
@@ -278,6 +284,10 @@ class EnemyState extends RefCounted:
 	var dmg: float = 0.0
 	var atk_rate: float = 0.0
 	var atk: float = 0.0
+	## Seconds this enemy has stood at the gate with a truce on it, so a truce is read as swings
+	## the castle did not take rather than as a clock (T10.2). Kept apart from `atk` on purpose:
+	## a truce must not move when the next real swing lands.
+	var held: float = 0.0
 	var r: float = 0.0
 	var boss: bool = false
 	## True for the wave-20 boss, the run's win condition; a mini boss is `boss` only.
@@ -383,6 +393,7 @@ class EnemyState extends RefCounted:
 		dmg = 0.0
 		atk_rate = 0.0
 		atk = 0.0
+		held = 0.0
 		r = 0.0
 		boss = false
 		final = false

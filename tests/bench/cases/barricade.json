@@ -12,10 +12,16 @@
   "seeds": [
     1
   ],
+  "press": "useful",
   "share": {
     "field": "tool",
     "min": 0.035,
     "max": 0.07
   },
-  "assert": "a run with no deck and only the Barricade buys it and it lands its effect (puts a solid on the field the horde walks around), and what it spends on the tool stays between 3.5% and 7% of the run's income (ARCHITECTURE 5.9, V13)"
+  "measure": {
+    "field": "barricade_blocks",
+    "min_value": 0.1,
+    "reason": "a wall nobody walks into does nothing, so the run counts the body-steps a standing barricade was in a body's way of: each of the two charges has to be in the horde's way at least once over the twenty-wave run, which is 0.1 a wave, and the same run with the tool unbought reads 0.00"
+  },
+  "assert": "a run with no deck and only the Barricade buys it and it lands its effect: the run counts the body-steps the wall was in the horde's way of and each of its two charges turns a body aside at least once, so blocked body-steps per wave is at least 0.1, against 0.00 on the same seed with the barricade unbought. What it spends on the tool stays between 3.5% and 7% of the run's income (ARCHITECTURE 5.9, V13)"
 }

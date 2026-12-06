@@ -8,14 +8,20 @@
   "levels": [
     1
   ],
-  "threat": 0,
+  "threat": 8,
   "seeds": [
     1
   ],
+  "press": "useful",
   "share": {
     "field": "tool",
     "min": 0.035,
     "max": 0.07
   },
-  "assert": "a run with no deck and only the Truce buys it and it lands its effect (holds the gate shut and stops every swing at the castle), and what it spends on the tool stays between 3.5% and 7% of the run's income (ARCHITECTURE 5.9, V13)"
+  "measure": {
+    "field": "swings_stopped",
+    "min_value": 0.1,
+    "reason": "a truce stops swings at the castle, so it can only be read in a run where the wall is actually hit: at tier 8 the horde reaches it. The run counts the swings the castle did not take, and each of the two charges has to stop at least one over the run, which is 0.1 a wave, against 0.00 on the same seed with the truce unbought. At tier 0 the castle is never touched, so the same case there reads 0.00 with the tool bought, which is why it is not run there"
+  },
+  "assert": "a run with no deck and only the Truce buys it at a tier where the wall is hit and it lands its effect: the run counts the swings at the castle that the truce stopped, and each of its two charges stops at least one, so swings stopped per wave is at least 0.1, against 0.00 on the same seed with the truce unbought. What it spends on the tool stays between 3.5% and 7% of the run's income (ARCHITECTURE 5.9, V13)"
 }

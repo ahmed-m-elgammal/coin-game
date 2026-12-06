@@ -12,10 +12,16 @@
   "seeds": [
     1
   ],
+  "press": "useful",
   "share": {
     "field": "tool",
     "min": 0.035,
     "max": 0.07
   },
-  "assert": "a run with no deck and only the Conscription buys it and it lands its effect (raises peons on the spot), and what it spends on the tool stays between 3.5% and 7% of the run's income (ARCHITECTURE 5.9, V13)"
+  "measure": {
+    "field": "peons_raised",
+    "min_value": 0.3,
+    "reason": "a conscription that raises nobody has done nothing, so the run counts the peons it put on the field: each of the two charges raises the effect's own three, which is six over the twenty-wave run and 0.3 a wave, and the same run with the tool unbought reads 0.00"
+  },
+  "assert": "a run with no deck and only the Conscription buys it and it lands its effect: the run counts the peons the charge raised, and each of its two charges raises the effect's own three, so peons raised per wave is at least 0.3, against 0.00 on the same seed with the tool unbought. What it spends on the tool stays between 3.5% and 7% of the run's income (ARCHITECTURE 5.9, V13)"
 }

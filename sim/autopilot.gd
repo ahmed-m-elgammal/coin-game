@@ -99,8 +99,17 @@ static func economy(st: SimState) -> void:
 ## The bench's player buys tools too: the spend share the bible caps at 8% has to be provable, and
 ## a run that never buys one proves nothing (T10.1). It buys whatever it can afford, in data
 ## order, once per tick, until the charges are gone.
+##
+## A case that measures a tool's *effect* asks for the other half of a player's judgement: it
+## presses only when the press would land (`Tools.would_land`), because a freeze, a wall, a burst
+## and a truce are instants the player times, and one spent on an empty field leaves the run
+## nothing to measure. The price band cases keep the immediate press, so their band still reads
+## the charge being taken as soon as the run can afford it (T10.2).
 static func _buy_tools(st: SimState) -> void:
 	for id in st.tool_defs:
 		var tool: ToolDef = st.tool_defs[id] as ToolDef
-		if Tools.can_buy(st, tool):
-			Tools.buy(st, tool)
+		if not Tools.can_buy(st, tool):
+			continue
+		if st.tools_useful and not Tools.would_land(st, tool):
+			continue
+		Tools.buy(st, tool)

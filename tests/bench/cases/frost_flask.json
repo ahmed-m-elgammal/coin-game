@@ -12,10 +12,16 @@
   "seeds": [
     1
   ],
+  "press": "useful",
   "share": {
     "field": "tool",
     "min": 0.035,
     "max": 0.07
   },
-  "assert": "a run with no deck and only the Frost Flask buys it and it lands its effect (holds what stands near it still), and what it spends on the tool stays between 3.5% and 7% of the run's income (ARCHITECTURE 5.9, V13)"
+  "measure": {
+    "field": "frozen",
+    "min_value": 0.1,
+    "reason": "the flask holds what stands inside its own radius still, and the run counts the enemies it held: two charges over a twenty-wave run is at least one enemy a charge, and the same run with the tool unbought reads 0.00"
+  },
+  "assert": "a run with no deck and only the Frost Flask buys it and it lands its effect: the run counts the enemies the flask held still and each of its two charges holds at least one, so enemies held per wave is at least 0.1, against 0.00 on the same seed with the flask unbought. What it spends on the tool stays between 3.5% and 7% of the run's income (ARCHITECTURE 5.9, V13)"
 }

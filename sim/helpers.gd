@@ -139,17 +139,18 @@ static func _top_up(st: SimState, kind: StringName, bonus: int) -> void:
 
 ## Conscription: raises peons on the spot, past what the huts brought, for the rest of the run.
 ## The one creator for conscripted peons and the one place `conscript_max` is enforced, so a
-## second charge can never take the field past the cap.
-static func conscript(st: SimState, n: int) -> void:
+## second charge can never take the field past the cap. Returns how many it raised, which is
+## what the tool's own counter reads (T10.2).
+static func conscript(st: SimState, n: int) -> int:
 	if n <= 0:
-		return
+		return 0
 	var have: int = 0
 	for h in st.helpers:
 		if h.kind == &"peon" and h.conscripted:
 			have += 1
 	var want: int = mini(n, maxi(0, st.bal.conscript_max - have))
 	if want <= 0:
-		return
+		return 0
 	for i in range(want):
 		var h: SimState.HelperState = SimState.HelperState.new()
 		h.id = SimState.take_id(st)
@@ -162,6 +163,7 @@ static func conscript(st: SimState, n: int) -> void:
 		h.y = h.home_y + st.bal.helper_spawn_offset_y
 		h.slot = st.helpers.size() + i
 		st.helpers.append(h)
+	return want
 
 
 static func update_dog(st: SimState, h: SimState.HelperState, dt: float, reserved: Dictionary, dogs_on: Dictionary) -> void:
