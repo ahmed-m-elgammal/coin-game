@@ -328,6 +328,7 @@ static func complete_pad(st: SimState, pad: SimState.PadState) -> void:
 			return
 		b.level += 1
 		b.stats_dirty = true
+		st.stats.upgrades_bought += 1
 		st.events.append({"type": &"tower_upgraded", "id": b.id})
 		SimState.add_text(st, b.x, b.y, &"float.tower_level", {"n": b.level}, &"good")
 		pad.paid = 0.0

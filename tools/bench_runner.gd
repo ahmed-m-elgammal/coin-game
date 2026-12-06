@@ -29,6 +29,7 @@ const WHITELIST := [
 	"wave", "waves_logged", "over", "outcome", "base_hp", "base_max", "castle_level", "coins",
 	"earned", "spent", "kills", "base_damage", "spawned", "spawned_kind", "bosses", "arrows", "boss_damage", "boss_damage_src", "cleave_multi",
 	"frozen", "barricade_blocks", "keg_damage", "peons_raised", "swings_stopped",
+	"upgrades_bought", "wave_stats",
 	"final_boss", "offers", "rerolls", "cards", "buildings", "helpers", "towers",
 	"enemies_live", "drops_live", "replay_hash", "ms", "us_per_step",
 	"hero", "hero_level", "levels", "tools", "pi",
@@ -204,10 +205,21 @@ func _run_case(path_or_id: String) -> int:
 	# old median tolerance used, so a card that costs a seed two waves is a regression and not a tie.
 	var wave_floor: int = int(case.get("within_waves", 2))
 	# A card whose effect the wave and health numbers cannot see gets a `measure` block: a run
-	# statistic the card moves, read per wave on both sides, with the share it has to move it by.
-	# The reference beside it is the same seeds with no deck, so the reference is what the run looks
+	# statistic the card moves, read on both sides, with the share it has to move it by. The
+	# reference beside it is the same seeds with no deck, so the reference is what the run looks
 	# like when the effect is absent, and a ratio of 1.00 there is the fixture proving it can tell.
-	var measure: Dictionary = case.get("measure", {})
+	#
+	# A block reads per wave by default. `per_field` names a second statistic to divide by instead,
+	# which is how an average is read: damage per hit, or what one upgrade cost. A total cannot
+	# show a card that makes every hit harder, because a wave's enemies die either way and the
+	# damage a wave takes stops rising at the health they brought (T8.3).
+	#
+	# A case may state one `measure` or a list of `measures`, one per claim it makes.
+	var measures: Array = []
+	if case.has("measures"):
+		measures = case.get("measures", [])
+	elif case.has("measure"):
+		measures = [case.get("measure")]
 
 	var rows: Array = []
 	var checks: Array = []
@@ -254,19 +266,34 @@ func _run_case(path_or_id: String) -> int:
 		checks.append({"check": "every seed holds its side of the comparison", "level": int(level), "value": failed, "pass": level_pass})
 		print("bench_runner: case %s level %d: median %d waves cleared, reference %d; %d of %d seeds out" % [
 			case_name, int(level), waves, reference_waves, failed, level_rows.size()])
-		if not measure.is_empty():
+		for m_block in measures:
+			if typeof(m_block) != TYPE_DICTIONARY:
+				continue
+			var measure: Dictionary = m_block
 			var m_field: String = String(measure.get("field", "kills"))
+			var m_per: String = String(measure.get("per_field", ""))
 			var m_min: float = float(measure.get("min_ratio", 0.0))
 			var m_value: float = float(measure.get("min_value", 0.0))
 			var m_max: float = float(measure.get("max_ratio", 0.0))
-			var case_rate: float = _per_wave(runs, m_field)
-			var ref_rate: float = _per_wave(reference, m_field)
+			var matched: bool = bool(measure.get("matched", false))
+			var unit: String = ("per %s" % m_per) if m_per != "" else "per wave"
+			if matched:
+				unit += " (waves both sides played)"
+			var case_rate: float = 0.0
+			var ref_rate: float = 0.0
+			if matched:
+				var pair: Array = _matched(runs, reference, m_field, m_per)
+				case_rate = float(pair[0])
+				ref_rate = float(pair[1])
+			else:
+				case_rate = _rate(runs, m_field, m_per)
+				ref_rate = _rate(reference, m_field, m_per)
 			var ratio: float = case_rate / ref_rate if ref_rate > 0.0 else 0.0
 			var m_ok: bool = case_rate >= m_value and (m_min <= 0.0 or ratio >= m_min) and (m_max <= 0.0 or ratio <= m_max)
 			all_pass = all_pass and m_ok
-			checks.append({"check": "%s per wave at level %d is %.2f of the reference" % [m_field, int(level), ratio], "value": snappedf(ratio, 0.001), "level": int(level), "pass": m_ok})
-			print("bench_runner: case %s level %d: %s per wave %.3f with the card, %.3f without (%.2fx, needs %s%s%s), %s" % [
-				case_name, int(level), m_field, case_rate, ref_rate, ratio,
+			checks.append({"check": "%s %s at level %d is %.2f of the reference" % [m_field, unit, int(level), ratio], "value": snappedf(ratio, 0.001), "level": int(level), "pass": m_ok})
+			print("bench_runner: case %s level %d: %s %s %.3f with the card, %.3f without (%.2fx, needs %s%s%s), %s" % [
+				case_name, int(level), m_field, unit, case_rate, ref_rate, ratio,
 				("%.2fx " % m_min if m_min > 0.0 else ""), ("at least %.3f" % m_value if m_value > 0.0 else ""),
 				(" and at most %.2fx" % m_max if m_max > 0.0 else ""), "ok" if m_ok else "OUT"])
 
@@ -485,6 +512,18 @@ func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, dif
 		if st.over:
 			break
 	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
+	# The per-wave record a `matched` measure reads: one number a wave for each counter a card's
+	# claim can move, so a case can compare the waves both sides actually played instead of a rate
+	# over runs of different lengths (T8.3).
+	var wave_stats: Dictionary = {"earned": [], "spawned": [], "enemy_damage": [], "hits": [], "upgrades_bought": [], "upgrade_spend": []}
+	for w in st.stats.waves:
+		var wrow: Dictionary = w
+		wave_stats["earned"].append(_sum(wrow.get("earned", {})))
+		wave_stats["spawned"].append(float(wrow.get("spawned", 0.0)))
+		wave_stats["enemy_damage"].append(float(wrow.get("enemy_damage", 0.0)))
+		wave_stats["hits"].append(float(wrow.get("hits", 0.0)))
+		wave_stats["upgrades_bought"].append(float(wrow.get("upgrades_bought", 0.0)))
+		wave_stats["upgrade_spend"].append(float((wrow.get("spent", {}) as Dictionary).get("upgrade", 0.0)))
 	var row: Dictionary = {
 		"run": index, "seed": seed_value, "threat_tier": threat,
 		"difficulty": String(st.difficulty), "run_id": String(st.run_id),
@@ -498,6 +537,7 @@ func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, dif
 		"frozen": st.stats.frozen, "barricade_blocks": st.stats.barricade_blocks,
 		"keg_damage": snappedf(st.stats.keg_damage, 0.001), "peons_raised": st.stats.peons_raised,
 		"swings_stopped": st.stats.swings_stopped,
+		"upgrades_bought": st.stats.upgrades_bought, "wave_stats": wave_stats,
 		"spawned": st.stats.spawned, "spawned_kind": _clean(st.stats.spawned_kind),
 		"bosses": st.stats.bosses, "final_boss": st.stats.final_boss,
 		"offers": st.stats.offers, "rerolls": st.stats.rerolls, "cards": st.stats.cards_taken,
@@ -541,16 +581,63 @@ func _names(deck: Array) -> Array:
 ## not have to end on the same wave, and a card that buys waves would otherwise look like a card
 ## that bought the statistic.
 func _per_wave(runs: Array, field: String) -> float:
+	return _rate(runs, field, "")
+
+
+## A run statistic over a list of runs, per wave or per unit of a second field. A field may name a
+## key inside a counter, `spent.upgrade`, which is how a card that changes a price is read on the
+## one counter the price already lands in (T8.3).
+func _rate(runs: Array, field: String, per: String) -> float:
 	var total: float = 0.0
-	var waves: float = 0.0
+	var div: float = 0.0
 	for run in runs:
 		total += _stat(run, field)
-		waves += float(run["waves_logged"])
-	return total / waves if waves > 0.0 else 0.0
+		div += _stat(run, per) if per != "" else float(run["waves_logged"])
+	return total / div if div > 0.0 else 0.0
+
+
+## The same statistic read on the waves both sides played: for each seed the case run and its
+## reference are cut at the shorter of the two, so a card that keeps the run alive is not read as
+## a card that bought the statistic. A per-wave rate is not enough on its own, because a run that
+## reaches wave 20 carries bigger numbers in every wave than one that died at wave 12, and a deck
+## is exactly what decides which of those a run does (T8.3).
+## Returns [the case's value, the reference's value].
+func _matched(runs: Array, reference: Array, field: String, per: String) -> Array:
+	var mine: float = 0.0
+	var mine_div: float = 0.0
+	var theirs: float = 0.0
+	var theirs_div: float = 0.0
+	for i in range(runs.size()):
+		var a: Dictionary = runs[i].get("wave_stats", {})
+		var b: Dictionary = reference[i].get("wave_stats", {}) if i < reference.size() else {}
+		var a_field: Array = a.get(field, [])
+		var b_field: Array = b.get(field, [])
+		var a_per: Array = a.get(per, []) if per != "" else []
+		var b_per: Array = b.get(per, []) if per != "" else []
+		var n: int = mini(a_field.size(), b_field.size())
+		for w in range(n):
+			mine += float(a_field[w])
+			theirs += float(b_field[w])
+			if per != "":
+				mine_div += float(a_per[w]) if w < a_per.size() else 0.0
+				theirs_div += float(b_per[w]) if w < b_per.size() else 0.0
+			else:
+				mine_div += 1.0
+				theirs_div += 1.0
+	var case_value: float = mine / mine_div if mine_div > 0.0 else 0.0
+	var ref_value: float = theirs / theirs_div if theirs_div > 0.0 else 0.0
+	return [case_value, ref_value]
 
 
 func _stat(run: Dictionary, field: String) -> float:
 	var v = run.get(field, 0.0)
+	if field.find(".") > 0:
+		var parts: PackedStringArray = field.split(".")
+		v = run.get(parts[0], {})
+		for i in range(1, parts.size()):
+			if typeof(v) != TYPE_DICTIONARY:
+				return 0.0
+			v = (v as Dictionary).get(parts[i], 0.0)
 	if typeof(v) == TYPE_DICTIONARY:
 		return _sum(v)
 	return float(v)

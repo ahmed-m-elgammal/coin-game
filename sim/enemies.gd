@@ -158,6 +158,10 @@ static func damage_enemy(st: SimState, e: SimState.EnemyState, dmg: float, tower
 	if amount <= 0.0:
 		return 0.0
 	amount = apply_hit(st, e, amount, source)
+	# what this hit landed, and that it landed: the two numbers a card that multiplies all damage
+	# is read on, per hit rather than per wave (T8.3)
+	st.stats.enemy_damage += amount
+	st.stats.hits += 1
 	if e.boss:
 		st.stats.add_boss_damage(source, amount)
 	e.hp -= amount

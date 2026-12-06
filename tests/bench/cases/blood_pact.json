@@ -21,5 +21,12 @@
     "all_dmg": 0.56,
     "castle_max_hp": -32
   },
-  "assert": "all damage rises by the stated share and the castle starts the stated health short, and caps.blood_pact_cap holds the field at 2.1 whatever else the deck carries; the castle comparison is the share of the castle that survived, so a card that caps the castle is read on the castle it has rather than against a bigger one"
+  "assert": "all damage rises by the stated share and the castle starts the stated health short, and caps.blood_pact_cap holds the field at 2.1 whatever else the deck carries; the run shows the damage half: what one hit takes off an enemy, read on the waves both sides played, is at least 1.35 times the same seeds with no deck, and the castle comparison is the share of the castle that survived, so a card that caps the castle is read on the castle it has rather than against a bigger one",
+  "measure": {
+    "field": "enemy_damage",
+    "per_field": "hits",
+    "matched": true,
+    "min_ratio": 1.35,
+    "reason": "the card multiplies every hit by 1.35 at level 1 and 1.56 at level 7, so what one hit takes off an enemy has to sit at least 1.35 times the same seeds with no deck. It is read per hit and on the waves both sides played, because a wave's damage stops rising once its enemies die anyway and a run that reaches wave 20 carries bigger numbers in every wave than one that died at 12. With no card the ratio is 1.00 and the case fails"
+  }
 }

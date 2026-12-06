@@ -43,6 +43,15 @@ var peons_raised: int = 0
 ## Swings at the castle a Truce stopped: one per enemy, per swing it would have made while the
 ## gate was shut.
 var swings_stopped: int = 0
+## Damage that landed on an enemy, whatever dealt it, and the hits it took to land it. A card that
+## multiplies all damage moves the average of the two, and the average is the statistic a wave
+## total cannot show: once a wave's enemies die anyway, the damage a wave takes stops rising at the
+## health they brought (T8.3, bloodPact).
+var enemy_damage: float = 0.0
+var hits: int = 0
+## Upgrade plots the run completed, so a card that changes what an upgrade costs is read against
+## what it paid for one and against how many it could buy (T8.3, foundations).
+var upgrades_bought: int = 0
 ## The run's card sheet: how many offers it opened, how many it rerolled, how many cards it
 ## took, and how many bosses it killed (E4).
 var offers: int = 0
@@ -85,6 +94,9 @@ func snapshot() -> SimStats:
 	s.keg_damage = keg_damage
 	s.peons_raised = peons_raised
 	s.swings_stopped = swings_stopped
+	s.enemy_damage = enemy_damage
+	s.hits = hits
+	s.upgrades_bought = upgrades_bought
 	s.offers = offers
 	s.rerolls = rerolls
 	s.cards_taken = cards_taken

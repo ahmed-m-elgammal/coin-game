@@ -19,5 +19,11 @@
   "l7": {
     "upgrade_cost": -0.8
   },
-  "assert": "an upgrade costs the stated share less, and caps.cost_floor holds a fully discounted upgrade at a quarter of its list price"
+  "measure": {
+    "field": "spent.upgrade",
+    "per_field": "upgrades_bought",
+    "max_ratio": 0.65,
+    "reason": "the card's claim is a price, so the case reads the price it paid for one upgrade and not the total it spent on them: a cheaper upgrade means the run buys more of them, so the total rises while the card works. Level 1 takes half the list price off, and the cost floor can only stop it going lower, so what one upgrade cost has to sit at or under 0.65 of the same seeds with no deck. With no card the ratio is 1.00 and the case fails"
+  },
+  "assert": "an upgrade costs the stated share less, and the run shows it: what the run paid for one upgrade, spent.upgrade over upgrades bought, is at most 0.65 of the same seeds with no deck at level 1 and 0.5 at level 7, against 1.00 with no card. caps.cost_floor still holds a fully discounted upgrade at a quarter of its list price, which tests/test_card_mods.gd covers"
 }
