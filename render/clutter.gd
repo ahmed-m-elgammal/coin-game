@@ -15,14 +15,17 @@ extends Node3D
 ## casts a shadow; the blades receive one so they sit in the trees' shade instead of floating
 ## over it.
 
-## The prototype's counts: 900 tufts of three blades, 240 flowers, 40 mushrooms. Its 70 bushes
+## The prototype's counts, cut back on purpose: 700 tufts of three blades at 0.18 high, 240
+## flowers, 40 mushrooms, and the four greens darkened, which is about half the screen coverage
+## the first pass had. At the prototype's full size ours read as objects lying on the grass
+## rather than as texture in it. Its 70 bushes
 ## are left out: at this camera distance the Nature Kit bush reads as a flat pale star, and a
 ## flat star among the grass looks like a bug rather than a plant. That is a model question for
 ## the art side, not something to fix by scaling it again.
-const TUFTS := 900
+const TUFTS := 700
 const BLADES_PER_TUFT := 3
-const BLADE_HEIGHT := 0.22
-const BLADE_RADIUS := 0.045
+const BLADE_HEIGHT := 0.18
+const BLADE_RADIUS := 0.040
 const FLOWERS := 240
 const MUSHROOMS := 40
 ## The scatter ring, measured out from the clearing edge and the play radius in world units, so
@@ -31,7 +34,7 @@ const RING_IN := 0.6
 const RING_OUT := 2.0
 ## The prototype's four greens (view.ts grassColors).
 const BLADE_COLOURS: Array[Color] = [
-	Color("4a8a3b"), Color("6fb556"), Color("3f7d33"), Color("7cc25f"),
+	Color("3f7532"), Color("5c9a47"), Color("356a2b"), Color("679f4e"),
 ]
 const BLADE_SCALE := Vector2(0.7, 1.3)
 const FLOWER_MODELS: Array[StringName] = [&"flower_redA", &"flower_yellowA"]
