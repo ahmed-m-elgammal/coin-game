@@ -222,8 +222,67 @@ T17.2.
 | ID | Task | Days | Deps | Done when | Gate | Status |
 |---|---|---|---|---|---|---|
 | T8.1 | `CardMods` grown to the fields in `effect_fields.gd`, with the caps from `Balance.caps` | 6 | T3.4 | Every field has one consumer, every cap is enforced in one place, and `tests/test_card_mods.gd` covers each cap | - | done: 62 fields one consumer each, 8 caps one owner each, bench identical |
-| T8.2 | 60 card data files, translation rows in every language, icons | 13 | T8.1 | All 60 load, V4 to V9 pass, the unlock schedule covers all 60, and each has a bench case | D1, D5, ART | done except the bench runner: 60 cards load, V1 to V21 pass, the schedule covers all 60, and 60 cases exist in `tests/bench/cases/`, and `--case` runs one end to end, but 47 of the 60 cases name threat tiers 1 to 10 and `data/threats` only has `tier_00`, so those numbers are outstanding until the tier data lands: the runner now refuses them with exit 2 instead of quietly benching the fallback tier |
+| T8.2 | 60 card data files, translation rows in every language, icons | 13 | T8.1 | All 60 load, V4 to V9 pass, the unlock schedule covers all 60, and each has a bench case | D1, D5, ART | done except the bench runner: 60 cards load, V1 to V21 pass, the schedule covers all 60, and 60 cases exist in `tests/bench/cases/`, and `--case` runs one end to end, but 47 of the 60 cases name threat tiers 1 to 10 and `data/threats` only has `tier_00`, so those numbers are outstanding until the tier data lands: the runner now refuses them with exit 2 instead of quietly benching the fallback tier. Audited again 6 December 2026 for the thing a case has to have: a measure of its own claim. 10 of the 69 cases had one and 59 did not, so they ran a deck and printed numbers nothing checked. `sharpArrows`, `temperedBlade` and `tithe` now assert theirs and were each falsified to 1.00x with the deck emptied: kills by archers per wave 1.21x (floor 1.05), kills by the sword 1.14x (floor 1.05), coins per wave 1.12x (floor 1.10, the card's own number). The rest are sorted in the queue below the E8 table, by whether their claim lands on a counter the run already carries or needs one that does not exist yet |
 | T8.3 | The six reworks: `arrowRain`, `siegeShot`, `whirlwind`, `bloodPact`, `goldFever`, `foundations` | 2 | T8.1 | Each is declared `level_scaling: custom` with a stated L1 and L7 behaviour, and its cap is in `Balance.caps` | - | open. Audited 6 December 2026 against the bench rule above, because a case that carries only `l1`/`l7` numbers asserts nothing about them: nothing in the tree reads those two keys. Measured on the run: `arrowRain` (arrows per wave >= 1.10x no deck), `whirlwind` (multi-enemy swings >= 1/wave), `goldFever`'s loot half (coins per wave >= 1.25x no deck at level 1 and >= 1.40x at level 7, the card's own numbers rather than one round figure under both), `bloodPact` (the damage of a wave-1 hit that lands on an enemy still at full health >= 1.35x no deck, plus the whole run >= 1.15x, with the castle judged on the damage it took rather than the share of a smaller castle that survived) and `foundations` (what one upgrade cost <= 0.65x no deck). All of them are green at three seeds and both levels on the branch. The reason `bloodPact` needed the full-health sample is the reason the four earlier cases were green about the wrong question, one level deeper: an average of a hit is taken over whoever was still standing to be hit, and a bigger hit decides who that is, so the card changed its own sample. A plain per-hit average read 1.27x on a card that multiplies every hit by 1.35; on the hits that land at full health it reads 1.350 to three decimals at level 1 and 1.560 at level 7. Every scalar counter now rides in the wave log and in the bench's per-run record, so a matched read of any counter a case names can be recomputed from the output: `arrowRain`'s matched read was 0.000 until `arrows` was carried per wave. Parked with the owner, not a case problem: `siegeShot`, whose claim cannot fire while cannons never target a boss. Still open: `goldFever`'s enemy_count half reads 1.17x on enemies spawned where the card states 1.25, so it is recorded here as a finding for the owner and not asserted, because the card does not clear its own number. The runner grew what those two needed: a `per_field` divisor (damage per hit, price per upgrade), a `measures` list, a dotted field (`spent.upgrade`), and `matched`, which reads a statistic on the waves both sides played instead of per wave over runs of different lengths. That last one is the fix for a confound the audit found in `goldFever` too: per-wave rates rise with the wave index, so a deck that keeps a run alive to wave 20 reads 5.10x on coins per wave against a reference that died at 12, most of it the length and not the card. Read on the waves both sides played it is 1.74x |
+
+
+### The bench queue after the audit of 6 December 2026
+
+59 of the 69 cases carried no `measure` block, so the run printed numbers nothing checked. Three are done and falsified (`sharpArrows` kills by archers per wave >= 1.05x, `temperedBlade` kills by the sword >= 1.05x, `tithe` coins per wave >= 1.10x), and the rest are sorted here so the next pass does not have to reopen the case files. `next in the queue` means the claim already lands on a counter the run carries and only the case needs writing; the others need a counter that does not exist yet, named in the third column.
+
+| card | claim | what it needs |
+| --- | --- | --- |
+| `apprentice` | +1 free peon, +peon capacity | helpers.peon per wave (the wave log carries the helper counts but the bench does not lift them into a per-wave record yet) |
+| `light_boots` | hero movement speed | hero distance walked per wave: nothing counts a body-step the hero takes |
+| `longstride` | dash distance | dashes made and distance covered per dash |
+| `quick_hands` | hero attack rate | hero swings per wave, separate from the sword hits that land |
+| `magnet` | coin magnet radius | coins picked up by the magnet rather than walked over |
+| `hawk_eye` | tower range | hits that landed beyond the tower's old range |
+| `rally_cry` | tower damage aura | damage the aura added, told apart from the tower's own |
+| `moat` | enemies slowed at the castle | enemy-seconds slowed inside the moat |
+| `tremor_sense` | burrowed enemies revealed | burrowers revealed before they surface |
+| `silence` | enemy healing cut | healing the enemies did not get: the mage's casts are counted nowhere |
+| `suppressing_fire` | archer hits slow their target | enemy-seconds slowed by archer hits |
+| `berserk` | hero hits harder while the castle is losing | sword and bow damage dealt while the castle was below the line |
+| `last_stand` | tower damage scales with the castle lost | tower damage dealt while the castle was below the line |
+| `second_wind` | the castle comes back once | health the card restored, told apart from a repair |
+| `coin_blade` | hero damage charged by coins | damage the charge added |
+| `focus_fire` | damage on a re-hit target | damage the focus bonus added |
+| `hunters_mark` | finishing bonus under the line | damage the execute bonus added |
+| `mortar` | heal on wave clear | health restored at a wave clear, told apart from a repair |
+| `spikes` | thorns damage | damage thorns did to attackers: it goes through a direct health subtraction that never reaches the damage path |
+| `boiling_oil` | burn on the wall | burn damage done at the wall, same direct-subtraction path |
+| `arrow_slits` | the castle shoots | damage the castle's own turret did |
+| `discount` | pads cost 40% less | pads built per wave: spend is quantity times price, and cheaper pads mean the run builds more of them, so the price cannot be read from the total. Measured at seed 1 level 1 it came out 1.11x, more spend and not less, which is the quantity and not the card |
+| `thrift` | tools cost less | tools bought per wave, for the same reason as pads |
+| `beacon` | +helper count | helpers per wave, the same per-wave record the peon cards need |
+| `kennel_master` | +wolf count | wolves per wave, the same |
+| `litter` | +peon capacity | peons per wave, the same |
+| `barbican` | castle armour | already readable as base_damage taken: next in the queue, no new counter |
+| `reinforced_walls` | castle starts and heals higher | already readable as base_hp and base_max: next in the queue |
+| `giant_slayer` | boss damage | already readable as boss_damage: next in the queue |
+| `boss_bone` | the wolf's boss damage | already readable as boss_damage: next in the queue |
+| `pack` | wolf damage | already readable as kills.dog: next in the queue |
+| `grave_salt` | undead damage | already readable as enemy_damage on the waves both played: next in the queue |
+| `bat_hunter` | flyer damage | already readable as enemy_damage: next in the queue |
+| `wardrum` | armour reduced and all damage up | already readable as enemy_damage: next in the queue |
+| `heavy_shot` | cannon damage and rate | already readable as kills.cannon: next in the queue |
+| `siege_engineer` | cannon rate | already readable as kills.cannon: next in the queue |
+| `chain_powder` | cannon chains | already readable as kills.cannon: next in the queue |
+| `black_powder` | cannon splash | already readable as kills.cannon: next in the queue |
+| `grapeshot` | cannon splash, flat | already readable as kills.cannon: next in the queue |
+| `taut_string` | archer rate | already readable as kills.archer: next in the queue |
+| `arrow_cart` | archer rate per tower | already readable as kills.archer: next in the queue |
+| `twin_nock` | an extra arrow a shot | already readable as arrows: next in the queue |
+| `assay` | more coins a kill | already readable as earned: next in the queue |
+| `purse` | more coins a wave | already readable as earned: next in the queue |
+| `interest` | coins earn interest | already readable as earned.interest: next in the queue |
+| `compound` | interest compounds | already readable as earned.interest: next in the queue |
+| `cart` | the tables pay more | already readable as earned.table: next in the queue |
+| `mortar_emplacement` | cannon burn | already readable as enemy_damage: next in the queue |
+| `bodkin_points` | armour pierced | already readable as enemy_damage: next in the queue |
+| `shatter_shell` | armour stripped | already readable as enemy_damage: next in the queue |
+| `piercing_bolt` | shots pierce | already readable as kills.archer: next in the queue |
 
 ## E9. Heroes (17 days)
 

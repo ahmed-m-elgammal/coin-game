@@ -569,6 +569,15 @@ func _run(index: int, seed_value: int, threat: int, deck: Array, steps: int, dif
 		for extra in ["keg_damage", "frozen", "barricade_blocks", "peons_raised", "swings_stopped", "boss_damage"]:
 			wave_stats[extra].append(float(wrow.get(extra, 0.0)))
 		wave_stats["kills"].append(_sum(wrow.get("kills", {})))
+		# the per-source halves of the dictionaries a card's claim usually lands on, so a matched
+		# read can name `kills.archer` or `spent.build` and not only the whole bucket (T8.2)
+		for part in ["kills", "spent", "earned", "spawned_kind"]:
+			var d: Dictionary = wrow.get(part, {})
+			for kk in d:
+				var key: String = "%s.%s" % [part, String(kk)]
+				if not wave_stats.has(key):
+					wave_stats[key] = []
+				(wave_stats[key] as Array).append(float(d[kk]))
 		# every scalar counter the wave log carries, so a matched read can be recomputed from the
 		# output for any counter a measure names and not only the ones listed above
 		for k in wrow:

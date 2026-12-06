@@ -13,5 +13,11 @@
     2,
     3
   ],
-  "assert": "the run plays, tithe reaches the wave log at level 1 and 7, and no seed ends below its reference on castle health where the two reached the same wave, and no seed loses more than 2 waves where both lost"
+  "assert": "loot rises 10% at level 1 and 16% at level 7, and coins earned per wave are at least 1.10 times the same seeds with no deck at level 1, read on the waves both sides played rather than over runs of different lengths. The floor is the card's own number and not a round figure under it. With no deck the ratio is 1.00 and the case fails",
+  "measure": {
+    "field": "earned",
+    "matched": true,
+    "min_ratio": 1.1,
+    "reason": "the card adds 10% to loot at level 1 and 16% at level 7, so the coins a wave brings in have to sit at least the card's own share above the same seeds with no deck, read on the waves both sides played so a run that survives longer is not read as a card that pays more. With no card the ratio is 1.00 and the case fails"
+  }
 }

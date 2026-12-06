@@ -13,5 +13,11 @@
     2,
     3
   ],
-  "assert": "the run plays, temperedBlade reaches the wave log at level 1 and 7, and no seed ends below its reference on castle health where the two reached the same wave, and no seed loses more than 2 waves where both lost"
+  "assert": "sword damage rises 30% at level 1 and 48% at level 7, and the run shows the half a kill count can carry: enemies killed by the sword per wave, on the waves both sides played, are at least 1.05 times the same seeds with no deck. The floor is not the card's own number because a wave spawns a fixed horde and the kills it allows are capped by it; the multiplier is covered in tests/test_card_mods.gd and this case covers the run. With no deck the ratio is 1.00 and the case fails",
+  "measure": {
+    "field": "kills.sword",
+    "matched": true,
+    "min_ratio": 1.05,
+    "reason": "the card adds 30% to the hero's sword at level 1 and 48% at level 7, and the run shows it as more enemies dying to the sword per wave on the waves both sides played. The floor is 1.05 and not 1.30 because a wave's kills are capped by the horde that spawned, so a damage multiplier cannot come out of a kill count at its own size: the multiplier itself is held by tests/test_card_mods.gd. With no card the ratio is 1.00 and the case fails"
+  }
 }
