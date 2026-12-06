@@ -1,7 +1,7 @@
 class_name Hud
 extends Control
-## The in-run heads up display: coins, the wave, the castle's health, the two sound switches
-## and the build button (T6.1, T6.5).
+## The in-run heads up display: coins, the wave, the castle's health and the build button
+## (T6.1, T6.5).
 ##
 ## It reads `Game.state` and writes labels, and it writes a label only when the number behind
 ## it changed. That is the same rule `render/labels.gd` follows (T5.5): a `Label` whose text is
@@ -31,6 +31,20 @@ const COIN_TICK_MIN := 24.0
 ## target and no more: the board is the thing the screen is for.
 const BAR_HEIGHT := 48.0
 
+## The scrim the bar sits on: black under the bar, gone by this height. The bar has no panel, so
+## this is what keeps the numbers readable over forest as well as over grass.
+const SCRIM_HEIGHT := 110.0
+
+## Mark sizes on the bar, in design units. A mark is a silhouette beside a number, never a panel
+## behind it: a panel behind a number is what reads as a toolbar.
+const COIN_MARK := 26
+const CASTLE_MARK := 20
+
+## The pause glyph, and the box it is pressed in. The box is the touch target and keeps its size
+## even though the glyph inside it is smaller than a thumb.
+const PAUSE_GLYPH := 26
+const PAUSE_BOX := 44.0
+
 var _coins: Label = null
 var _wave: Label = null
 var _hp: Label = null
@@ -38,9 +52,10 @@ var _hp_bar: ProgressBar = null
 var _build: Button = null
 var _active: Button = null
 var _sweep: CooldownSweep = null
-var _pause_btn: GButton = null
+var _pause_btn: Button = null
 var _pause_menu: PauseMenu = null
 var _hp_box: Control = null
+var _scrim: TextureRect = null
 
 var _coins_shown: float = -1.0
 var _last_coins_text: String = ""
@@ -81,17 +96,14 @@ func _process(delta: float) -> void:
 # --- build ------------------------------------------------------------------------------
 
 func _build_bar() -> void:
-	# A soft strip behind the bar so the numbers never sit straight on grass.
-	var strip := Panel.new()
-	strip.name = "TopStrip"
-	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	strip.offset_bottom = BAR_HEIGHT
-	var strip_box := StyleBoxFlat.new()
-	strip_box.bg_color = Color(UiKit.INK.r, UiKit.INK.g, UiKit.INK.b, 0.55)
-	strip_box.set_corner_radius_all(0)
-	strip.add_theme_stylebox_override("panel", strip_box)
-	add_child(strip)
+	# the bar sits on the world: what buys the contrast is a scrim, not a panel behind the
+	# numbers, because a panel has an edge and an edge is what reads as a toolbar
+	var scrim := UiKit.scrim(SCRIM_HEIGHT)
+	scrim.name = "TopScrim"
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	scrim.offset_bottom = SCRIM_HEIGHT
+	_scrim = scrim
+	add_child(scrim)
 	var top := UiKit.hbox(8)
 	top.name = "TopBar"
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -102,27 +114,21 @@ func _build_bar() -> void:
 	top.alignment = BoxContainer.ALIGNMENT_BEGIN
 	add_child(top)
 
-	var coins := UiKit.hbox(4)
-	coins.add_child(UiKit.chip(UiKit.GOLD, 22))
 	_coins = UiKit.outlined(UiKit.label(Loc.num(0.0), UiKit.SIZE_HEAD, UiKit.GOLD))
-	coins.add_child(_coins)
-	top.add_child(coins)
+	top.add_child(UiKit.stat(UiKit.ICON_COIN, _coins, null, COIN_MARK))
 
-	var wave := UiKit.hbox(4)
-	wave.add_child(UiKit.chip(UiKit.PAPER, 22))
+	# the wave has no mark: the centre line says it in words, and the one glyph that could stand
+	# for it is a crowd of figures, which reads as people
 	_wave = UiKit.outlined(UiKit.key_label("hud.wave.count", UiKit.SIZE_BODY, UiKit.PAPER, {"n": 1, "total": 1}))
-	wave.add_child(_wave)
-	top.add_child(wave)
+	top.add_child(_wave)
 
-	var castle := UiKit.hbox(4)
-	castle.add_child(UiKit.chip(UiKit.BLOOD, 22))
+	_hp = UiKit.outlined(UiKit.key_label("hud.castle.hp", UiKit.SIZE_BODY, UiKit.PAPER, {"n": 1, "max": 1}))
 	_hp_bar = UiKit.bar(UiKit.BLOOD, 14)
 	_hp_bar.custom_minimum_size = Vector2(64.0, 14.0)
 	_hp_box = _hp_bar
 	_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	castle.add_child(_hp_bar)
-	_hp = UiKit.outlined(UiKit.key_label("hud.castle.hp", UiKit.SIZE_BODY, UiKit.PAPER, {"n": 1, "max": 1}))
-	castle.add_child(_hp)
+	var castle := UiKit.stat(UiKit.ICON_CASTLE, _hp, _hp_bar, CASTLE_MARK, 6, true)
+	castle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(castle)
 
 	var spacer := Control.new()
@@ -130,33 +136,44 @@ func _build_bar() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(spacer)
 
-	# pause sits last, in the corner, a full touch target; the bar's own height is fixed
-	_pause_btn = GButton.new()
-	_pause_btn.kind = GButton.Kind.SECONDARY
+	# pause: the glyph and nothing else, inside a box that keeps the touch target the glyph is
+	# too small to be on its own
+	_pause_btn = Button.new()
 	_pause_btn.name = "PauseButton"
-	_pause_btn.custom_minimum_size = Vector2(BAR_HEIGHT - 4.0, BAR_HEIGHT - 4.0)
+	_pause_btn.flat = true
+	_pause_btn.focus_mode = Control.FOCUS_NONE
+	_pause_btn.custom_minimum_size = Vector2(PAUSE_BOX, PAUSE_BOX)
 	_pause_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_pause_btn.tooltip_text = Loc.key("hud.pause")
 	UiKit.used_keys.append("hud.pause")
-	for i in 2:
-		var bar := ColorRect.new()
-		bar.color = UiTokens.CREAM
-		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bar.set_anchors_preset(Control.PRESET_CENTER)
-		bar.offset_left = -8.0 + i * 9.0
-		bar.offset_right = bar.offset_left + 6.0
-		bar.offset_top = -9.0
-		bar.offset_bottom = 9.0
-		_pause_btn.add_child(bar)
+	var glyph := UiKit.icon(UiKit.ICON_PAUSE, PAUSE_GLYPH)
+	glyph.set_anchors_preset(Control.PRESET_CENTER)
+	glyph.offset_left = -PAUSE_GLYPH * 0.5
+	glyph.offset_top = -PAUSE_GLYPH * 0.5
+	glyph.offset_right = PAUSE_GLYPH * 0.5
+	glyph.offset_bottom = PAUSE_GLYPH * 0.5
+	_pause_btn.add_child(glyph)
 	_pause_btn.pressed.connect(func(): _pause_menu.open())
 	top.add_child(_pause_btn)
 	resized.connect(_fit_bar)
 	_fit_bar()
+	_fit_bar.call_deferred()
 
 
-## A narrow screen drops the two sound switches from the bar (they live in Settings, one tap
-## from the pause menu) so the numbers and the pause button are never clipped.
+## A narrow screen drops the health bar (the number beside it says the same thing) so the
+## numbers and the pause button are never clipped.
 func _fit_bar() -> void:
+	# the scrim runs from the top of the screen, not from the top of the safe area: started at the
+	# safe area it ends in a hard line under the notch, which is the one thing a scrim must not do
+	if _scrim != null:
+		# the scrim reaches the edges of the screen, not the edges of the safe area: inset to the
+		# safe area it stops short on all four sides, and a scrim that stops short is a panel
+		var inset := global_position
+		var right := get_viewport_rect().size.x - (inset.x + size.x)
+		_scrim.offset_left = -inset.x
+		_scrim.offset_right = right
+		_scrim.offset_top = -inset.y
+		_scrim.offset_bottom = SCRIM_HEIGHT - inset.y
 	var narrow := size.x < 520.0
 	if _hp_bar != null:
 		_hp_bar.visible = not narrow

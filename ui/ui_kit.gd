@@ -62,6 +62,7 @@ const ICON_SOUND_OFF := "res://assets/icons/ui/icon_sound_off.png"
 const ICON_REROLL := "res://assets/icons/ui/icon_reroll.png"
 const ICON_THREAT := "res://assets/icons/ui/threat_badge.png"
 const ICON_GEM := "res://assets/icons/ui/rarity_gem_common.png"
+const ICON_PAUSE := "res://assets/icons/ui/icon_pause.png"
 
 ## Every translation key a builder has been asked for, in the order they were used. The test
 ## walks this and fails on a key the CSV does not have.
@@ -170,6 +171,50 @@ static func icon(path: String, px: int = 28) -> TextureRect:
 	node.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return node
+
+
+## The dark a surface sits on when it has no panel: black at the top, gone by `height`. A panel
+## has an edge, and an edge is what makes a row of numbers read as a toolbar, so the top bar
+## takes its contrast from this instead of from a fill behind the numbers.
+static func scrim(height: float, top_alpha: float = 0.43) -> TextureRect:
+	var node := TextureRect.new()
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.0, 0.0, 0.0, top_alpha))
+	grad.set_color(1, Color(0.0, 0.0, 0.0, 0.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.width = 4
+	tex.height = 64
+	tex.fill_from = Vector2(0.0, 0.0)
+	tex.fill_to = Vector2(0.0, 1.0)
+	node.texture = tex
+	node.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	node.stretch_mode = TextureRect.STRETCH_SCALE
+	node.custom_minimum_size = Vector2(0.0, height)
+	return node
+
+
+## A stat: a mark and its number on one line, and the bar under them when there is one. This is
+## the one place a number on the field is built, so every stat reads at the same weight and no
+## screen grows its own icon beside a number. `align_end` right-aligns the pair over the bar,
+## which is how the castle reads in the top right corner.
+static func stat(mark_path: String, value: Label, bar: Control = null, mark_px: int = 26,
+		gap: int = 6, align_end: bool = false) -> Control:
+	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var line := hbox(gap)
+	line.name = "StatLine"
+	line.alignment = BoxContainer.ALIGNMENT_END if align_end else BoxContainer.ALIGNMENT_BEGIN
+	if mark_path != "":
+		line.add_child(icon(mark_path, mark_px))
+	line.add_child(value)
+	if bar == null:
+		return line
+	var column := vbox(2)
+	column.name = "Stat"
+	column.add_child(line)
+	column.add_child(bar)
+	return column
 
 
 ## A stand-in for a stat icon. The icon set is placeholder chips until the art lands
