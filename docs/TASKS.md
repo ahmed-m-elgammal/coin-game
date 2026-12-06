@@ -21,6 +21,53 @@ waiting on.
 - Every task's definition of done also includes the repository definition of done in
   `agents.md` section 10. The "Done when" column adds the task-specific part.
 
+## The bench rule: a case has to be about its own claim
+
+A case passes only when it measures what the card, tool, hero or mechanic claims, against a
+reference that could differ, and when the same case can be shown to fail. A case that passes
+while measuring something else is worse than no case: it is green about the wrong question,
+and it tells the next agent the work is done.
+
+Four cases were green about the wrong question on 5 and 6 December 2026, and all four were
+found the same way, by asking what number would move if the claim were false:
+
+- **Arrow Rain at level 1 was a no-op.** The tower fell back to the card's own numbers, so the
+  card gave a player what the game already gave them. Nothing read the arrows in the air, and
+  nothing would have noticed.
+- **Siege Shot doubles cannon damage to bosses and cannons never target a boss.** 13 shots
+  fired in the case, none of them at a boss: targeting takes the nearest enemy in range and
+  cannon range is shorter than the archer's. The parked design question is the owner's; the
+  measured fact is that the card cannot fire.
+- **Whirlwind's cleave was invisible to kills per wave.** The hero kills what is in front of it
+  either way, so kills read the same; the swing that lands on several enemies at once is the
+  claim, and it lands 18.4 of them a wave against a reference that lands none.
+- **The five tools measured only their price.** The effect lived in the assert prose. When the
+  counters were added every one read 0 in a real run, because the bench player bought each tool
+  the moment it could afford one, and a freeze, a wall, a burst and a truce are instants spent
+  on an empty field.
+
+What the rule asks of a case, in order:
+
+1. **A number that the claim moves.** If the run has no counter for it, the counter is the work:
+   `SimStats` carries one statistic per claim (`arrows`, `cleave_multi`, `boss_damage`,
+   `frozen`, `barricade_blocks`, `keg_damage`, `peons_raised`, `swings_stopped`), and each is
+   written where the effect lands rather than where it is bought or aimed.
+2. **A reference that could differ.** The same seeds without the deck, or with the tool
+   unbought, so the two sides are the same run with one thing changed. A ratio of 1.00 there is
+   the fixture saying the case cannot tell.
+3. **A floor taken from the effect's own numbers**, not from what the run happened to measure:
+   the charge count, the effect's radius, its damage, its duration. A floor set just under the
+   measurement is a rubber stamp.
+4. **A run that fails.** Before the case is called done it is run once with the effect absent,
+   or with the runner's floor raised above the measurement, and the case has to go red. A case
+   nobody has seen fail is a case nobody knows the wiring of.
+5. **The player, when the effect is an instant.** A tool or an active that the player times is
+   measured with a player who times it (`Tools.would_land`), because otherwise the case measures
+   the moment the charge was affordable and not the charge.
+
+When a case fails this way, the answer is a finding in the task's status and, if it is a design
+question, a decision for the owner. It is never a lower floor.
+
 ## Milestones
 
 Each one is a build that can be played, and everything after M2 keeps the previous milestone
